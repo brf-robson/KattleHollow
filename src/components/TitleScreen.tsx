@@ -1,62 +1,147 @@
+import { useEffect, useRef } from 'react';
 import { TitleLockup } from './GameIcons';
-import { useI18n } from '../i18n';
+import { DICTIONARIES, LANGUAGES, useI18n } from '../i18n';
+import type { CozyProgressState } from '../game/types';
 
 interface TitleScreenProps {
   /** True when a saved game exists: the main button continues it. */
   hasProgress: boolean;
+  progress: CozyProgressState;
+  filledSpots: number;
+  /** Hide the menu while another dialog (settings, confirm) is on top. */
+  covered: boolean;
   onStart: () => void;
   onNewGame: () => void;
   onOpenSettings: () => void;
 }
 
-export function TitleScreen({ hasProgress, onStart, onNewGame, onOpenSettings }: TitleScreenProps) {
-  const { t } = useI18n();
+const LANGUAGE_SHORT: Record<string, string> = { en: 'EN', 'pt-BR': 'PT' };
+
+function Keycap({ children }: { children: string }) {
+  return (
+    <kbd className="inline-flex min-w-6 items-center justify-center rounded border border-[#f5dfc0]/35 bg-[#241b15]/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#ffe9c7]">
+      {children}
+    </kbd>
+  );
+}
+
+export function TitleScreen({
+  hasProgress,
+  progress,
+  filledSpots,
+  covered,
+  onStart,
+  onNewGame,
+  onOpenSettings,
+}: TitleScreenProps) {
+  const { t, lang, setLang } = useI18n();
+  const primaryRef = useRef<HTMLButtonElement>(null);
+
+  // Keyboard players land on the main button straight away.
+  useEffect(() => {
+    if (!covered) primaryRef.current?.focus({ preventScroll: true });
+  }, [covered]);
+
+  const c = t.title.controls;
+  const controls: [string[], string][] = [
+    [['W', 'A', 'S', 'D'], c.move],
+    [[t.title.drag], c.look],
+    [[t.title.space], c.hop],
+    [['E'], c.interact],
+    [['B'], c.store],
+    [['J'], c.journal],
+    [['Esc'], c.pause],
+  ];
+
+  const secondaryButton =
+    'w-full rounded-lg border border-[#f5dfc0]/35 bg-[#241b15]/80 px-5 py-2.5 text-left text-sm font-semibold text-[#fff2df] transition-colors hover:border-[#f5dfc0]/60 hover:bg-[#32251d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fff2df]';
+
   return (
     <div
-      className="fixed inset-0 z-20 flex flex-col justify-between p-8 md:p-12 pointer-events-none"
+      className="title-screen fixed inset-0 z-20 flex flex-col justify-between p-6 md:p-12 pointer-events-none"
       style={{
         background:
-          'linear-gradient(90deg, rgba(24, 17, 12, 0.72) 0%, rgba(24, 17, 12, 0.36) 38%, rgba(24, 17, 12, 0) 68%)',
+          'linear-gradient(90deg, rgba(24, 17, 12, 0.82) 0%, rgba(24, 17, 12, 0.5) 34%, rgba(24, 17, 12, 0) 62%), linear-gradient(0deg, rgba(24, 17, 12, 0.55) 0%, rgba(24, 17, 12, 0) 28%)',
       }}
     >
-      <div className="my-auto max-w-md space-y-6 pointer-events-auto">
-        <TitleLockup />
+      {/* Language quick switch */}
+      <div
+        className="title-fade absolute right-6 top-6 flex items-center gap-1 rounded-lg border border-[#f5dfc0]/25 bg-[#19120e]/75 p-1 pointer-events-auto md:right-10 md:top-8"
+        role="group"
+        aria-label={t.title.languageLabel}
+      >
+        {LANGUAGES.map((code) => (
+          <button
+            key={code}
+            type="button"
+            lang={code}
+            title={DICTIONARIES[code].languageName}
+            aria-label={DICTIONARIES[code].languageName}
+            aria-pressed={lang === code}
+            onClick={() => setLang(code)}
+            className={`rounded-md px-2.5 py-1 text-[11px] font-bold tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-[#fff2df] ${
+              lang === code ? 'bg-[#e6a845] text-[#1a110b]' : 'text-[#cbb8a3] hover:text-white'
+            }`}
+          >
+            {LANGUAGE_SHORT[code] ?? code}
+          </button>
+        ))}
+      </div>
 
-        <p className="max-w-sm text-sm leading-relaxed text-[#fff2df] hud-text-shadow">
+      <div className="my-auto w-full max-w-sm space-y-7 pointer-events-auto">
+        <div className="title-rise">
+          <TitleLockup />
+        </div>
+
+        <p className="title-rise title-delay-1 max-w-xs text-sm leading-relaxed text-[#fff2df] hud-text-shadow">
           {t.title.tagline}
         </p>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <nav className="title-rise title-delay-2 flex max-w-xs flex-col gap-2.5">
           <button
+            ref={primaryRef}
             type="button"
             data-start="true"
             onClick={onStart}
-            className="rounded-lg bg-[#e6a845] px-6 py-3 text-sm font-semibold text-[#1a110b] shadow-lg transition-transform hover:scale-[1.02] hover:bg-[#f2ba5e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fff2df]"
+            className="group w-full rounded-lg bg-[#e6a845] px-5 py-3.5 text-left shadow-lg transition-all hover:bg-[#f2ba5e] hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fff2df]"
           >
-            {hasProgress ? t.title.continue : t.title.enter}
+            <span className="flex items-center justify-between text-base font-bold text-[#1a110b]">
+              {hasProgress ? t.title.continue : t.title.enter}
+              <span aria-hidden="true" className="transition-transform group-hover:translate-x-1">
+                →
+              </span>
+            </span>
+            {hasProgress && (
+              <span className="mt-0.5 block text-[11px] font-medium text-[#3b2716]">
+                {t.title.saveSummary(progress.brewedTeas.length, filledSpots, progress.coins)}
+              </span>
+            )}
           </button>
           {hasProgress && (
-            <button
-              type="button"
-              data-testid="new-game-btn"
-              onClick={onNewGame}
-              className="rounded-lg border border-[#f5dfc0]/45 bg-[#241b15]/85 px-4 py-3 text-xs font-semibold text-[#fff2df] transition-colors hover:bg-[#32251d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fff2df]"
-            >
+            <button type="button" data-testid="new-game-btn" onClick={onNewGame} className={secondaryButton}>
               {t.title.newGame}
             </button>
           )}
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className="rounded-lg border border-[#f5dfc0]/45 bg-[#241b15]/85 px-4 py-3 text-xs font-semibold text-[#fff2df] transition-colors hover:bg-[#32251d]"
-          >
+          <button type="button" onClick={onOpenSettings} className={secondaryButton}>
             {t.title.settings}
           </button>
-        </div>
+        </nav>
       </div>
 
-      <div className="text-xs font-medium tracking-wide text-[#f7ead8] hud-text-shadow">
-        {t.title.controls}
+      <div className="title-fade title-delay-3 flex flex-wrap items-end justify-between gap-4">
+        <ul aria-label={t.title.controlsLabel} className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-medium text-[#f7ead8] hud-text-shadow">
+          {controls.map(([keys, label]) => (
+            <li key={label} className="flex items-center gap-1.5">
+              <span className="flex gap-0.5">
+                {keys.map((k) => (
+                  <Keycap key={k}>{k}</Keycap>
+                ))}
+              </span>
+              <span>{label}</span>
+            </li>
+          ))}
+        </ul>
+        <span className="font-mono text-[10px] text-[#f7ead8]/70 hud-text-shadow">v{__APP_VERSION__}</span>
       </div>
     </div>
   );

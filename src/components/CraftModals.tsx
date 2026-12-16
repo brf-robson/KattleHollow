@@ -55,6 +55,9 @@ export function KettleModal({ progress, onBrew, onClose }: KettleModalProps) {
             const ready = canBrewTea(progress, recipe.id);
             const alreadyBrewed = progress.brewedTeas.includes(recipe.id);
             const unlockItem = ARTIFACT_ITEMS[recipe.unlocksDecor];
+            const missing = (Object.entries(recipe.ingredients) as [HerbId, number][])
+              .filter(([herbId, needed]) => progress.herbs[herbId] < needed)
+              .map(([herbId]) => herbId);
 
             return (
               <div
@@ -96,6 +99,13 @@ export function KettleModal({ progress, onBrew, onClose }: KettleModalProps) {
                     )}
                     <span className="text-[#d6be9c]">· {t.kettle.unlocks(t.artifacts[unlockItem.id].name)}</span>
                   </div>
+                  {missing.length > 0 && (
+                    <ul className="mt-1.5 space-y-0.5 text-[11px] text-[#c9a58f]" data-testid={`kettle-hint-${recipe.id}`}>
+                      {missing.map((herbId) => (
+                        <li key={herbId}>{t.kettle.findHerb(t.herbs[herbId].name, t.herbs[herbId].where)}</li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
 
                 <button

@@ -12,6 +12,7 @@ import type {
 } from './game/types';
 import { QUALITY_PRESETS } from './game/worldMath';
 import {
+  TEA_RECIPES,
   brewTea,
   buyArtifact,
   claimJournalTask,
@@ -35,6 +36,7 @@ import { MilestoneModal } from './components/MilestoneModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { useI18n } from './i18n';
 import { loadPreferences, savePreferences, type PlayerPreferences } from './game/preferences';
+import { getTutorialStep } from './game/tutorial';
 import { SettingsModal } from './components/SettingsModal';
 import { ArtifactPlacementModal, KettleModal } from './components/CraftModals';
 import { StoreModal } from './components/StoreModal';
@@ -63,6 +65,7 @@ export default function App() {
   const [resetSignal, setResetSignal] = useState(0);
   const [interactSignal, setInteractSignal] = useState(0);
   const [confirmNewGame, setConfirmNewGame] = useState(false);
+  const [drink, setDrink] = useState({ signal: 0, colorCss: '#d8a14a' });
 
   // Handlers read text through a ref so that switching language does not
   // recreate the callbacks handed to the 3D canvas.
@@ -235,6 +238,10 @@ export default function App() {
         const res = brewTea(prev, teaId);
         if (!res.brewed) return prev;
         audioRef.current?.playBrewTeaChord();
+        // Close the kettle so the player sees their character sip the new tea.
+        const cupColor = TEA_RECIPES.find((r) => r.id === teaId)?.cupColorCss ?? '#d8a14a';
+        setKettleOpen(false);
+        setDrink((d) => ({ signal: d.signal + 1, colorCss: cupColor }));
         const tx = tRef.current;
         const teaName = tx.teas[teaId].name;
         if (res.newlyUnlockedArtifact) {
@@ -367,11 +374,15 @@ export default function App() {
         callbacks={canvasCallbacks}
         resetSignal={resetSignal}
         interactTriggerSignal={interactSignal}
+        drink={drink}
       />
 
       {phase === 'title' && (
         <TitleScreen
           hasProgress={hasProgress}
+          progress={progress}
+          filledSpots={filledSpots}
+          covered={titleSettingsOpen || confirmNewGame}
           onStart={startGame}
           onNewGame={requestNewGame}
           onOpenSettings={() => setTitleSettingsOpen(true)}
@@ -388,6 +399,8 @@ export default function App() {
           modalOpen={modalOpen}
           relaxSpot={relaxSpot}
           activePrompt={activePrompt}
+          tutorialStep={preferences.tutorialHidden ? null : getTutorialStep(progress)}
+          onHideTutorial={() => setPreferences((p) => ({ ...p, tutorialHidden: true }))}
           onOpenJournal={() => {
             setStoreOpen(false);
             setJournalOpen(true);

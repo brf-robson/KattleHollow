@@ -8,6 +8,9 @@ export interface PlayerRig {
   leftBoot: THREE.Mesh;
   rightBoot: THREE.Mesh;
   lanternCharm: THREE.Mesh;
+  /** Cup held during the drink animation; hidden otherwise. */
+  teacup: THREE.Group;
+  teacupLiquid: THREE.MeshStandardMaterial;
 }
 
 /**
@@ -108,7 +111,24 @@ export function createPlayerRig(textures: ProceduralTextureSet): PlayerRig {
   lanternCharm.position.set(0.24, 0.62, 0.08);
   bodyGroup.add(lanternCharm);
 
-  return { root, bodyGroup, leftBoot, rightBoot, lanternCharm };
+  // 8. Teacup for the drink animation (hidden until the player brews)
+  const teacup = new THREE.Group();
+  const cupMat = new THREE.MeshStandardMaterial({ color: 0xf4ead8, roughness: 0.55, metalness: 0.0 });
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.055, 0.1, 12), cupMat);
+  teacup.add(cup);
+  const teacupLiquid = new THREE.MeshStandardMaterial({ color: 0xd8a14a, roughness: 0.3, metalness: 0.0 });
+  const liquid = new THREE.Mesh(new THREE.CircleGeometry(0.066, 12), teacupLiquid);
+  liquid.rotation.x = -Math.PI / 2;
+  liquid.position.y = 0.04;
+  teacup.add(liquid);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.01, 6, 10), cupMat);
+  handle.position.set(0.085, 0, 0);
+  teacup.add(handle);
+  teacup.scale.setScalar(1.4);
+  teacup.visible = false;
+  bodyGroup.add(teacup);
+
+  return { root, bodyGroup, leftBoot, rightBoot, lanternCharm, teacup, teacupLiquid };
 }
 
 export interface CabinResult {

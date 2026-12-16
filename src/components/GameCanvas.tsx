@@ -18,6 +18,9 @@ import {
   floorHeightAt,
   resolveGraphicsConfig,
   resolvePlayerCollision,
+  HERB_GATHER_RADIUS,
+  herbRingOpacity,
+  drinkPose,
 } from '../game/worldMath';
 import { HERB_DEFINITIONS } from '../game/cozyLoop';
 import { dragToCameraDelta, type PlayerPreferences } from '../game/preferences';
@@ -47,6 +50,8 @@ interface GameCanvasProps {
   callbacks: CanvasBridgeCallbacks;
   resetSignal: number;
   interactTriggerSignal: number;
+  /** Increments after each brew; plays the drink animation in this cup colour. */
+  drink: { signal: number; colorCss: string };
 }
 
 const _camLookTarget = new THREE.Vector3();
@@ -76,6 +81,7 @@ export function GameCanvas({
   callbacks,
   resetSignal,
   interactTriggerSignal,
+  drink,
 }: GameCanvasProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
 
@@ -101,6 +107,7 @@ export function GameCanvas({
   const applyGraphicsRef = useRef<(() => void) | null>(null);
   const resetPlayerRef = useRef<(() => void) | null>(null);
   const triggerInteractRef = useRef<(() => void) | null>(null);
+  const startDrinkRef = useRef<((colorCss: string) => void) | null>(null);
 
   // Sync 3D artifact meshes whenever placedArtifacts updates
   useEffect(() => {
@@ -118,6 +125,13 @@ export function GameCanvas({
       resetPlayerRef.current?.();
     }
   }, [resetSignal]);
+
+  // Sip the tea that was just brewed
+  useEffect(() => {
+    if (drink.signal > 0) {
+      startDrinkRef.current?.(drink.colorCss);
+    }
+  }, [drink]);
 
   // Allow HUD click on prompt button to trigger active world interaction
   useEffect(() => {
@@ -439,6 +453,12 @@ export function GameCanvas({
 
     triggerInteractRef.current = executeActiveInteraction;
 
+    let drinkTime = -1;
+    startDrinkRef.current = (colorCss: string) => {
+      playerRig.teacupLiquid.color.set(colorCss);
+      drinkTime = 0;
+    };
+
     let frameId = 0;
     let disposed = false;
     let lastTime = performance.now();
@@ -672,6 +692,24 @@ export function GameCanvas({
       playerRig.bodyGroup.scale.set(player.squashX, player.squashY, player.squashX);
       playerRig.lanternCharm.rotation.z = Math.sin(elapsedSec * 2.5 + player.walkDistance) * 0.1;
 
+      if (drinkTime >= 0) {
+        drinkTime += dt;
+        const pose = drinkPose(drinkTime);
+        playerRig.teacup.visible = pose.visible;
+        // The character faces +z in its own space: the cup starts at chest height in front and rises to the mouth.
+        playerRig.teacup.position.set(0.06, 0.78 + pose.lift * 0.22, 0.24 - pose.lift * 0.04);
+        playerRig.teacup.rotation.x = -pose.lift * 0.55;
+        playerRig.bodyGroup.rotation.x = -pose.lean;
+        if (pose.lift > 0.95 && Math.random() < dt * 6) {
+          const p = playerRig.root.position;
+          particles.spawnBurst(p.x, p.y + 1.3, p.z, 0xfff2df, 1);
+        }
+        if (!pose.visible) {
+          drinkTime = -1;
+          playerRig.bodyGroup.rotation.x = 0;
+        }
+      }
+
       playerRig.root.position.set(player.x, player.y, player.z);
       playerRig.root.rotation.y = player.yaw;
 
@@ -715,9 +753,10 @@ export function GameCanvas({
         if (node.collected) continue;
         const d = Math.hypot(player.x - node.position.x, player.z - node.position.z);
         const mat = node.ring.material as THREE.MeshBasicMaterial;
-        if (d < 2.2) {
-          node.ring.visible = true;
-          mat.opacity = 0.68;
+        const opacity = herbRingOpacity(d, elapsedSec);
+        node.ring.visible = opacity > 0;
+        mat.opacity = opacity;
+        if (d < HERB_GATHER_RADIUS) {
           if (d < bestDist) {
             bestDist = d;
             bestPrompt = {
@@ -727,8 +766,6 @@ export function GameCanvas({
               action: 'gather',
             };
           }
-        } else {
-          node.ring.visible = false;
         }
       }
 

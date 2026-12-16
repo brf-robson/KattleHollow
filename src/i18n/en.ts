@@ -19,21 +19,25 @@ export const en = {
       name: 'Sun Chamomile',
       short: 'Chamomile',
       note: 'Warm apple-sweet blossoms from the sunlit meadow.',
+      where: 'in the sunlit meadow',
     },
     mint: {
       name: 'Brook Mint',
       short: 'Mint',
       note: 'Cool crisp leaves growing along the shallow creek.',
+      where: 'along the creek, near the footbridge',
     },
     lavender: {
       name: 'Dusk Lavender',
       short: 'Lavender',
       note: 'Fragrant violet spires near the mossy pines.',
+      where: 'near the mossy pines',
     },
     rosehip: {
       name: 'Autumn Rosehip',
       short: 'Rosehip',
       note: 'Bright ember berries tucked beside warm boulders.',
+      where: 'beside the warm boulders',
     },
   },
 
@@ -143,7 +147,21 @@ export const en = {
     continue: 'Continue',
     newGame: 'New Game',
     settings: 'Settings',
-    controls: 'WASD Move · Drag Look · Space Hop · E Interact · B Store · J Journal · Esc Pause',
+    controls: {
+      move: 'Move',
+      look: 'Look',
+      hop: 'Hop',
+      interact: 'Interact',
+      store: 'Store',
+      journal: 'Journal',
+      pause: 'Pause',
+    },
+    controlsLabel: 'Controls',
+    drag: 'Drag',
+    space: 'Space',
+    saveSummary: (teas: number, spots: number, coins: number) =>
+      `${teas}/3 teas · ${spots}/6 spots decorated · ${coins} coins`,
+    languageLabel: 'Language',
   },
 
   hud: {
@@ -176,12 +194,25 @@ export const en = {
     },
   },
 
+  tutorial: {
+    label: 'Tip',
+    hide: 'Hide tips',
+    steps: {
+      gather: 'Walk up to a glowing herb and press E to gather it.',
+      brew: 'Gather a few herbs, then press E at the copper kettle on the cabin porch to brew tea.',
+      journal: 'Press J to open your journal and claim coins for finished tasks.',
+      place: 'Walk to a stone pedestal or the porch and press E to place an artifact.',
+      store: 'Visit the market stall (or press B) to sell herbs and buy new decorations.',
+    },
+  },
+
   kettle: {
     title: 'Copper Tea Kettle',
     subtitle: 'Steep gathered herbs to brew warm blends and unlock cozy artifacts.',
     brewed: 'Brewed',
     unlocks: (artifact: string) => `Unlocks ${artifact}`,
     brew: 'Brew Tea',
+    findHerb: (herb: string, where: string) => `Find ${herb} ${where}.`,
   },
 
   placement: {
@@ -232,6 +263,8 @@ export const en = {
     invertX: 'Invert horizontal',
     invertY: 'Invert vertical',
     invertHint: 'Flip the drag direction for the camera.',
+    tips: 'Beginner tips',
+    tipsHint: 'Short hints at the top of the screen while you learn the ropes.',
     on: 'On',
     off: 'Off',
     language: 'Language',

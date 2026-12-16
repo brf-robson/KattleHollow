@@ -1,6 +1,7 @@
 import { BookOpen, Coins, Pause, ShoppingBag, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
 import type { ActivePrompt, CozyProgressState, HerbId } from '../game/types';
 import type { Dictionary } from '../i18n/en';
+import type { TutorialStep } from '../game/tutorial';
 import { HERB_DEFINITIONS } from '../game/cozyLoop';
 import { HerbIcon } from './GameIcons';
 import { useI18n } from '../i18n';
@@ -14,6 +15,8 @@ interface GameHudProps {
   modalOpen: boolean;
   relaxSpot: 'campfire' | 'window' | null;
   activePrompt: ActivePrompt | null;
+  tutorialStep: TutorialStep | null;
+  onHideTutorial: () => void;
   onOpenJournal: () => void;
   onOpenStore: () => void;
   onToggleMute: () => void;
@@ -32,6 +35,8 @@ export function GameHud({
   modalOpen,
   relaxSpot,
   activePrompt,
+  tutorialStep,
+  onHideTutorial,
   onOpenJournal,
   onOpenStore,
   onToggleMute,
@@ -91,6 +96,31 @@ export function GameHud({
           </div>
         )}
       </div>
+
+      {/* Beginner tip */}
+      {tutorialStep && !modalOpen && (
+        <div
+          role="status"
+          data-testid="tutorial-tip"
+          className="absolute left-1/2 top-5 flex max-w-md -translate-x-1/2 items-start gap-3 rounded-lg border border-[#e6a845]/45 bg-[#221914]/92 px-4 py-2.5 shadow-md pointer-events-auto"
+        >
+          <span className="mt-0.5 shrink-0 rounded bg-[#e6a845] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#1a110b]">
+            {t.tutorial.label}
+          </span>
+          <span className="text-xs leading-relaxed text-[#fff3e2]">{t.tutorial.steps[tutorialStep]}</span>
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onHideTutorial();
+            }}
+            className="shrink-0 text-[11px] font-medium text-[#cbb8a3] underline-offset-2 hover:text-white hover:underline"
+          >
+            {t.tutorial.hide}
+          </button>
+        </div>
+      )}
 
       {/* Top-Right Compact Utility Icon Buttons */}
       <div className="absolute right-5 top-5 flex items-center gap-2 pointer-events-auto">

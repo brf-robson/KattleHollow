@@ -17,21 +17,25 @@ export const ptBR: Dictionary = {
       name: 'Camomila do Sol',
       short: 'Camomila',
       note: 'Flores mornas com aroma de maçã, do prado ensolarado.',
+      where: 'no prado ensolarado',
     },
     mint: {
       name: 'Hortelã do Riacho',
       short: 'Hortelã',
       note: 'Folhas frescas e crocantes que crescem à beira do riacho raso.',
+      where: 'à beira do riacho, perto da ponte',
     },
     lavender: {
       name: 'Lavanda do Crepúsculo',
       short: 'Lavanda',
       note: 'Ramos violeta e perfumados perto dos pinheiros cobertos de musgo.',
+      where: 'perto dos pinheiros com musgo',
     },
     rosehip: {
       name: 'Rosa-mosqueta de Outono',
       short: 'Rosa-mosqueta',
       note: 'Frutinhas cor de brasa escondidas entre pedras aquecidas pelo sol.',
+      where: 'ao lado das pedras aquecidas pelo sol',
     },
   },
 
@@ -141,7 +145,21 @@ export const ptBR: Dictionary = {
     continue: 'Continuar',
     newGame: 'Novo Jogo',
     settings: 'Configurações',
-    controls: 'WASD Andar · Arrastar Olhar · Espaço Pular · E Interagir · B Loja · J Diário · Esc Pausar',
+    controls: {
+      move: 'Andar',
+      look: 'Olhar',
+      hop: 'Pular',
+      interact: 'Interagir',
+      store: 'Loja',
+      journal: 'Diário',
+      pause: 'Pausar',
+    },
+    controlsLabel: 'Controles',
+    drag: 'Arrastar',
+    space: 'Espaço',
+    saveSummary: (teas: number, spots: number, coins: number) =>
+      `${teas}/3 chás · ${spots}/6 lugares decorados · ${coins} moedas`,
+    languageLabel: 'Idioma',
   },
 
   hud: {
@@ -174,12 +192,25 @@ export const ptBR: Dictionary = {
     },
   },
 
+  tutorial: {
+    label: 'Dica',
+    hide: 'Ocultar dicas',
+    steps: {
+      gather: 'Chegue perto de uma erva brilhando e aperte E para colher.',
+      brew: 'Colha algumas ervas e aperte E na chaleira de cobre do alpendre para preparar um chá.',
+      journal: 'Aperte J para abrir o diário e resgatar moedas pelas tarefas concluídas.',
+      place: 'Vá até um pedestal de pedra ou o alpendre e aperte E para colocar um artefato.',
+      store: 'Visite a barraca do mercado (ou aperte B) para vender ervas e comprar decorações.',
+    },
+  },
+
   kettle: {
     title: 'Chaleira de Cobre',
     subtitle: 'Use as ervas colhidas para preparar chás e desbloquear artefatos aconchegantes.',
     brewed: 'Preparado',
     unlocks: (artifact: string) => `Desbloqueia ${artifact}`,
     brew: 'Preparar',
+    findHerb: (herb: string, where: string) => `Procure ${herb} ${where}.`,
   },
 
   placement: {
@@ -230,6 +261,8 @@ export const ptBR: Dictionary = {
     invertX: 'Inverter horizontal',
     invertY: 'Inverter vertical',
     invertHint: 'Troca o sentido da câmera ao arrastar.',
+    tips: 'Dicas para iniciantes',
+    tipsHint: 'Dicas curtas no topo da tela enquanto você aprende a jogar.',
     on: 'Ligado',
     off: 'Desligado',
     language: 'Idioma',
