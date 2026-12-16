@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ArtifactId, HerbId } from './types';
+import type { HerbId } from './types';
 import type { ProceduralTextureSet } from './textures';
 
 export interface PlayerRig {
@@ -526,7 +526,13 @@ export function createHerbCluster(herbId: HerbId): THREE.Group {
         ? 0x87d09c
         : herbId === 'lavender'
           ? 0xa48bd1
-          : 0xd96b52;
+          : herbId === 'hibiscus'
+            ? 0xc8405a
+            : herbId === 'lemongrass'
+              ? 0xb8c45a
+              : herbId === 'ginger'
+                ? 0xd9a35b
+                : 0xd96b52;
 
   const blossomMat = new THREE.MeshStandardMaterial({
     color: blossomColor,
@@ -535,6 +541,59 @@ export function createHerbCluster(herbId: HerbId): THREE.Group {
     roughness: 0.55,
     metalness: 0,
   });
+
+  if (herbId === 'lemongrass') {
+    // Tall arching citrus blades
+    const bladeMat = new THREE.MeshStandardMaterial({
+      color: blossomColor,
+      emissive: blossomColor,
+      emissiveIntensity: 0.12,
+      roughness: 0.7,
+    });
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const h = 0.62 + (i % 3) * 0.12;
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.035, h, 4), i % 2 ? bladeMat : leafMat);
+      blade.position.set(Math.cos(a) * 0.06, h * 0.5, Math.sin(a) * 0.06);
+      blade.rotation.z = -Math.cos(a) * 0.32;
+      blade.rotation.x = Math.sin(a) * 0.32;
+      g.add(blade);
+    }
+    return g;
+  }
+
+  if (herbId === 'ginger') {
+    // Knobbly root on the soil under broad lance leaves
+    const rootMat = new THREE.MeshStandardMaterial({
+      color: blossomColor,
+      emissive: blossomColor,
+      emissiveIntensity: 0.15,
+      roughness: 0.8,
+    });
+    const knobs: [number, number, number, number][] = [
+      [0, 0.06, 0, 0.11],
+      [0.13, 0.05, 0.04, 0.08],
+      [-0.12, 0.05, -0.03, 0.08],
+      [0.05, 0.05, -0.12, 0.07],
+    ];
+    for (const [x, y, z, r] of knobs) {
+      const k = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), rootMat);
+      k.position.set(x, y, z);
+      k.scale.y = 0.7;
+      g.add(k);
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.5;
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.62, 5), leafMat);
+      leaf.scale.z = 0.3;
+      leaf.position.set(Math.cos(a) * 0.08, 0.38, Math.sin(a) * 0.08);
+      leaf.rotation.y = -a;
+      leaf.rotation.z = -Math.cos(a) * 0.35;
+      leaf.rotation.x = Math.sin(a) * 0.35;
+      g.add(leaf);
+    }
+    return g;
+  }
 
   // Grounded leaf tuft base
   for (let i = 0; i < 4; i++) {
@@ -562,6 +621,22 @@ export function createHerbCluster(herbId: HerbId): THREE.Group {
       const spike = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.22, 6), blossomMat);
       spike.position.set(ox, h + 0.08, oz);
       g.add(spike);
+    } else if (herbId === 'hibiscus') {
+      // Five flared petals around a golden stamen
+      for (let p = 0; p < 5; p++) {
+        const pa = (p / 5) * Math.PI * 2;
+        const petal = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), blossomMat);
+        petal.scale.set(1, 0.35, 0.6);
+        petal.position.set(ox + Math.cos(pa) * 0.07, h + 0.04, oz + Math.sin(pa) * 0.07);
+        petal.rotation.y = -pa;
+        g.add(petal);
+      }
+      const stamen = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.012, 0.012, 0.12, 5),
+        new THREE.MeshStandardMaterial({ color: 0xf6d26b, emissive: 0xf6d26b, emissiveIntensity: 0.3 }),
+      );
+      stamen.position.set(ox, h + 0.1, oz);
+      g.add(stamen);
     } else if (herbId === 'mint') {
       const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09, 0), blossomMat);
       crown.position.set(ox, h + 0.02, oz);
@@ -573,259 +648,6 @@ export function createHerbCluster(herbId: HerbId): THREE.Group {
     }
   }
 
-  return g;
-}
-
-/**
- * 3-to-8 part craftable & purchasable artifacts for porch and yard pedestals.
- */
-export function createArtifactMesh(
-  artifactId: ArtifactId,
-  textures?: ProceduralTextureSet,
-): THREE.Group {
-  const g = new THREE.Group();
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0xc9a882, roughness: 0.78, metalness: 0.02 });
-  const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x5c3e2b, roughness: 0.8, metalness: 0.05 });
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8d877d, roughness: 0.9, metalness: 0.04 });
-
-  if (artifactId === 'birch_stool') {
-    const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.3, 0.07, 12), woodMat);
-    seat.position.y = 0.42;
-    seat.castShadow = true;
-    g.add(seat);
-    for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * Math.PI * 2;
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.026, 0.44, 8), darkWoodMat);
-      leg.position.set(Math.cos(a) * 0.16, 0.21, Math.sin(a) * 0.16);
-      leg.rotation.z = -Math.cos(a) * 0.14;
-      leg.rotation.x = Math.sin(a) * 0.14;
-      g.add(leg);
-    }
-    return g;
-  }
-
-  if (artifactId === 'amber_lantern') {
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.1, 8), darkWoodMat);
-    base.position.y = 0.05;
-    g.add(base);
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.75, 8), darkWoodMat);
-    post.position.y = 0.42;
-    post.castShadow = true;
-    g.add(post);
-    const shade = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.17, 0.14, 0.3, 10),
-      new THREE.MeshStandardMaterial({
-        color: 0xffdea6,
-        emissive: 0xffa73d,
-        emissiveIntensity: 1.5,
-        roughness: 0.4,
-      }),
-    );
-    shade.position.y = 0.9;
-    g.add(shade);
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.13, 10), darkWoodMat);
-    cap.position.y = 1.1;
-    g.add(cap);
-    if (textures) {
-      const halo = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: textures.glowHalo,
-          color: 0xffc36d,
-          transparent: true,
-          opacity: 0.55,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        }),
-      );
-      halo.position.y = 0.9;
-      halo.scale.setScalar(1.3);
-      g.add(halo);
-    }
-    return g;
-  }
-
-  if (artifactId === 'clay_planter') {
-    const potPts = [
-      new THREE.Vector2(0, 0),
-      new THREE.Vector2(0.18, 0),
-      new THREE.Vector2(0.24, 0.34),
-      new THREE.Vector2(0.26, 0.4),
-      new THREE.Vector2(0.21, 0.4),
-      new THREE.Vector2(0.19, 0.34),
-      new THREE.Vector2(0, 0.34),
-    ];
-    const pot = new THREE.Mesh(
-      new THREE.LatheGeometry(potPts, 14),
-      new THREE.MeshStandardMaterial({ color: 0xc26c4b, roughness: 0.7, metalness: 0.05 }),
-    );
-    pot.castShadow = true;
-    g.add(pot);
-    const soil = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.19, 0.19, 0.04, 12),
-      new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.95 }),
-    );
-    soil.position.y = 0.34;
-    g.add(soil);
-    const sprouts = createHerbCluster('chamomile');
-    sprouts.position.y = 0.35;
-    sprouts.scale.setScalar(0.85);
-    g.add(sprouts);
-    return g;
-  }
-
-  if (artifactId === 'tea_cushion') {
-    const cushion = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.36, 0.38, 0.14, 14),
-      new THREE.MeshStandardMaterial({ color: 0xcf7254, roughness: 0.92 }),
-    );
-    cushion.position.set(-0.12, 0.07, 0);
-    cushion.castShadow = true;
-    g.add(cushion);
-
-    const tray = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.04, 0.28), darkWoodMat);
-    tray.position.set(0.24, 0.02, 0.1);
-    g.add(tray);
-
-    const cup = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.06, 0.045, 0.09, 10),
-      new THREE.MeshStandardMaterial({ color: 0xf0e4cf, roughness: 0.3 }),
-    );
-    cup.position.set(0.24, 0.085, 0.1);
-    g.add(cup);
-    return g;
-  }
-
-  if (artifactId === 'stone_birdbath') {
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, 0.14, 10), stoneMat);
-    base.position.y = 0.07;
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.56, 10), stoneMat);
-    stem.position.y = 0.42;
-    stem.castShadow = true;
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.18, 0.16, 14), stoneMat);
-    bowl.position.y = 0.74;
-    bowl.castShadow = true;
-    const water = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.35, 0.35, 0.03, 14),
-      new THREE.MeshStandardMaterial({ color: 0x6fb7c2, roughness: 0.12, metalness: 0.2 }),
-    );
-    water.position.y = 0.81;
-    // Tiny carved songbird perched on rim
-    const birdBody = new THREE.Mesh(
-      new THREE.SphereGeometry(0.075, 8, 8),
-      new THREE.MeshStandardMaterial({ color: 0xd9734e, roughness: 0.7 }),
-    );
-    birdBody.position.set(0.32, 0.88, 0);
-    const birdHead = new THREE.Mesh(
-      new THREE.SphereGeometry(0.048, 8, 8),
-      new THREE.MeshStandardMaterial({ color: 0xd9734e, roughness: 0.7 }),
-    );
-    birdHead.position.set(0.27, 0.94, 0);
-    g.add(base, stem, bowl, water, birdBody, birdHead);
-    return g;
-  }
-
-  if (artifactId === 'mushroom_totem') {
-    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.62, 10), darkWoodMat);
-    log.rotation.z = Math.PI / 2;
-    log.position.y = 0.18;
-    log.castShadow = true;
-    g.add(log);
-
-    const stemMat = new THREE.MeshStandardMaterial({ color: 0xf4ead8, roughness: 0.85 });
-    const capMat = new THREE.MeshStandardMaterial({ color: 0xd65342, roughness: 0.65 });
-    const spotMat = new THREE.MeshStandardMaterial({ color: 0xfff8ec, roughness: 0.6 });
-    const specs: [number, number, number, number][] = [
-      [-0.12, 0.56, 0.04, 1.0],
-      [0.14, 0.44, -0.05, 0.76],
-      [0.02, 0.36, 0.12, 0.62],
-    ];
-    for (const [mx, mh, mz, sc] of specs) {
-      const mStem = new THREE.Mesh(new THREE.CylinderGeometry(0.045 * sc, 0.06 * sc, mh, 8), stemMat);
-      mStem.position.set(mx, 0.18 + mh * 0.5, mz);
-      const mCap = new THREE.Mesh(
-        new THREE.SphereGeometry(0.18 * sc, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58),
-        capMat,
-      );
-      mCap.position.set(mx, 0.18 + mh, mz);
-      const spot = new THREE.Mesh(new THREE.SphereGeometry(0.035 * sc, 6, 6), spotMat);
-      spot.position.set(mx + 0.06 * sc, 0.18 + mh + 0.09 * sc, mz + 0.05 * sc);
-      g.add(mStem, mCap, spot);
-    }
-    return g;
-  }
-
-  if (artifactId === 'windmill_pinwheel') {
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.12, 8), stoneMat);
-    base.position.y = 0.06;
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 1.25, 8), darkWoodMat);
-    post.position.y = 0.68;
-    post.castShadow = true;
-    const rotor = new THREE.Group();
-    rotor.position.set(0, 1.25, 0.08);
-    rotor.name = 'pinwheelRotor';
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.1, 10), woodMat);
-    hub.rotation.x = Math.PI / 2;
-    rotor.add(hub);
-    const vaneColors = [0xe87b54, 0xf4c95d, 0x6ea68c, 0x9b80c7];
-    for (let i = 0; i < 4; i++) {
-      const arm = new THREE.Group();
-      arm.rotation.z = (i / 4) * Math.PI * 2;
-      const sail = new THREE.Mesh(
-        new THREE.BoxGeometry(0.14, 0.38, 0.025),
-        new THREE.MeshStandardMaterial({ color: vaneColors[i], roughness: 0.6 }),
-      );
-      sail.position.set(0.05, 0.22, 0);
-      sail.rotation.y = 0.28;
-      arm.add(sail);
-      rotor.add(arm);
-    }
-    g.add(base, post, rotor);
-    return g;
-  }
-
-  if (artifactId === 'copper_sundial') {
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.46), stoneMat);
-    plinth.position.y = 0.07;
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.72, 10), stoneMat);
-    col.position.y = 0.5;
-    col.castShadow = true;
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.2, 0.1, 12), stoneMat);
-    cap.position.y = 0.9;
-    const copperMat = new THREE.MeshStandardMaterial({ color: 0xd18249, roughness: 0.22, metalness: 0.85 });
-    const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.03, 14), copperMat);
-    plate.position.y = 0.96;
-    const gnomon = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.22, 4), copperMat);
-    gnomon.position.set(0, 1.04, -0.02);
-    gnomon.rotation.x = -0.35;
-    g.add(plinth, col, cap, plate, gnomon);
-    return g;
-  }
-
-  // honeybee_hive
-  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.24, 8), darkWoodMat);
-  stand.position.y = 0.12;
-  stand.castShadow = true;
-  const skepPts = [
-    new THREE.Vector2(0, 0),
-    new THREE.Vector2(0.3, 0),
-    new THREE.Vector2(0.33, 0.22),
-    new THREE.Vector2(0.26, 0.46),
-    new THREE.Vector2(0.14, 0.62),
-    new THREE.Vector2(0, 0.66),
-  ];
-  const skep = new THREE.Mesh(
-    new THREE.LatheGeometry(skepPts, 14),
-    new THREE.MeshStandardMaterial({ color: 0xe3b964, roughness: 0.88 }),
-  );
-  skep.position.y = 0.24;
-  skep.castShadow = true;
-  const hole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.06, 0.06, 0.08, 8),
-    new THREE.MeshStandardMaterial({ color: 0x2a1b12, roughness: 0.95 }),
-  );
-  hole.rotation.x = Math.PI / 2;
-  hole.position.set(0, 0.34, 0.29);
-  g.add(stand, skep, hole);
   return g;
 }
 

@@ -1,19 +1,40 @@
 /**
- * Decor pieces for the porch and yard.
+ * Decor pieces for the porch, yard, cabin and grove.
  *
  * `storePrice: null` means it is not sold: it is either owned from the start
- * (`startsOwned`) or a gift from brewing a tea (see teas.ts).
+ * (`startsOwned`), a gift from brewing a tea (see teas.ts) or a gift from a
+ * visitor (see visitors.ts).
+ * `variants` are the colour choices offered when placing it; the first is the
+ * default. Each model paints its main part in the chosen colour.
  * To add a piece: add an entry here, its name in both dictionaries, and its
- * model in createArtifactMesh (src/game/models.ts).
+ * model in createArtifactMesh (src/game/artifactModels.ts).
  */
 export const DECOR_DATA = {
-  birch_stool: { startsOwned: true, storePrice: null },
-  amber_lantern: { startsOwned: false, storePrice: null },
-  clay_planter: { startsOwned: false, storePrice: null },
-  tea_cushion: { startsOwned: false, storePrice: null },
-  stone_birdbath: { startsOwned: false, storePrice: 25 },
-  mushroom_totem: { startsOwned: false, storePrice: 30 },
-  windmill_pinwheel: { startsOwned: false, storePrice: 35 },
-  copper_sundial: { startsOwned: false, storePrice: 45 },
-  honeybee_hive: { startsOwned: false, storePrice: 55 },
-} as const satisfies Record<string, { startsOwned: boolean; storePrice: number | null }>;
+  birch_stool: { startsOwned: true, storePrice: null, variants: ['#C9A882', '#E8D8C0', '#7A5A44'] },
+  amber_lantern: { startsOwned: false, storePrice: null, variants: ['#FFDEA6', '#FFB8A6', '#C8E6FF'] },
+  clay_planter: { startsOwned: false, storePrice: null, variants: ['#C26C4B', '#5E8DB8', '#E9DCC4'] },
+  tea_cushion: { startsOwned: false, storePrice: null, variants: ['#CF7254', '#6E9C78', '#8C79B8'] },
+  stone_birdbath: { startsOwned: false, storePrice: 25, variants: ['#8D877D', '#B8AE9C', '#6E7C86'] },
+  mushroom_totem: { startsOwned: false, storePrice: 30, variants: ['#D65342', '#E8A13C', '#7E6FC4'] },
+  windmill_pinwheel: { startsOwned: false, storePrice: 35, variants: ['#E87B54', '#5FA8C8', '#E6C14E'] },
+  copper_sundial: { startsOwned: false, storePrice: 45, variants: ['#D18249', '#C9C2B4', '#4F8F7A'] },
+  honeybee_hive: { startsOwned: false, storePrice: 55, variants: ['#E3B964', '#C98D4E', '#EAD9A8'] },
+  // Phase 2: tea gifts
+  porcelain_teapot: { startsOwned: false, storePrice: null, variants: ['#F2EDE4', '#7FA7CF', '#D8899A'] },
+  drying_rack: { startsOwned: false, storePrice: null, variants: ['#B8C45A', '#A48BD1', '#D96B52'] },
+  quilted_armchair: { startsOwned: false, storePrice: null, variants: ['#B5533F', '#4F7A9A', '#7C9A4F'] },
+  moon_lamp: { startsOwned: false, storePrice: null, variants: ['#E6E0FF', '#FFE2A8', '#BFF2E4'] },
+  firefly_jar: { startsOwned: false, storePrice: null, variants: ['#FFE493', '#B6FF9A', '#9AD8FF'] },
+  // Phase 2: visitor gifts
+  wind_chime: { startsOwned: false, storePrice: null, variants: ['#D18249', '#C9C2B4', '#6FB7C2'] },
+  apple_basket: { startsOwned: false, storePrice: null, variants: ['#D9473A', '#9CC24E', '#E8C14A'] },
+  book_stack: { startsOwned: false, storePrice: null, variants: ['#7A4E8C', '#3F6E8C', '#8C4E3F'] },
+  flower_wreath: { startsOwned: false, storePrice: null, variants: ['#F2A7B8', '#F4C95D', '#A9C8F0'] },
+  // Phase 2: sold at the stall
+  potted_fern: { startsOwned: false, storePrice: 40, variants: ['#C26C4B', '#2F5D6E', '#E9DCC4'] },
+  stone_lantern: { startsOwned: false, storePrice: 60, variants: ['#9A948A', '#B9B1A0', '#6F7A72'] },
+  rocking_chair: { startsOwned: false, storePrice: 75, variants: ['#8A5A3C', '#C9A882', '#4B3A2E'] },
+} as const satisfies Record<
+  string,
+  { startsOwned: boolean; storePrice: number | null; variants: readonly [string, string, string] }
+>;

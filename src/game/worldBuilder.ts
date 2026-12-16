@@ -12,13 +12,16 @@ import {
   createTradingStallGroup,
   createWishingWellGroup,
 } from './models';
-import { groundHeightAt } from './worldMath';
+import { BRIDGE_Z, creekCenterX, groundHeightAt, westBankX } from './worldMath';
 import { batchStaticMeshes } from './staticBatch';
-import { HERB_SPAWNS } from '../data/world';
+import { BUILD_PLOTS, COPSE_TREES, GROVE, HERB_SPAWNS, type WorldArea } from '../data/world';
+import { SLOT_DATA } from '../data/slots';
+import { buildCabinInterior, type InteriorHandles } from './interior';
 
 export interface HerbNode {
   id: string;
   herbId: HerbId;
+  area: WorldArea;
   mesh: THREE.Group;
   ring: THREE.Mesh;
   position: THREE.Vector3;
@@ -34,6 +37,12 @@ export interface WorldHandles {
   placementMarkers: Record<PlacementSlotId, THREE.Mesh>;
   placementSlotPositions: Record<PlacementSlotId, THREE.Vector3>;
   storeStallPos: THREE.Vector3;
+  interior: InteriorHandles;
+  /** Bramble wall across the footbridge; hidden once the far bank opens. */
+  groveGate: THREE.Group;
+  groveGatePos: THREE.Vector3;
+  /** Outside of the cabin door, where the player appears when leaving the room. */
+  cabinDoorPos: THREE.Vector3;
   creekUniforms: { uTime: { value: number } };
   clouds: THREE.Group;
   treeTrunks: THREE.InstancedMesh;
@@ -151,7 +160,7 @@ export function buildCozyWorld(
   scene.add(clouds);
 
   // 1. Hand-painted vertex-colored meadow terrain with subtle micro-bump
-  const terrainGeo = new THREE.PlaneGeometry(148, 148, 84, 84);
+  const terrainGeo = new THREE.PlaneGeometry(212, 212, 118, 118);
   terrainGeo.rotateX(-Math.PI / 2);
   const posAttr = terrainGeo.attributes.position;
   const colors = new Float32Array(posAttr.count * 3);
@@ -205,7 +214,7 @@ export function buildCozyWorld(
   scene.add(terrainMesh);
 
   // 2. Stylized shallow woodland creek + Wooden Footbridge + Stone Bridge Lanterns
-  const creekGeo = new THREE.PlaneGeometry(3.3, 120, 8, 60);
+  const creekGeo = new THREE.PlaneGeometry(3.3, 212, 8, 106);
   creekGeo.rotateX(-Math.PI / 2);
   const cPos = creekGeo.attributes.position;
   for (let i = 0; i < cPos.count; i++) {
@@ -341,12 +350,23 @@ export function buildCozyWorld(
   // 4. Instanced 3-Tier Pine Grove + Warm Autumn Birch Trees
   const treeCoords: { x: number; z: number; scale: number; tint: number }[] = [];
   const birchCoords: { x: number; z: number; scale: number; tint: number }[] = [];
-  for (let i = 0; i < 72; i++) {
-    const angle = (i / 72) * Math.PI * 2 + (i % 3) * 0.05;
-    const ringRadius = 21 + (i % 4) * 6.5 + Math.sin(i * 2.3) * 2.2;
-    const x = Math.cos(angle) * ringRadius;
-    const z = Math.sin(angle) * ringRadius;
-    if (x < -14 && z > 12 && z < 24) continue;
+  // Keep trees off the grove glade, the build plots and the creek.
+  const keepTreeOut = (x: number, z: number): boolean => {
+    if (Math.hypot(x - GROVE.x, z - GROVE.z) < GROVE.radius + 2.5) return true;
+    if (BUILD_PLOTS.some((p) => Math.hypot(x - p.x, z - p.z) < p.radius + 1.5)) return true;
+    return Math.abs(x - creekCenterX(z)) < 2.6;
+  };
+  const treeSpots: [number, number, number][] = [];
+  // Outer tree line beyond the playable meadow
+  for (let i = 0; i < 128; i++) {
+    const angle = (i / 128) * Math.PI * 2 + (i % 3) * 0.03;
+    const ringRadius = 48 + (i % 4) * 5.5 + Math.sin(i * 2.3) * 2.2;
+    treeSpots.push([Math.cos(angle) * ringRadius, Math.sin(angle) * ringRadius, i]);
+  }
+  // Small copses dotted around the wider meadow (they have colliders, see worldMath)
+  treeSpots.push(...COPSE_TREES);
+  for (const [x, z, i] of treeSpots) {
+    if (keepTreeOut(x, z)) continue;
 
     if (i % 4 === 1) {
       birchCoords.push({
@@ -447,7 +467,7 @@ export function buildCozyWorld(
   scene.add(birchTrunks, birchCanopies);
 
   // 5. Swaying Instanced Meadow Grass Tufts + Vibrant Wildflowers (2 instanced draw calls)
-  const grassCount = 240;
+  const grassCount = 520;
   const grassGeo = new THREE.ConeGeometry(0.08, 0.34, 4);
   grassGeo.translate(0, 0.17, 0);
   const grassMat = new THREE.MeshStandardMaterial({
@@ -477,6 +497,10 @@ export function buildCozyWorld(
     [6.2, 0.2, 1.5],    // garden bed
     [7.4, 3.6, 1.8],    // campfire
     [-2.4, 1.6, 0.9],   // signpost
+    ...Object.values(SLOT_DATA)
+      .filter((d): d is (typeof d & { x: number; z: number }) => (d.area === 'yard' || d.area === 'grove') && 'x' in d)
+      .map((d) => [d.x, d.z, 1.15] as [number, number, number]),
+    ...BUILD_PLOTS.map((p) => [p.x, p.z, p.radius] as [number, number, number]),
   ];
   const isClearForFoliage = (fx: number, fz: number): boolean => {
     if (fx > -5.5 && fx < 5.5 && fz > -12.5 && fz < -1.8) return false;
@@ -489,9 +513,9 @@ export function buildCozyWorld(
   };
 
   let placedGrass = 0;
-  for (let i = 0; i < 420 && placedGrass < grassCount; i++) {
+  for (let i = 0; i < 1100 && placedGrass < grassCount; i++) {
     const a = (i * 2.39996) % (Math.PI * 2);
-    const r = 3.5 + ((i * 19.3) % 21);
+    const r = 3.5 + ((i * 19.3) % 40);
     const gx = Math.cos(a) * r;
     const gz = Math.sin(a) * r;
     if (!isClearForFoliage(gx, gz)) continue;
@@ -515,7 +539,7 @@ export function buildCozyWorld(
   scene.add(grassInst);
 
   // Wildflower blossoms dotted across meadow clearing
-  const flowerCount = 110;
+  const flowerCount = 240;
   const flowerGeo = new THREE.DodecahedronGeometry(0.085, 0);
   flowerGeo.translate(0, 0.2, 0);
   const flowerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65 });
@@ -525,9 +549,9 @@ export function buildCozyWorld(
   const flowerPalette = [0xf7cf5c, 0xf08c65, 0xb59ae0, 0xfdf1d6];
 
   let placedFlowers = 0;
-  for (let i = 0; i < 260 && placedFlowers < flowerCount; i++) {
+  for (let i = 0; i < 640 && placedFlowers < flowerCount; i++) {
     const a = (i * 2.39996 + 0.8) % (Math.PI * 2);
-    const r = 4.2 + ((i * 13.7) % 18.5);
+    const r = 4.2 + ((i * 13.7) % 38);
     const fx = Math.cos(a) * r;
     const fz = Math.sin(a) * r;
     if (!isClearForFoliage(fx, fz)) continue;
@@ -626,6 +650,7 @@ export function buildCozyWorld(
     return {
       id: spawn.id,
       herbId: spawn.herbId,
+      area: spawn.area,
       mesh,
       ring,
       position: new THREE.Vector3(spawn.x, gy, spawn.z),
@@ -634,45 +659,95 @@ export function buildCozyWorld(
     };
   });
 
-  // 7. 6 Artifact Placement Slots (3 Porch + 3 Yard Stone Plinths)
+  // 7. Decor spots: porch (from the cabin model), yard and grove plinths, and the cabin room
   const yardPlinthGeo = new THREE.CylinderGeometry(0.55, 0.62, 0.1, 12);
   disposableGeos.push(yardPlinthGeo);
 
-  const yardCoords: Record<'yard_garden' | 'yard_creek' | 'yard_hearth', [number, number]> = {
-    yard_garden: [4.4, 2.8],
-    yard_creek: [-7.2, 0.2],
-    yard_hearth: [4.6, 5.4],
-  };
+  const interior = buildCabinInterior(textures, disposableGeos, disposableMats);
+  scene.add(interior.group);
 
-  const placementSlotPositions: Record<PlacementSlotId, THREE.Vector3> = {
-    porch_left: cabin.porchSlotPositions.porch_left.clone(),
-    porch_center: cabin.porchSlotPositions.porch_center.clone(),
-    porch_right: cabin.porchSlotPositions.porch_right.clone(),
-    yard_garden: new THREE.Vector3(
-      yardCoords.yard_garden[0],
-      groundHeightAt(yardCoords.yard_garden[0], yardCoords.yard_garden[1]) + 0.1,
-      yardCoords.yard_garden[1],
-    ),
-    yard_creek: new THREE.Vector3(
-      yardCoords.yard_creek[0],
-      groundHeightAt(yardCoords.yard_creek[0], yardCoords.yard_creek[1]) + 0.1,
-      yardCoords.yard_creek[1],
-    ),
-    yard_hearth: new THREE.Vector3(
-      yardCoords.yard_hearth[0],
-      groundHeightAt(yardCoords.yard_hearth[0], yardCoords.yard_hearth[1]) + 0.1,
-      yardCoords.yard_hearth[1],
-    ),
-  };
+  const placementSlotPositions = {} as Record<PlacementSlotId, THREE.Vector3>;
+  for (const slotId of Object.keys(SLOT_DATA) as PlacementSlotId[]) {
+    const d = SLOT_DATA[slotId] as { area: string; x?: number; z?: number };
+    if (d.area === 'porch') {
+      placementSlotPositions[slotId] = cabin.porchSlotPositions[slotId as 'porch_left'].clone();
+    } else if (d.area === 'cabin') {
+      placementSlotPositions[slotId] = interior.slotPositions[slotId as keyof typeof interior.slotPositions].clone();
+    } else {
+      const x = d.x!;
+      const z = d.z!;
+      const pos = new THREE.Vector3(x, groundHeightAt(x, z) + 0.1, z);
+      placementSlotPositions[slotId] = pos;
+      const plinth = new THREE.Mesh(yardPlinthGeo, stoneMat);
+      plinth.position.set(pos.x, pos.y - 0.05, pos.z);
+      plinth.receiveShadow = true;
+      plinth.castShadow = true;
+      scene.add(plinth);
+    }
+  }
 
-  (['yard_garden', 'yard_creek', 'yard_hearth'] as const).forEach((yardKey) => {
-    const pos = placementSlotPositions[yardKey];
-    const plinth = new THREE.Mesh(yardPlinthGeo, stoneMat);
-    plinth.position.set(pos.x, pos.y - 0.05, pos.z);
-    plinth.receiveShadow = true;
-    plinth.castShadow = true;
-    scene.add(plinth);
-  });
+  // 8. The grove across the creek: a ring of standing stones, a pond and glowing mushrooms
+  const grovePondGeo = new THREE.CircleGeometry(1.5, 24);
+  grovePondGeo.rotateX(-Math.PI / 2);
+  disposableGeos.push(grovePondGeo);
+  const pondX = GROVE.x - 1.0;
+  const pondZ = GROVE.z + 2.6;
+  const pond = new THREE.Mesh(grovePondGeo, creekMat);
+  pond.position.set(pondX, groundHeightAt(pondX, pondZ) + 0.03, pondZ);
+  scene.add(pond);
+  const standingStoneGeo = new THREE.BoxGeometry(0.5, 1.6, 0.36);
+  disposableGeos.push(standingStoneGeo);
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + 0.4;
+    const sx = GROVE.x + Math.cos(a) * (GROVE.radius + 0.6);
+    const sz = GROVE.z + Math.sin(a) * (GROVE.radius + 0.6);
+    if (Math.abs(sz - BRIDGE_Z) < 1.8 && sx > GROVE.x) continue; // leave the path from the bridge open
+    const stone = new THREE.Mesh(standingStoneGeo, stoneMat);
+    stone.position.set(sx, groundHeightAt(sx, sz) + 0.7, sz);
+    stone.rotation.set(0.05, -a, 0.04 * (i % 3));
+    stone.scale.y = 0.75 + (i % 3) * 0.2;
+    stone.castShadow = true;
+    scene.add(stone);
+  }
+  const glowCapMat = new THREE.MeshStandardMaterial({ color: 0x9ad8ff, emissive: 0x5fb8ff, emissiveIntensity: 1.3, roughness: 0.5 });
+  disposableMats.push(glowCapMat);
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4;
+    const r = 1.4 + (i % 4) * 0.9;
+    const mx = GROVE.x + Math.cos(a) * r;
+    const mz = GROVE.z + Math.sin(a) * r;
+    if (Math.hypot(mx - pondX, mz - pondZ) < 1.8) continue;
+    const my = groundHeightAt(mx, mz);
+    const st = new THREE.Mesh(shroomStemGeo, shroomStemMat);
+    st.position.set(mx, my + 0.09, mz);
+    const cp = new THREE.Mesh(shroomCapGeo, glowCapMat);
+    cp.position.set(mx, my + 0.18, mz);
+    scene.add(st, cp);
+  }
+
+  // Bramble wall on the far side of the footbridge, until the first milestone
+  const groveGate = new THREE.Group();
+  const gateX = westBankX(BRIDGE_Z) + 0.6;
+  const groveGatePos = new THREE.Vector3(gateX, groundHeightAt(gateX, BRIDGE_Z), BRIDGE_Z);
+  groveGate.position.copy(groveGatePos);
+  const brambleGeo = new THREE.DodecahedronGeometry(0.55, 0);
+  const berryGeo = new THREE.SphereGeometry(0.06, 6, 5);
+  const brambleMat = new THREE.MeshStandardMaterial({ color: 0x3f5a35, roughness: 0.95 });
+  const berryMat = new THREE.MeshStandardMaterial({ color: 0xb3324a, roughness: 0.5 });
+  disposableGeos.push(brambleGeo, berryGeo);
+  disposableMats.push(brambleMat, berryMat);
+  for (let i = -3; i <= 3; i++) {
+    const b = new THREE.Mesh(brambleGeo, brambleMat);
+    b.position.set((i % 2) * 0.2, 0.45 + (i % 2 ? 0.1 : 0), i * 0.55);
+    b.scale.set(0.9, 1.1 + (Math.abs(i) % 2) * 0.3, 0.9);
+    b.rotation.y = i;
+    b.castShadow = true;
+    groveGate.add(b);
+    const berry = new THREE.Mesh(berryGeo, berryMat);
+    berry.position.set(0.45, 0.6 + (i % 3) * 0.15, i * 0.55 + 0.1);
+    groveGate.add(berry);
+  }
+  scene.add(groveGate);
 
   const slotMarkerGeo = new THREE.RingGeometry(0.32, 0.4, 18);
   slotMarkerGeo.rotateX(-Math.PI / 2);
@@ -715,6 +790,7 @@ export function buildCozyWorld(
       clouds,
       campfire.flameGroup,
       ...herbNodes.flatMap((n) => [n.mesh, n.ring]),
+      groveGate,
       ...Object.values(placementSlots),
       ...Object.values(placementMarkers),
     ],
@@ -729,6 +805,10 @@ export function buildCozyWorld(
     placementMarkers,
     placementSlotPositions,
     storeStallPos: tradingStall.position,
+    interior,
+    groveGate,
+    groveGatePos,
+    cabinDoorPos: new THREE.Vector3(0, 0.34, -4.7),
     creekUniforms,
     clouds,
     treeTrunks,

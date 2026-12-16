@@ -57,7 +57,7 @@ export function JournalModal({ progress, onClaimTask, onClose }: JournalModalPro
           {JOURNAL_TASKS.map((task) => {
             const rawProgress = getJournalTaskProgress(progress, task.id);
             const capped = Math.min(rawProgress, task.target);
-            const isClaimed = !task.repeatable && progress.claimedTasks.includes(task.id);
+            const isClaimed = progress.claimedTasks.includes(task.id);
             const readyToClaim = canClaimJournalTask(progress, task.id);
             const pct = Math.round((capped / task.target) * 100);
 
@@ -74,11 +74,6 @@ export function JournalModal({ progress, onClaimTask, onClose }: JournalModalPro
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-[#fff2df]">{t.tasks[task.id].title}</span>
-                      {task.repeatable && (
-                        <span className="text-[11px] font-medium text-[#d6be9c]">
-                          · {t.journal.repeatable}
-                        </span>
-                      )}
                     </div>
                     <p className="mt-0.5 text-xs text-[#bfa993]">{t.tasks[task.id].description}</p>
                   </div>

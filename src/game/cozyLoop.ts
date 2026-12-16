@@ -9,11 +9,16 @@ import type {
   PlacementSlotId,
   TeaId,
   TeaRecipe,
+  VisitorId,
+  VisitorRequest,
 } from './types';
 import { HERB_DATA } from '../data/herbs';
 import { TEA_DATA } from '../data/teas';
 import { DECOR_DATA } from '../data/decor';
 import { TASK_DATA, type TaskGoal } from '../data/tasks';
+import { SLOT_DATA, type SlotArea } from '../data/slots';
+import { VISITOR_BASE_REWARD, VISITOR_DATA, VISITOR_GIFT_AFTER } from '../data/visitors';
+import { MILESTONES } from '../data/milestones';
 
 // Content tables, built from the data files in src/data.
 
@@ -31,12 +36,18 @@ export const TEA_RECIPES: TeaRecipe[] = Object.entries(TEA_DATA).map(([id, t]) =
   ingredients: t.ingredients,
   unlocksDecor: t.unlocksDecor,
   cupColorCss: t.cupColor,
+  secret: t.secret,
 }));
 
 export const ARTIFACT_ITEMS = Object.fromEntries(
   Object.entries(DECOR_DATA).map(([id, d]) => [
     id,
-    { id: id as ArtifactId, unlockedByDefault: d.startsOwned, storePrice: d.storePrice },
+    {
+      id: id as ArtifactId,
+      unlockedByDefault: d.startsOwned,
+      storePrice: d.storePrice as number | null,
+      variants: d.variants as readonly string[],
+    },
   ]),
 ) as Record<ArtifactId, ArtifactItem>;
 
@@ -45,8 +56,24 @@ export const JOURNAL_TASKS: JournalTaskDef[] = Object.entries(TASK_DATA).map(([i
   goal: t.goal,
   rewardCoins: t.rewardCoins,
   target: t.target,
-  repeatable: t.repeatable,
 }));
+
+export const SLOT_IDS = Object.keys(SLOT_DATA) as PlacementSlotId[];
+export const VISITOR_IDS = Object.keys(VISITOR_DATA) as VisitorId[];
+
+export function slotArea(slotId: PlacementSlotId): SlotArea {
+  return SLOT_DATA[slotId].area;
+}
+
+/** Spots the player can reach now: grove spots wait for the grove to open. */
+export function availableSlots(state: CozyProgressState): PlacementSlotId[] {
+  return SLOT_IDS.filter((id) => slotArea(id) !== 'grove' || isGroveOpen(state));
+}
+
+/** The grove across the creek opens with the first milestone. */
+export function isGroveOpen(state: CozyProgressState): boolean {
+  return state.milestoneShown;
+}
 
 const zeroHerbs = (): Record<HerbId, number> =>
   Object.fromEntries(HERB_IDS.map((h) => [h, 0])) as Record<HerbId, number>;
@@ -58,20 +85,20 @@ export function createInitialProgress(): CozyProgressState {
     herbCountsById: zeroHerbs(),
     brewedTeas: [],
     ownedArtifacts: (Object.keys(ARTIFACT_ITEMS) as ArtifactId[]).filter((id) => ARTIFACT_ITEMS[id].unlockedByDefault),
-    placedArtifacts: {
-      porch_left: null,
-      porch_center: null,
-      porch_right: null,
-      yard_garden: null,
-      yard_creek: null,
-      yard_hearth: null,
-    },
+    placedArtifacts: Object.fromEntries(SLOT_IDS.map((id) => [id, null])) as Record<
+      PlacementSlotId,
+      ArtifactId | null
+    >,
     claimedTasks: [],
     commissionsCompleted: 0,
     serenityMoments: 0,
     totalGathered: 0,
     milestoneShown: false,
-    restReady: false,
+    bloomShown: false,
+    artifactVariants: {},
+    visitor: null,
+    visitorVisits: Object.fromEntries(VISITOR_IDS.map((id) => [id, 0])) as Record<VisitorId, number>,
+    visitorsServed: 0,
   };
 }
 
@@ -103,6 +130,63 @@ export function canBrewTea(state: CozyProgressState, teaId: TeaId): boolean {
     }
   }
   return true;
+}
+
+/** The recipe whose herbs are exactly this mix (order does not matter), if any. */
+export function findRecipeForMix(mix: readonly HerbId[]): TeaRecipe | null {
+  const counts: Partial<Record<HerbId, number>> = {};
+  for (const h of mix) counts[h] = (counts[h] ?? 0) + 1;
+  return (
+    TEA_RECIPES.find((r) => {
+      const entries = Object.entries(r.ingredients) as [HerbId, number][];
+      const total = entries.reduce((a, [, n]) => a + n, 0);
+      return total === mix.length && entries.every(([h, n]) => counts[h] === n);
+    }) ?? null
+  );
+}
+
+/**
+ * How close a failed mix is to a secret tea not found yet: the most herbs it
+ * shares with one (0 to 3). Used only to give a gentle hint.
+ */
+export function closestSecretMatch(state: CozyProgressState, mix: readonly HerbId[]): number {
+  let best = 0;
+  for (const r of TEA_RECIPES) {
+    if (!r.secret || state.brewedTeas.includes(r.id)) continue;
+    const left: Partial<Record<HerbId, number>> = { ...r.ingredients };
+    let shared = 0;
+    for (const h of mix) {
+      if ((left[h] ?? 0) > 0) {
+        left[h]! -= 1;
+        shared++;
+      }
+    }
+    best = Math.max(best, shared);
+  }
+  return best;
+}
+
+/** A tea is shown in the kettle menu once it is not secret, or once found. */
+export function isTeaKnown(state: CozyProgressState, teaId: TeaId): boolean {
+  return !TEA_DATA[teaId].secret || state.brewedTeas.includes(teaId);
+}
+
+export function secretTeasFound(state: CozyProgressState): number {
+  return TEA_RECIPES.filter((r) => r.secret && state.brewedTeas.includes(r.id)).length;
+}
+
+/**
+ * Experiment mode: brew whatever recipe the mix matches. A mix that matches
+ * nothing uses no herbs (nothing in KattleHollow punishes the player).
+ */
+export function brewExperiment(
+  state: CozyProgressState,
+  mix: readonly HerbId[],
+): ReturnType<typeof brewTea> & { teaId: TeaId | null; discovered: boolean } {
+  const recipe = findRecipeForMix(mix);
+  if (!recipe) return { next: state, brewed: false, newlyUnlockedArtifact: null, teaId: null, discovered: false };
+  const res = brewTea(state, recipe.id);
+  return { ...res, teaId: recipe.id, discovered: res.brewed && recipe.secret && !state.brewedTeas.includes(recipe.id) };
 }
 
 export function brewTea(
@@ -148,6 +232,7 @@ export function placeArtifact(
   if (artifactId !== null && !state.ownedArtifacts.includes(artifactId)) {
     return state;
   }
+  if (!availableSlots(state).includes(slotId)) return state;
   const placedArtifacts = { ...state.placedArtifacts };
   if (artifactId !== null) {
     for (const slot of Object.keys(placedArtifacts) as PlacementSlotId[]) {
@@ -156,6 +241,22 @@ export function placeArtifact(
   }
   placedArtifacts[slotId] = artifactId;
   return { ...state, placedArtifacts };
+}
+
+/** Picks one of the artifact's colours; applies wherever it is placed. */
+export function setArtifactVariant(
+  state: CozyProgressState,
+  artifactId: ArtifactId,
+  variant: number,
+): CozyProgressState {
+  const count = ARTIFACT_ITEMS[artifactId].variants.length;
+  if (!Number.isInteger(variant) || variant < 0 || variant >= count) return state;
+  return { ...state, artifactVariants: { ...state.artifactVariants, [artifactId]: variant } };
+}
+
+export function artifactColor(state: CozyProgressState, artifactId: ArtifactId): string {
+  const item = ARTIFACT_ITEMS[artifactId];
+  return item.variants[state.artifactVariants[artifactId] ?? 0] ?? item.variants[0];
 }
 
 export function buyArtifact(
@@ -210,19 +311,19 @@ export function getJournalTaskProgress(state: CozyProgressState, taskId: Journal
       return state.herbCountsById[goal.herb];
     case 'teasBrewed':
       return state.brewedTeas.length;
+    case 'secretTeas':
+      return secretTeasFound(state);
     case 'slotsFilled':
       return getFilledSlotCount(state);
-    case 'herbsInBasket':
-      return Object.values(state.herbs).reduce((acc, n) => acc + n, 0);
-    case 'restReady':
-      return state.restReady ? 1 : 0;
+    case 'visitorsServed':
+      return state.visitorsServed;
   }
 }
 
 export function canClaimJournalTask(state: CozyProgressState, taskId: JournalTaskId): boolean {
   const def = JOURNAL_TASKS.find((t) => t.id === taskId);
   if (!def) return false;
-  if (!def.repeatable && state.claimedTasks.includes(taskId)) return false;
+  if (state.claimedTasks.includes(taskId)) return false;
   return getJournalTaskProgress(state, taskId) >= def.target;
 }
 
@@ -235,20 +336,11 @@ export function claimJournalTask(
     return { next: state, claimed: false, reward: 0 };
   }
 
-  // Basket and rest goals are spent when claimed.
-  const nextHerbs =
-    def.goal.kind === 'herbsInBasket' ? deductFromLargestStacks(state.herbs, def.target) : state.herbs;
-
   return {
     next: {
       ...state,
       coins: state.coins + def.rewardCoins,
-      herbs: nextHerbs,
-      restReady: def.goal.kind === 'restReady' ? false : state.restReady,
-      claimedTasks: def.repeatable ? state.claimedTasks : [...state.claimedTasks, taskId],
-      commissionsCompleted: def.repeatable
-        ? state.commissionsCompleted + 1
-        : state.commissionsCompleted,
+      claimedTasks: [...state.claimedTasks, taskId],
     },
     claimed: true,
     reward: def.rewardCoins,
@@ -259,7 +351,6 @@ export function recordRelaxMoment(state: CozyProgressState): CozyProgressState {
   return {
     ...state,
     serenityMoments: state.serenityMoments + 1,
-    restReady: true,
   };
 }
 
@@ -271,30 +362,112 @@ export function getClaimableTaskCount(state: CozyProgressState): number {
   return JOURNAL_TASKS.filter((t) => canClaimJournalTask(state, t.id)).length;
 }
 
+function meets(state: CozyProgressState, goal: (typeof MILESTONES)[keyof typeof MILESTONES]): boolean {
+  return (
+    state.brewedTeas.length >= goal.teas &&
+    getFilledSlotCount(state) >= goal.spots &&
+    state.visitorsServed >= goal.visitors
+  );
+}
+
+/** First milestone: "Cabin complete". Opens the grove. */
 export function isCozyMilestoneComplete(state: CozyProgressState): boolean {
-  return state.brewedTeas.length >= 3 && getFilledSlotCount(state) >= 5;
+  return meets(state, MILESTONES.cabin);
+}
+
+/** Second milestone: "Hollow in Bloom". */
+export function isBloomMilestoneComplete(state: CozyProgressState): boolean {
+  return meets(state, MILESTONES.bloom);
+}
+
+/** The milestone the player is working towards now (the last one once both are done). */
+export function currentMilestone(state: CozyProgressState): keyof typeof MILESTONES {
+  return state.milestoneShown ? 'bloom' : 'cabin';
 }
 
 /**
- * Takes `count` herbs one at a time, always from the currently largest stack,
- * so the merchant never empties a herb the player has little of.
- * Ties go to the herb listed first in HERB_DEFINITIONS.
+ * Which milestone screen to show after a change, if one was just reached,
+ * and the state with its flag set so it shows only once.
  */
-export function deductFromLargestStacks(
-  herbs: Record<HerbId, number>,
-  count: number,
-): Record<HerbId, number> {
-  const next = { ...herbs };
-  const order = HERB_IDS;
-  for (let i = 0; i < count; i++) {
-    let largest: HerbId | null = null;
-    for (const h of order) {
-      if (next[h] > 0 && (largest === null || next[h] > next[largest])) largest = h;
-    }
-    if (largest === null) break;
-    next[largest] -= 1;
+export function checkMilestones(
+  state: CozyProgressState,
+): { next: CozyProgressState; reached: keyof typeof MILESTONES | null } {
+  if (!state.milestoneShown && isCozyMilestoneComplete(state)) {
+    return { next: { ...state, milestoneShown: true }, reached: 'cabin' };
   }
-  return next;
+  if (state.milestoneShown && !state.bloomShown && isBloomMilestoneComplete(state)) {
+    return { next: { ...state, bloomShown: true }, reached: 'bloom' };
+  }
+  return { next: state, reached: null };
+}
+
+// ---------------------------------------------------------------------------
+// Visitors
+// ---------------------------------------------------------------------------
+
+/**
+ * Chooses the next visitor and the tea they ask for, or null if the player
+ * has not brewed any tea yet. `random` returns numbers in [0, 1).
+ * Never the same visitor twice in a row; favourites are asked for more often.
+ */
+export function pickVisitor(
+  state: CozyProgressState,
+  random: () => number = Math.random,
+  lastVisitor: VisitorId | null = null,
+): VisitorRequest | null {
+  const known = state.brewedTeas;
+  if (known.length === 0) return null;
+  const pool = VISITOR_IDS.filter((v) => v !== lastVisitor);
+  const id = pool[Math.floor(random() * pool.length) % pool.length];
+  const favorites = (VISITOR_DATA[id].favorites as readonly TeaId[]).filter((t) => known.includes(t));
+  const choices = favorites.length > 0 && random() < 0.65 ? favorites : known;
+  const tea = choices[Math.floor(random() * choices.length) % choices.length];
+  return { id, tea };
+}
+
+export function visitorReward(teaId: TeaId): number {
+  const recipe = TEA_RECIPES.find((r) => r.id === teaId)!;
+  let value = VISITOR_BASE_REWARD;
+  for (const [h, n] of Object.entries(recipe.ingredients) as [HerbId, number][]) {
+    value += HERB_DEFINITIONS[h].sellPrice * n;
+  }
+  return value;
+}
+
+/**
+ * Brews the waiting visitor's tea from the basket and serves it.
+ * On their VISITOR_GIFT_AFTER-th cup they also leave their gift.
+ */
+export function serveVisitor(state: CozyProgressState): {
+  next: CozyProgressState;
+  served: boolean;
+  reward: number;
+  gift: ArtifactId | null;
+} {
+  const v = state.visitor;
+  if (!v || !canBrewTea(state, v.tea)) return { next: state, served: false, reward: 0, gift: null };
+  const recipe = TEA_RECIPES.find((r) => r.id === v.tea)!;
+  const herbs = { ...state.herbs };
+  for (const [h, n] of Object.entries(recipe.ingredients) as [HerbId, number][]) herbs[h] -= n;
+
+  const visits = state.visitorVisits[v.id] + 1;
+  const giftId = VISITOR_DATA[v.id].gift as ArtifactId;
+  const gift = visits >= VISITOR_GIFT_AFTER && !state.ownedArtifacts.includes(giftId) ? giftId : null;
+  const reward = visitorReward(v.tea);
+  return {
+    next: {
+      ...state,
+      herbs,
+      coins: state.coins + reward,
+      visitor: null,
+      visitorVisits: { ...state.visitorVisits, [v.id]: visits },
+      visitorsServed: state.visitorsServed + 1,
+      ownedArtifacts: gift ? [...state.ownedArtifacts, gift] : state.ownedArtifacts,
+    },
+    served: true,
+    reward,
+    gift,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -308,7 +481,7 @@ export function deductFromLargestStacks(
 export const SAVE_KEY = 'kettlehollow-save-v1';
 
 /** Bump when CozyProgressState changes shape, and handle the old shape in migrateSave. */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export interface SaveFile {
   version: number;
@@ -338,6 +511,32 @@ function herbRecord(v: unknown, fallback: Record<HerbId, number>): Record<HerbId
   return out;
 }
 
+function variantRecord(v: unknown): Partial<Record<ArtifactId, number>> {
+  const out: Partial<Record<ArtifactId, number>> = {};
+  if (!isObject(v)) return out;
+  for (const id of Object.keys(ARTIFACT_ITEMS) as ArtifactId[]) {
+    const n = v[id];
+    if (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < ARTIFACT_ITEMS[id].variants.length) out[id] = n;
+  }
+  return out;
+}
+
+function visitRecord(v: unknown, fallback: Record<VisitorId, number>): Record<VisitorId, number> {
+  const out = { ...fallback };
+  if (!isObject(v)) return out;
+  for (const id of VISITOR_IDS) out[id] = Math.floor(num(v[id], fallback[id]));
+  return out;
+}
+
+function visitorRequest(v: unknown): VisitorRequest | null {
+  if (!isObject(v)) return null;
+  const id = v.id;
+  const tea = v.tea;
+  if (typeof id !== 'string' || !VISITOR_IDS.includes(id as VisitorId)) return null;
+  if (typeof tea !== 'string' || !TEA_RECIPES.some((r) => r.id === tea)) return null;
+  return { id: id as VisitorId, tea: tea as TeaId };
+}
+
 /**
  * Turns whatever was stored (any past format, or garbage) into a valid,
  * current CozyProgressState. Fields that are missing or invalid take their
@@ -345,7 +544,10 @@ function herbRecord(v: unknown, fallback: Record<HerbId, number>): Record<HerbId
  *
  * Formats:
  * - v0 (v0.2): the bare CozyProgressState object, no wrapper.
- * - v1: { version: 1, state: CozyProgressState }.
+ * - v1: { version: 1, state: CozyProgressState } (v0.3).
+ * - v2: same wrapper; adds bloomShown, artifactVariants, visitor,
+ *   visitorVisits, visitorsServed and 8 decor spots (Phase 2). Missing
+ *   fields simply start fresh; restReady is dropped.
  */
 export function migrateSave(raw: unknown): CozyProgressState {
   const fresh = createInitialProgress();
@@ -382,7 +584,11 @@ export function migrateSave(raw: unknown): CozyProgressState {
     serenityMoments: num(s.serenityMoments, fresh.serenityMoments),
     totalGathered: num(s.totalGathered, fresh.totalGathered),
     milestoneShown: bool(s.milestoneShown, fresh.milestoneShown),
-    restReady: bool(s.restReady, fresh.restReady),
+    bloomShown: bool(s.bloomShown, fresh.bloomShown),
+    artifactVariants: variantRecord(s.artifactVariants),
+    visitor: visitorRequest(s.visitor),
+    visitorVisits: visitRecord(s.visitorVisits, fresh.visitorVisits),
+    visitorsServed: num(s.visitorsServed, fresh.visitorsServed),
   };
 }
 

@@ -37,6 +37,24 @@ export const ptBR: Dictionary = {
       note: 'Frutinhas cor de brasa escondidas entre pedras aquecidas pelo sol.',
       where: 'ao lado das pedras aquecidas pelo sol',
     },
+    hibiscus: {
+      name: 'Hibisco Carmim',
+      short: 'Hibisco',
+      note: 'Pétalas vermelho-escuras que gostam da sombra atrás da cabana.',
+      where: 'atrás da cabana e perto das pedras do leste',
+    },
+    lemongrass: {
+      name: 'Capim-limão do Prado',
+      short: 'Capim-limão',
+      note: 'Folhas altas com cheiro de limão balançando no prado do sul.',
+      where: 'no prado do sul',
+    },
+    ginger: {
+      name: 'Gengibre do Bosque',
+      short: 'Gengibre',
+      note: 'Raízes picantes sob folhas largas, só no bosque antigo.',
+      where: 'no bosque do outro lado do riacho',
+    },
   },
 
   teas: {
@@ -52,6 +70,31 @@ export const ptBR: Dictionary = {
       name: 'Lavanda dos Pinheiros ao Anoitecer',
       description: 'Flores calmantes de lavanda em infusão com rosa-mosqueta silvestre.',
     },
+    crimson_hibiscus: {
+      name: 'Brilho de Hibisco Carmim',
+      description: 'Hibisco azedinho cor de rubi, suavizado com rosa-mosqueta.',
+    },
+    meadow_lemongrass: {
+      name: 'Brisa de Capim-limão',
+      description: 'Capim-limão vivo sobre uma base macia de camomila.',
+    },
+    grove_ginger: {
+      name: 'Gengibre do Bosque Antigo',
+      description: 'Gengibre que aquece, acalmado por um raminho de lavanda.',
+    },
+    moonlit_bloom: {
+      name: 'Flor ao Luar',
+      description: 'Receita secreta de três flores que brilha como a lua.',
+    },
+    forest_spice: {
+      name: 'Especiaria da Mata',
+      description: 'Receita secreta: o calor do gengibre, o frescor da hortelã e uma faísca de rosa-mosqueta.',
+    },
+  },
+
+  secretHints: {
+    moonlit_bloom: 'Dizem por aí: "três flores de três cores: violeta, carmim e uma folha do prado."',
+    forest_spice: 'Dizem por aí: "algo do bosque, algo do riacho e algo das pedras."',
   },
 
   artifacts: {
@@ -91,6 +134,54 @@ export const ptBR: Dictionary = {
       name: 'Colmeia de Palha Trançada',
       description: 'Colmeia de palha sobre um suporte de madeira, perto do trevo do prado.',
     },
+    porcelain_teapot: {
+      name: 'Bule de Porcelana',
+      description: 'Um bule pintado e duas xícaras num suportinho de madeira.',
+    },
+    drying_rack: {
+      name: 'Varal de Ervas',
+      description: 'Maços de ervas pendurados de cabeça para baixo num varal de galhos.',
+    },
+    quilted_armchair: {
+      name: 'Poltrona de Retalhos',
+      description: 'Uma poltrona funda de retalhos, feita para tardes longas.',
+    },
+    moon_lamp: {
+      name: 'Luminária de Lua',
+      description: 'Uma esfera clarinha que brilha num suporte de galho torcido.',
+    },
+    firefly_jar: {
+      name: 'Pote de Vagalumes',
+      description: 'Um pote de vidro com vagalumes amigos que nunca param de brilhar.',
+    },
+    wind_chime: {
+      name: 'Sino de Vento da Raposa',
+      description: 'Tubos ocos que cantam com a brisa. Presente da Fenna.',
+    },
+    apple_basket: {
+      name: 'Cesto de Maçãs',
+      description: 'Um cesto trançado cheio de maçãs. Presente do Espinho.',
+    },
+    book_stack: {
+      name: 'Pilha de Livros Antigos',
+      description: 'Livros muito lidos com uma vela em cima. Presente do Uhu.',
+    },
+    flower_wreath: {
+      name: 'Guirlanda de Flores',
+      description: 'Um aro de flores do prado num suporte. Presente da Trevo.',
+    },
+    potted_fern: {
+      name: 'Samambaia no Vaso',
+      description: 'Uma samambaia viçosa transbordando de um vaso esmaltado.',
+    },
+    stone_lantern: {
+      name: 'Lanterna de Pedra',
+      description: 'Uma lanterna de pedras empilhadas com uma luz morna dentro.',
+    },
+    rocking_chair: {
+      name: 'Cadeira de Balanço',
+      description: 'Uma cadeira de balanço de ripas que range só um pouquinho.',
+    },
   },
 
   slots: {
@@ -100,6 +191,21 @@ export const ptBR: Dictionary = {
     yard_garden: 'Pedestal do jardim do prado',
     yard_creek: 'Mirante à beira do riacho',
     yard_hearth: 'Clareira da fogueira',
+    yard_well: 'Canto do poço dos desejos',
+    yard_meadow: 'Lugar no prado do sul',
+    cabin_hearth: 'Lareira da cabana',
+    cabin_window: 'Canto da janela da cabana',
+    cabin_nook: 'Cantinho de leitura da cabana',
+    cabin_rug: 'Tapete da cabana',
+    grove_shrine: 'Círculo de pedras do bosque',
+    grove_pond: 'Beira do lago do bosque',
+  },
+
+  visitors: {
+    fox: { name: 'Fenna, a Raposa', hello: 'Fenna balança o rabo e fareja o ar.' },
+    hedgehog: { name: 'Espinho, o Ouriço', hello: 'Espinho chega devagar, com folhas presas nos espinhos.' },
+    owl: { name: 'Uhu, a Coruja', hello: 'Uhu pisca devagar e afofa as penas.' },
+    rabbit: { name: 'Trevo, a Coelha', hello: 'Trevo dá pulinhos no lugar, mexendo as orelhas.' },
   },
 
   tasks: {
@@ -121,19 +227,35 @@ export const ptBR: Dictionary = {
     },
     master_brewer: {
       title: 'Sommelier de Chá',
-      description: 'Prepare as 3 receitas especiais de chá.',
+      description: 'Prepare 3 chás de ervas diferentes.',
     },
     cozy_sanctuary: {
       title: 'Refúgio Vivo',
       description: 'Decore 5 lugares do alpendre e do quintal com artefatos.',
     },
-    comm_herb_bundle: {
-      title: 'Encomenda do Mercador',
-      description: 'Entregue 2 ervas da sua bolsa na barraca do mercado.',
+    first_guest: {
+      title: 'Primeira Visita',
+      description: 'Sirva uma xícara de chá para um visitante perto do caminho.',
     },
-    comm_campfire_rest: {
-      title: 'Pausa na Fogueira',
-      description: 'Descanse ao lado da fogueira ou no banco ensolarado da janela.',
+    grove_forager: {
+      title: 'Rumo ao Bosque',
+      description: 'Colha 3 Gengibres do Bosque do outro lado do riacho.',
+    },
+    secret_blend: {
+      title: 'Receita Secreta',
+      description: 'Descubra um chá secreto no modo Experimentar da chaleira.',
+    },
+    good_neighbor: {
+      title: 'Boa Vizinhança',
+      description: 'Sirva 5 xícaras de chá para visitantes.',
+    },
+    tea_collector: {
+      title: 'Colecionador de Chás',
+      description: 'Prepare 7 chás diferentes.',
+    },
+    hollow_in_bloom: {
+      title: 'Vale em Flor',
+      description: 'Decore 10 lugares em volta da cabana, dentro dela e no bosque.',
     },
   },
 
@@ -157,14 +279,16 @@ export const ptBR: Dictionary = {
     controlsLabel: 'Controles',
     drag: 'Arrastar',
     space: 'Espaço',
-    saveSummary: (teas: number, spots: number, coins: number) =>
-      `${teas}/3 chás · ${spots}/6 lugares decorados · ${coins} moedas`,
+    saveSummary: (teas: number, teaTotal: number, spots: number, spotTotal: number, coins: number) =>
+      `${teas}/${teaTotal} chás · ${spots}/${spotTotal} lugares decorados · ${coins} moedas`,
     languageLabel: 'Idioma',
   },
 
   hud: {
     teas: (done: number, total: number) => `Chás ${done}/${total}`,
     artifacts: (done: number, total: number) => `Artefatos ${done}/${total}`,
+    visitors: (done: number, total: number) => `Visitas ${done}/${total}`,
+    goal: 'Meta',
     journal: 'Diário de tarefas (J)',
     store: 'Loja da mata (B)',
     mute: 'Silenciar áudio (M)',
@@ -180,6 +304,8 @@ export const ptBR: Dictionary = {
     kettle: 'Chaleira de Cobre',
     campfire: 'Fogueira',
     window: 'Banco Ensolarado da Janela',
+    cabinDoor: 'Porta da Cabana',
+    brambles: 'Espinheiro Fechado',
     actions: {
       gather: 'Colher erva',
       open_store: 'Abrir loja',
@@ -189,6 +315,10 @@ export const ptBR: Dictionary = {
       relax_fire: 'Relaxar na fogueira',
       rest_window: 'Descansar na janela',
       stand_up: 'Levantar',
+      enter_cabin: 'Entrar',
+      leave_cabin: 'Sair',
+      greet_visitor: 'Conversar',
+      inspect: 'Olhar',
     },
   },
 
@@ -211,14 +341,42 @@ export const ptBR: Dictionary = {
     unlocks: (artifact: string) => `Desbloqueia ${artifact}`,
     brew: 'Preparar',
     findHerb: (herb: string, where: string) => `Procure ${herb} ${where}.`,
+    recipesTab: 'Receitas',
+    experimentTab: 'Experimentar',
+    secretUnknown: 'Receita secreta ???',
+    secretFound: 'Secreta',
+    experimentHint: 'Escolha 3 ervas do cesto e coloque juntas na chaleira. Se não virar nada, as ervas voltam para você.',
+    potLabel: 'Na chaleira',
+    emptyPot: 'Vazia',
+    addHerb: (herb: string, have: number) => `Colocar ${herb} (restam ${have})`,
+    removeHerb: (herb: string) => `Tirar ${herb}`,
+    clearPot: 'Esvaziar a chaleira',
+    steepMix: 'Preparar a mistura',
+    noMatch: 'As ervas só ficaram boiando. Não virou chá, e elas voltaram para o cesto.',
+    closeMatch: 'Hum, quase lembrou alguma coisa! Tente trocar uma erva.',
+    secretsFound: (found: number, total: number) => `Receitas secretas encontradas: ${found}/${total}`,
+  },
+
+  visitor: {
+    dialogLabel: (name: string) => `Visita de ${name}`,
+    asks: (tea: string) => `Você me faria uma xícara de ${tea}, por favor?`,
+    reward: (coins: number) => `Paga ${coins} moedas`,
+    giftProgress: (cups: number, total: number) => `Xícaras servidas: ${cups}/${total} · um presente depois de ${total}`,
+    giftGiven: 'Já deixou um presente para você. Mas ainda adora um chá!',
+    serve: 'Preparar e servir',
+    notNow: 'Agora não',
   },
 
   placement: {
     dialogLabel: (spot: string) => `Decorar ${spot}`,
-    subtitle: 'Coloque ou troque artefatos no alpendre e nos pedestais da clareira.',
+    subtitle: 'Coloque ou troque artefatos e escolha uma cor para cada um.',
     placedHere: 'Está aqui',
     availableInStore: (price: number) => `À venda na loja (${price} moedas)`,
     unlockByBrewing: 'Prepare um chá na chaleira de cobre para desbloquear.',
+    unlockBySecret: 'Descubra uma receita secreta para desbloquear.',
+    unlockByVisitor: (name: string) => `Presente de ${name} depois de algumas xícaras de chá.`,
+    colour: 'Cor',
+    colourOption: (n: number) => `Cor ${n}`,
     remove: 'Remover',
     locked: 'Bloqueado',
     moveHere: 'Mover para cá',
@@ -237,8 +395,7 @@ export const ptBR: Dictionary = {
 
   journal: {
     title: 'Diário de Tarefas',
-    subtitle: 'Conclua tarefas e encomendas para ganhar Moedas de Bolota.',
-    repeatable: 'Repetível',
+    subtitle: 'Conclua tarefas para ganhar Moedas de Bolota.',
     claimed: 'Resgatado',
     claim: (reward: number) => `Resgatar +${reward}`,
   },
@@ -293,10 +450,17 @@ export const ptBR: Dictionary = {
   },
 
   milestone: {
-    title: 'Um Refúgio Aconchegante ao Entardecer',
-    body: 'Você preparou todos os chás da mata e enfeitou os arredores da cabana com artefatos escolhidos a dedo. Continue passeando perto da fogueira ou comece uma nova tarde.',
+    cabin: {
+      title: 'Um Refúgio Aconchegante ao Entardecer',
+      body: 'Sua cabana brilha com chás e tesouros. Escute: o espinheiro perto do riacho se abriu. Atravesse as pedras do riacho para encontrar o bosque antigo.',
+    },
+    bloom: {
+      title: 'Vale em Flor',
+      body: 'Cada canto do vale ganhou vida e carinho, e os vizinhos já sabem o caminho da sua chaleira. Obrigado por jogar!',
+    },
     teasBrewed: 'Chás preparados',
-    artifactsPlaced: 'Artefatos colocados',
+    artifactsPlaced: 'Lugares decorados',
+    visitorsServed: 'Visitas atendidas',
     keepWandering: 'Continuar passeando',
     newAfternoon: 'Nova tarde',
   },
@@ -319,5 +483,11 @@ export const ptBR: Dictionary = {
     taskDone: (task: string, coins: number) => `Tarefa concluída: ${task} (+${coins} moedas)`,
     relaxFire: 'Se aquecendo ao lado da fogueira crepitante',
     restWindow: 'Vendo o pôr do sol do banco da janela',
+    discovered: (tea: string, artifact: string) => `Receita secreta descoberta: ${tea}! · Desbloqueou ${artifact}`,
+    noMatch: 'Não virou chá. As ervas voltaram para o cesto.',
+    visitorArrived: (name: string) => `${name} está esperando perto do caminho`,
+    served: (name: string, coins: number) => `${name} toma o chá todo feliz (+${coins} moedas)`,
+    visitorGift: (name: string, artifact: string) => `${name} deixou um presente: ${artifact}`,
+    brambles: 'O espinheiro está fechado demais. Termine a cabana primeiro (3 chás, 5 lugares).',
   },
 };

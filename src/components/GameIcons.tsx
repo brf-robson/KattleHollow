@@ -119,6 +119,45 @@ export function HerbIcon({ herbId, className = 'w-5 h-5' }: { herbId: HerbId; cl
       </svg>
     );
   }
+  if (herbId === 'hibiscus') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+        <path d="M12 21V13" stroke="#3f5d39" strokeWidth="2" strokeLinecap="round" />
+        <g stroke="#3a0f18" strokeWidth="1.3">
+          <ellipse cx="12" cy="6" rx="3" ry="3.6" fill="#d0465f" />
+          <ellipse cx="7.2" cy="9.6" rx="3.4" ry="3" fill="#c23d55" />
+          <ellipse cx="16.8" cy="9.6" rx="3.4" ry="3" fill="#c23d55" />
+          <ellipse cx="9.4" cy="13.2" rx="3" ry="2.6" fill="#b5344c" />
+          <ellipse cx="14.6" cy="13.2" rx="3" ry="2.6" fill="#b5344c" />
+        </g>
+        <circle cx="12" cy="10" r="1.6" fill="#f6d26b" />
+      </svg>
+    );
+  }
+  if (herbId === 'lemongrass') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+        <g fill="none" strokeLinecap="round">
+          <path d="M12 21 C11 14, 9 9, 6 3" stroke="#7d8d33" strokeWidth="2.4" />
+          <path d="M12 21 C12 13, 13 8, 13 2" stroke="#b8c45a" strokeWidth="2.4" />
+          <path d="M12 21 C13 15, 16 10, 19 5" stroke="#9aab45" strokeWidth="2.4" />
+        </g>
+      </svg>
+    );
+  }
+  if (herbId === 'ginger') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+        <path d="M12 12 C10 7, 8 5, 6 3 M12 12 C13 7, 15 5, 18 3" stroke="#4f7a3c" strokeWidth="2" fill="none" strokeLinecap="round" />
+        <path
+          d="M4 16 C4 13, 8 12, 10 14 C11 12, 15 12, 15 14 C17 13, 21 14, 20 17 C19 20, 6 21, 4 16 Z"
+          fill="#d9a35b"
+          stroke="#4a2f15"
+          strokeWidth="1.4"
+        />
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
       <path d="M12 20V11" stroke="#475c35" strokeWidth="2" strokeLinecap="round" />

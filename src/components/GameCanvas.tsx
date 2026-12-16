@@ -17,15 +17,26 @@ import {
   clampCameraDistanceFromBox,
   floorHeightAt,
   resolvePlayerCollision,
+  clampToOpenWorld,
   HERB_GATHER_RADIUS,
   herbRingOpacity,
   drinkPose,
 } from '../game/worldMath';
-import { HERB_DEFINITIONS } from '../game/cozyLoop';
-import { HERB_RESPAWN_SECONDS } from '../data/world';
+import { HERB_DEFINITIONS, TEA_RECIPES, artifactColor, isGroveOpen, slotArea } from '../game/cozyLoop';
+import { HERB_RESPAWN_SECONDS, VISITOR_SPOT } from '../data/world';
+import {
+  INTERIOR,
+  INTERIOR_CAMERA,
+  INTERIOR_DOOR,
+  INTERIOR_SPAWN,
+  resolveInteriorCollision,
+} from '../game/interior';
+import { createVisitorMesh } from '../game/visitorModels';
+import type { VisitorId } from '../game/types';
 import { dragToCameraDelta, type PlayerPreferences } from '../game/preferences';
 import { createProceduralTextures } from '../game/textures';
-import { createArtifactMesh, createPlayerRig } from '../game/models';
+import { createPlayerRig } from '../game/models';
+import { createArtifactMesh } from '../game/artifactModels';
 import { CozyParticlePool } from '../game/particles';
 import { buildCozyWorld } from '../game/worldBuilder';
 import { FpsMeter, perfStats } from '../game/perfStats';
@@ -40,6 +51,10 @@ export interface CanvasBridgeCallbacks {
   onOpenPlacementSlot: (slotId: PlacementSlotId) => void;
   onOpenStore: () => void;
   onToggleRelax: (spot: 'campfire' | 'window') => void;
+  /** Talked to the visitor waiting by the path. */
+  onOpenVisitor: () => void;
+  /** Tried the brambles while the far bank is still closed. */
+  onBrambles: () => void;
   /** Automatic quality picked a new tier. */
   onAutoQualityChange: (tier: QualityTier) => void;
 }
@@ -109,6 +124,7 @@ export function GameCanvas({
   audioRef.current = audio;
 
   const syncArtifactsRef = useRef<(() => void) | null>(null);
+  const syncVisitorRef = useRef<(() => void) | null>(null);
   const applyGraphicsRef = useRef<(() => void) | null>(null);
   const resetPlayerRef = useRef<(() => void) | null>(null);
   const triggerInteractRef = useRef<(() => void) | null>(null);
@@ -117,7 +133,12 @@ export function GameCanvas({
   // Sync 3D artifact meshes whenever placedArtifacts updates
   useEffect(() => {
     syncArtifactsRef.current?.();
-  }, [progress.placedArtifacts]);
+  }, [progress.placedArtifacts, progress.artifactVariants]);
+
+  // Show, swap or remove the waiting visitor
+  useEffect(() => {
+    syncVisitorRef.current?.();
+  }, [progress.visitor]);
 
   // Apply graphics settings live without tearing down WebGL context
   useEffect(() => {
@@ -196,6 +217,9 @@ export function GameCanvas({
     sunLight.shadow.bias = -0.0005;
     sunLight.shadow.normalBias = 0.025;
     scene.add(sunLight);
+    // The shadow box follows the player, so shadows work across the wider meadow.
+    const SUN_OFFSET = new THREE.Vector3(-18, 22, 16);
+    scene.add(sunLight.target);
 
     const textures = createProceduralTextures(renderer.capabilities.getMaxAnisotropy());
     const world = buildCozyWorld(scene, textures);
@@ -222,6 +246,7 @@ export function GameCanvas({
     playerRig.root.rotation.y = player.yaw;
 
     resetPlayerRef.current = () => {
+      insideCabin = false;
       player.x = 0.4;
       player.z = 2.4;
       player.y = floorHeightAt(player.x, player.z);
@@ -256,7 +281,7 @@ export function GameCanvas({
         }
         const artifactId = slots[slotId];
         if (artifactId) {
-          const mesh = createArtifactMesh(artifactId, textures);
+          const mesh = createArtifactMesh(artifactId, textures, artifactColor(progressRef.current, artifactId));
           world.placementSlots[slotId].add(mesh);
           placedMeshes[slotId] = mesh;
           world.placementMarkers[slotId].visible = false;
@@ -270,6 +295,89 @@ export function GameCanvas({
       });
     };
     syncArtifactsRef.current();
+
+    // The visitor waiting by the path, with their tea floating above them
+    let visitorGroup: THREE.Group | null = null;
+    let visitorId: VisitorId | null = null;
+    const visitorPos = new THREE.Vector3(VISITOR_SPOT.x, floorHeightAt(VISITOR_SPOT.x, VISITOR_SPOT.z), VISITOR_SPOT.z);
+    const cupGeo = new THREE.CylinderGeometry(0.11, 0.08, 0.14, 12);
+    const cupMat = new THREE.MeshStandardMaterial({ color: 0xf0e4cf, roughness: 0.3 });
+    const teaMat = new THREE.MeshStandardMaterial({ color: 0xe6a845, emissive: 0xe6a845, emissiveIntensity: 0.6 });
+    const teaGeo = new THREE.CylinderGeometry(0.095, 0.095, 0.02, 12);
+    syncVisitorRef.current = () => {
+      const v = progressRef.current.visitor;
+      if (visitorGroup && (!v || v.id !== visitorId)) {
+        scene.remove(visitorGroup);
+        particles.spawnBurst(visitorPos.x, visitorPos.y + 0.5, visitorPos.z, 0xfff2df, 14);
+        visitorGroup = null;
+        visitorId = null;
+      }
+      if (v && !visitorGroup) {
+        visitorGroup = createVisitorMesh(v.id);
+        visitorGroup.position.copy(visitorPos);
+        visitorGroup.rotation.y = Math.PI * 0.85;
+        const cup = new THREE.Group();
+        cup.name = 'cup';
+        cup.add(new THREE.Mesh(cupGeo, cupMat));
+        const tea = new THREE.Mesh(teaGeo, teaMat);
+        tea.position.y = 0.06;
+        cup.add(tea);
+        cup.position.y = 1.25;
+        visitorGroup.add(cup);
+        scene.add(visitorGroup);
+        visitorId = v.id;
+        particles.spawnBurst(visitorPos.x, visitorPos.y + 0.5, visitorPos.z, 0xffe493, 14);
+      }
+      if (v) teaMat.color.set(TEA_RECIPES.find((r) => r.id === v.tea)?.cupColorCss ?? '#e6a845');
+      if (v) teaMat.emissive.copy(teaMat.color);
+    };
+    syncVisitorRef.current();
+
+    // Inside the cabin the player is moved to the room built above the clearing.
+    let insideCabin = false;
+    let snapCamera = false;
+    let savedCam = { yaw: 0.38, pitch: 0.33, dist: 8.4 };
+    const enterCabin = () => {
+      savedCam = { yaw: camYaw, pitch: camPitch, dist: camDist };
+      insideCabin = true;
+      player.x = INTERIOR.x + INTERIOR_SPAWN.x;
+      player.z = INTERIOR.z + INTERIOR_SPAWN.z;
+      player.y = INTERIOR.y;
+      player.vy = 0;
+      player.yaw = Math.PI / 2;
+      camYaw = 0;
+      snapCamera = true;
+      audioRef.current.playPlaceDecor();
+    };
+    const leaveCabin = () => {
+      insideCabin = false;
+      player.x = world.cabinDoorPos.x;
+      player.z = world.cabinDoorPos.z + 0.4;
+      player.y = floorHeightAt(player.x, player.z);
+      player.vy = 0;
+      player.yaw = 0;
+      camYaw = savedCam.yaw;
+      camPitch = savedCam.pitch;
+      camDist = savedCam.dist;
+      snapCamera = true;
+      audioRef.current.playPlaceDecor();
+    };
+
+    // Dev-only helpers for checking scenes from a script (stripped from builds).
+    if (import.meta.env.DEV) {
+      (window as unknown as Record<string, unknown>).__kattlehollowDebug = {
+        teleport: (x: number, z: number, yaw = camYaw) => {
+          insideCabin = false;
+          player.x = x;
+          player.z = z;
+          player.y = floorHeightAt(x, z);
+          camYaw = yaw;
+          snapCamera = true;
+        },
+        enterCabin: () => enterCabin(),
+        player,
+      };
+    }
 
     const composer = new EffectComposer(renderer);
     const renderPass = new RenderPass(scene, camera);
@@ -464,6 +572,13 @@ export function GameCanvas({
       } else if (currentPrompt.kind === 'window_bench') {
         audioRef.current.playRelaxSwell();
         callbacksRef.current.onToggleRelax('window');
+      } else if (currentPrompt.kind === 'cabin_door') {
+        if (currentPrompt.action === 'enter_cabin') enterCabin();
+        else leaveCabin();
+      } else if (currentPrompt.kind === 'visitor') {
+        callbacksRef.current.onOpenVisitor();
+      } else if (currentPrompt.kind === 'grove_gate') {
+        callbacksRef.current.onBrambles();
       }
     };
 
@@ -537,8 +652,24 @@ export function GameCanvas({
       );
       world.cabin.porchLight.intensity = 2.35 + Math.sin(elapsedSec * 2.1) * 0.1;
 
+      const groveOpen = isGroveOpen(progressRef.current);
+      world.groveGate.visible = !groveOpen;
+      if (visitorGroup) {
+        const bob = visitorGroup.getObjectByName('bob');
+        if (bob) bob.position.y = Math.abs(Math.sin(elapsedSec * 2.6)) * 0.06;
+        const cup = visitorGroup.getObjectByName('cup');
+        if (cup) {
+          cup.position.y = 1.25 + Math.sin(elapsedSec * 1.8) * 0.05;
+          cup.rotation.y = elapsedSec * 0.8;
+        }
+      }
+
       for (let i = 0; i < world.herbNodes.length; i++) {
         const node = world.herbNodes[i];
+        if (node.area === 'grove' && !groveOpen) {
+          node.mesh.visible = false;
+          continue;
+        }
         if (node.collected) {
           node.respawnTimer -= dt;
           if (node.respawnTimer <= 0) {
@@ -591,11 +722,14 @@ export function GameCanvas({
       fireflyTimer += dt;
       if (fireflyTimer >= 0.45) {
         fireflyTimer = 0;
+        // Around the player, so the wider meadow has fireflies too (none indoors)
+        const fx = insideCabin ? 0 : player.x;
+        const fz = insideCabin ? 0 : player.z;
         particles.spawn(
           'firefly',
-          (Math.random() - 0.5) * 22,
-          0.7 + Math.random() * 1.9,
-          (Math.random() - 0.5) * 20,
+          fx + (Math.random() - 0.5) * 22,
+          0.7 + Math.random() * 1.9 + floorHeightAt(fx, fz),
+          fz + (Math.random() - 0.5) * 20,
           (Math.random() - 0.5) * 0.28,
           0.05,
           (Math.random() - 0.5) * 0.28,
@@ -642,7 +776,14 @@ export function GameCanvas({
         const nextX = player.x + worldMoveX * moveSpeed * dt;
         const nextZ = player.z + worldMoveZ * moveSpeed * dt;
 
-        const resolved = resolvePlayerCollision(nextX, nextZ, 0.42);
+        let resolved: { x: number; z: number };
+        if (insideCabin) {
+          const local = resolveInteriorCollision(nextX - INTERIOR.x, nextZ - INTERIOR.z, 0.42);
+          resolved = { x: local.x + INTERIOR.x, z: local.z + INTERIOR.z };
+        } else {
+          const pushed = resolvePlayerCollision(nextX, nextZ, 0.42);
+          resolved = clampToOpenWorld(player.x, player.z, pushed.x, pushed.z, isGroveOpen(progressRef.current));
+        }
         const movedDist = Math.hypot(resolved.x - player.x, resolved.z - player.z);
         player.x = resolved.x;
         player.z = resolved.z;
@@ -657,7 +798,7 @@ export function GameCanvas({
         stepCycleAccum += movedDist;
         if (stepCycleAccum >= 1.15 && player.grounded) {
           stepCycleAccum = 0;
-          const onPorch = Math.abs(player.x) < 4.4 && player.z < -2.3 && player.z > -5.5;
+          const onPorch = insideCabin || (Math.abs(player.x) < 4.4 && player.z < -2.3 && player.z > -5.5);
           audioRef.current.playFootstep(onPorch);
         }
       }
@@ -681,7 +822,7 @@ export function GameCanvas({
         audioRef.current.playHop();
       }
 
-      const groundY = floorHeightAt(player.x, player.z);
+      const groundY = insideCabin ? INTERIOR.y : floorHeightAt(player.x, player.z);
       if (!player.grounded || player.y > groundY + 0.01) {
         player.vy -= 16.5 * dt;
         player.y += player.vy * dt;
@@ -729,7 +870,15 @@ export function GameCanvas({
       playerRig.root.position.set(player.x, player.y, player.z);
       playerRig.root.rotation.y = player.yaw;
 
-      if (relaxMode === 'campfire') {
+      if (insideCabin) {
+        // Fixed dollhouse camera in the room's front corner, gently following the player
+        _camLookTarget.set(
+          INTERIOR.x + (player.x - INTERIOR.x) * 0.35,
+          INTERIOR.y + 0.8,
+          INTERIOR.z + (player.z - INTERIOR.z) * 0.25 - 0.3,
+        );
+        _desiredCamPos.set(INTERIOR.x + INTERIOR_CAMERA.x, INTERIOR.y + INTERIOR_CAMERA.y, INTERIOR.z + INTERIOR_CAMERA.z);
+      } else if (relaxMode === 'campfire') {
         const fp = world.campfire.position;
         _camLookTarget.set(fp.x - 0.5, 0.9, fp.z + 0.2);
         _desiredCamPos.set(fp.x - 4.4, 2.35, fp.z + 4.8);
@@ -757,104 +906,172 @@ export function GameCanvas({
       }
 
       const dampFactor = 1 - Math.exp(-8.5 * dt);
-      camera.position.lerp(_desiredCamPos, dampFactor);
+      if (snapCamera) {
+        camera.position.copy(_desiredCamPos);
+        snapCamera = false;
+      } else {
+        camera.position.lerp(_desiredCamPos, dampFactor);
+      }
       camera.lookAt(_camLookTarget);
+      // Snap to a 2 m grid so shadows do not shimmer while walking.
+      if (insideCabin) sunLight.target.position.set(0, 0, 0);
+      else sunLight.target.position.set(Math.round(player.x / 2) * 2, 0, Math.round(player.z / 2) * 2);
+      sunLight.position.copy(sunLight.target.position).add(SUN_OFFSET);
 
       // Proximity evaluation for cozy interactions
       let bestPrompt: ActivePrompt | null = null;
       let bestDist = Infinity;
 
-      // 1. Nearby herbs
-      for (const node of world.herbNodes) {
-        if (node.collected) continue;
-        const d = Math.hypot(player.x - node.position.x, player.z - node.position.z);
-        const mat = node.ring.material as THREE.MeshBasicMaterial;
-        const opacity = herbRingOpacity(d, elapsedSec);
-        node.ring.visible = opacity > 0;
-        mat.opacity = opacity;
-        if (d < HERB_GATHER_RADIUS) {
-          if (d < bestDist) {
-            bestDist = d;
-            bestPrompt = {
-              id: node.id,
-              kind: 'herb',
-              herbId: node.herbId,
-              action: 'gather',
-            };
-          }
+      const consider = (d: number, radius: number, prompt: ActivePrompt) => {
+        if (d < radius && d < bestDist) {
+          bestDist = d;
+          bestPrompt = prompt;
         }
-      }
-
-      // 2. Woodland Trading Stall
-      const dStore = Math.hypot(
-        player.x - world.storeStallPos.x,
-        player.z - world.storeStallPos.z,
-      );
-      if (dStore < 2.6 && dStore < bestDist) {
-        bestDist = dStore;
-        bestPrompt = {
-          id: 'store_stall',
-          kind: 'store_stall',
-          action: 'open_store',
-        };
-      }
-
-      // 3. Porch Kettle
-      const dKettle = Math.hypot(
-        player.x - world.cabin.kettlePos.x,
-        player.z - world.cabin.kettlePos.z,
-      );
-      if (dKettle < 2.0 && dKettle < bestDist) {
-        bestDist = dKettle;
-        bestPrompt = {
-          id: 'kettle',
-          kind: 'kettle',
-          action: 'brew',
-        };
-      }
-
-      // 4. 6 Artifact Placement Spots (Porch + Yard)
+      };
       const placedMap = progressRef.current.placedArtifacts;
-      (Object.keys(world.placementSlotPositions) as PlacementSlotId[]).forEach((slotId) => {
-        const sp = world.placementSlotPositions[slotId];
-        const dSlot = Math.hypot(player.x - sp.x, player.z - sp.z);
-        if (dSlot < 1.85 && dSlot < bestDist) {
-          bestDist = dSlot;
-          bestPrompt = {
+      const groveOpenNow = isGroveOpen(progressRef.current);
+
+      if (insideCabin) {
+        for (const node of world.herbNodes) node.ring.visible = false;
+        consider(
+          Math.hypot(player.x - (INTERIOR.x + INTERIOR_DOOR.x), player.z - (INTERIOR.z + INTERIOR_DOOR.z)),
+          1.3,
+          { id: 'cabin_exit', kind: 'cabin_door', action: 'leave_cabin' },
+        );
+        (Object.keys(world.placementSlotPositions) as PlacementSlotId[]).forEach((slotId) => {
+          if (slotArea(slotId) !== 'cabin') return;
+          const sp = world.placementSlotPositions[slotId];
+          consider(Math.hypot(player.x - sp.x, player.z - sp.z), 1.3, {
             id: slotId,
             kind: 'placement_slot',
             slotId,
             action: placedMap[slotId] ? 'swap' : 'place',
+          });
+        });
+      } else {
+      // 1. Nearby herbs
+        for (const node of world.herbNodes) {
+          if (node.collected || (node.area === 'grove' && !groveOpenNow)) {
+            node.ring.visible = false;
+            continue;
+          }
+          const d = Math.hypot(player.x - node.position.x, player.z - node.position.z);
+          const mat = node.ring.material as THREE.MeshBasicMaterial;
+          const opacity = herbRingOpacity(d, elapsedSec);
+          node.ring.visible = opacity > 0;
+          mat.opacity = opacity;
+          if (d < HERB_GATHER_RADIUS) {
+            if (d < bestDist) {
+              bestDist = d;
+              bestPrompt = {
+                id: node.id,
+                kind: 'herb',
+                herbId: node.herbId,
+                action: 'gather',
+              };
+            }
+          }
+        }
+
+        // 2. Woodland Trading Stall
+        const dStore = Math.hypot(
+          player.x - world.storeStallPos.x,
+          player.z - world.storeStallPos.z,
+        );
+        if (dStore < 2.6 && dStore < bestDist) {
+          bestDist = dStore;
+          bestPrompt = {
+            id: 'store_stall',
+            kind: 'store_stall',
+            action: 'open_store',
           };
         }
-      });
 
-      // 5. Campfire Bench
-      const dFire = Math.hypot(
-        player.x - (world.campfire.position.x - 1.2),
-        player.z - (world.campfire.position.z + 1.3),
-      );
-      if (dFire < 2.35 && dFire < bestDist) {
-        bestDist = dFire;
-        bestPrompt = {
-          id: 'campfire_rest',
-          kind: 'campfire',
-          action: relaxMode === 'campfire' ? 'stand_up' : 'relax_fire',
-        };
-      }
+        // 3. Porch Kettle
+        const dKettle = Math.hypot(
+          player.x - world.cabin.kettlePos.x,
+          player.z - world.cabin.kettlePos.z,
+        );
+        if (dKettle < 2.0 && dKettle < bestDist) {
+          bestDist = dKettle;
+          bestPrompt = {
+            id: 'kettle',
+            kind: 'kettle',
+            action: 'brew',
+          };
+        }
 
-      // 6. Window Bench
-      const dWin = Math.hypot(
-        player.x - world.cabin.windowBenchPos.x,
-        player.z - world.cabin.windowBenchPos.z,
-      );
-      if (dWin < 2.1 && dWin < bestDist) {
-        bestDist = dWin;
-        bestPrompt = {
-          id: 'window_rest',
-          kind: 'window_bench',
-          action: relaxMode === 'window' ? 'stand_up' : 'rest_window',
-        };
+        // 4. Decor spots outdoors (grove spots once the grove is open)
+        (Object.keys(world.placementSlotPositions) as PlacementSlotId[]).forEach((slotId) => {
+          const area = slotArea(slotId);
+          if (area === 'cabin' || (area === 'grove' && !groveOpenNow)) return;
+          const sp = world.placementSlotPositions[slotId];
+          const dSlot = Math.hypot(player.x - sp.x, player.z - sp.z);
+          if (dSlot < 1.85 && dSlot < bestDist) {
+            bestDist = dSlot;
+            bestPrompt = {
+              id: slotId,
+              kind: 'placement_slot',
+              slotId,
+              action: placedMap[slotId] ? 'swap' : 'place',
+            };
+          }
+        });
+
+        // 5. Campfire Bench
+        const dFire = Math.hypot(
+          player.x - (world.campfire.position.x - 1.2),
+          player.z - (world.campfire.position.z + 1.3),
+        );
+        if (dFire < 2.35 && dFire < bestDist) {
+          bestDist = dFire;
+          bestPrompt = {
+            id: 'campfire_rest',
+            kind: 'campfire',
+            action: relaxMode === 'campfire' ? 'stand_up' : 'relax_fire',
+          };
+        }
+
+        // 6. Window Bench
+        const dWin = Math.hypot(
+          player.x - world.cabin.windowBenchPos.x,
+          player.z - world.cabin.windowBenchPos.z,
+        );
+        if (dWin < 2.1 && dWin < bestDist) {
+          bestDist = dWin;
+          bestPrompt = {
+            id: 'window_rest',
+            kind: 'window_bench',
+            action: relaxMode === 'window' ? 'stand_up' : 'rest_window',
+          };
+        }
+
+
+        // 7. Cabin door
+        consider(Math.hypot(player.x - world.cabinDoorPos.x, player.z - world.cabinDoorPos.z), 1.25, {
+          id: 'cabin_door',
+          kind: 'cabin_door',
+          action: 'enter_cabin',
+        });
+
+        // 8. Visitor waiting by the path
+        if (visitorGroup && visitorId) {
+          consider(Math.hypot(player.x - visitorPos.x, player.z - visitorPos.z), 2.0, {
+            id: `visitor_${visitorId}`,
+            kind: 'visitor',
+            visitorId,
+            action: 'greet_visitor',
+          });
+        }
+
+        // 9. Brambles on the far side of the footbridge
+        if (!groveOpenNow) {
+          consider(Math.hypot(player.x - world.groveGatePos.x, player.z - world.groveGatePos.z), 2.6, {
+            id: 'grove_gate',
+            kind: 'grove_gate',
+            action: 'inspect',
+          });
+        }
       }
 
       currentPrompt = bestPrompt;
@@ -944,6 +1161,10 @@ export function GameCanvas({
       window.removeEventListener('resize', onResize);
 
       particles.dispose();
+      cupGeo.dispose();
+      cupMat.dispose();
+      teaGeo.dispose();
+      teaMat.dispose();
       world.dispose();
       textures.dispose();
       envTex.dispose();

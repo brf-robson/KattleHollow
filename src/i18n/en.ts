@@ -39,6 +39,24 @@ export const en = {
       note: 'Bright ember berries tucked beside warm boulders.',
       where: 'beside the warm boulders',
     },
+    hibiscus: {
+      name: 'Crimson Hibiscus',
+      short: 'Hibiscus',
+      note: 'Deep red petals that love the shade behind the cabin.',
+      where: 'behind the cabin and by the east boulders',
+    },
+    lemongrass: {
+      name: 'Meadow Lemongrass',
+      short: 'Lemongrass',
+      note: 'Tall citrus-scented blades swaying in the south meadow.',
+      where: 'in the south meadow',
+    },
+    ginger: {
+      name: 'Grove Ginger',
+      short: 'Ginger',
+      note: 'Spicy roots under broad leaves, only in the old grove.',
+      where: 'in the grove across the creek',
+    },
   },
 
   teas: {
@@ -54,6 +72,31 @@ export const en = {
       name: 'Twilight Pine Lavender',
       description: 'Calming lavender blossoms steeped with wild rosehip.',
     },
+    crimson_hibiscus: {
+      name: 'Crimson Hibiscus Glow',
+      description: 'Tart ruby hibiscus softened with sweet rosehip.',
+    },
+    meadow_lemongrass: {
+      name: 'Meadow Lemongrass Breeze',
+      description: 'Bright lemongrass with a cushion of chamomile.',
+    },
+    grove_ginger: {
+      name: 'Old Grove Ginger',
+      description: 'Warming ginger root calmed by a sprig of lavender.',
+    },
+    moonlit_bloom: {
+      name: 'Moonlit Bloom',
+      description: 'A secret blend of three flowers that glows like moonlight.',
+    },
+    forest_spice: {
+      name: 'Forest Spice',
+      description: 'A secret blend: ginger warmth, mint cool and a rosehip spark.',
+    },
+  },
+
+  secretHints: {
+    moonlit_bloom: 'A rumour: "three flowers of three colours: violet, crimson and a meadow blade."',
+    forest_spice: 'A rumour: "something from the grove, something from the creek, something from the boulders."',
   },
 
   artifacts: {
@@ -93,6 +136,54 @@ export const en = {
       name: 'Woven Skep Beehive',
       description: 'Warm straw bee skep on a timber stand for sweet meadow clover.',
     },
+    porcelain_teapot: {
+      name: 'Porcelain Teapot Stand',
+      description: 'A painted teapot and two cups on a little wooden stand.',
+    },
+    drying_rack: {
+      name: 'Herb Drying Rack',
+      description: 'Bundles of herbs hung upside down to dry on a twig frame.',
+    },
+    quilted_armchair: {
+      name: 'Quilted Armchair',
+      description: 'A deep, patchwork armchair made for long afternoons.',
+    },
+    moon_lamp: {
+      name: 'Moon Lamp',
+      description: 'A pale glowing orb on a twisted branch stand.',
+    },
+    firefly_jar: {
+      name: 'Firefly Jar',
+      description: 'A glass jar of friendly fireflies that never stop glowing.',
+    },
+    wind_chime: {
+      name: 'Fox Wind Chime',
+      description: 'Hollow tubes that sing in the breeze. A gift from Fenna.',
+    },
+    apple_basket: {
+      name: 'Apple Basket',
+      description: 'A woven basket brimming with apples. A gift from Bramble.',
+    },
+    book_stack: {
+      name: 'Stack of Old Books',
+      description: 'Well-read books with a candle on top. A gift from Hoot.',
+    },
+    flower_wreath: {
+      name: 'Flower Wreath',
+      description: 'A ring of meadow flowers on a stand. A gift from Clover.',
+    },
+    potted_fern: {
+      name: 'Potted Fern',
+      description: 'A lush fern spilling over a glazed pot.',
+    },
+    stone_lantern: {
+      name: 'Stone Garden Lantern',
+      description: 'A stacked stone lantern with a warm light inside.',
+    },
+    rocking_chair: {
+      name: 'Rocking Chair',
+      description: 'A slatted rocking chair that creaks just a little.',
+    },
   },
 
   slots: {
@@ -102,6 +193,21 @@ export const en = {
     yard_garden: 'Meadow Garden Pedestal',
     yard_creek: 'Creekside View Spot',
     yard_hearth: 'Campfire Clearing Spot',
+    yard_well: 'Wishing Well Corner',
+    yard_meadow: 'South Meadow Spot',
+    cabin_hearth: 'Cabin Fireside',
+    cabin_window: 'Cabin Window Corner',
+    cabin_nook: 'Cabin Reading Nook',
+    cabin_rug: 'Cabin Rug',
+    grove_shrine: 'Grove Stone Circle',
+    grove_pond: 'Grove Pond Bank',
+  },
+
+  visitors: {
+    fox: { name: 'Fenna the Fox', hello: 'Fenna flicks her tail and sniffs the air.' },
+    hedgehog: { name: 'Bramble the Hedgehog', hello: 'Bramble shuffles up, leaves stuck in his spines.' },
+    owl: { name: 'Hoot the Owl', hello: 'Hoot blinks slowly and fluffs his feathers.' },
+    rabbit: { name: 'Clover the Rabbit', hello: 'Clover hops in place, ears twitching.' },
   },
 
   tasks: {
@@ -123,19 +229,35 @@ export const en = {
     },
     master_brewer: {
       title: 'Tea Sommelier',
-      description: 'Brew all 3 signature herbal tea blends.',
+      description: 'Brew 3 different herbal teas.',
     },
     cozy_sanctuary: {
       title: 'Vivid Sanctuary',
       description: 'Fill 5 artifact spots across your cabin porch and yard.',
     },
-    comm_herb_bundle: {
-      title: 'Merchant Herb Bundle',
-      description: 'Deliver 2 herbs from your satchel to the Trading Stall.',
+    first_guest: {
+      title: 'First Guest',
+      description: 'Serve a cup of tea to a visitor by the path.',
     },
-    comm_campfire_rest: {
-      title: 'Fireside Pause',
-      description: 'Relax beside the campfire or sunlit window bench.',
+    grove_forager: {
+      title: 'Into the Grove',
+      description: 'Gather 3 Grove Ginger in the grove across the creek.',
+    },
+    secret_blend: {
+      title: 'Secret Blend',
+      description: 'Discover a secret tea in the kettle\'s Experiment mode.',
+    },
+    good_neighbor: {
+      title: 'Good Neighbour',
+      description: 'Serve 5 cups of tea to visitors.',
+    },
+    tea_collector: {
+      title: 'Tea Collector',
+      description: 'Brew 7 different teas.',
+    },
+    hollow_in_bloom: {
+      title: 'Hollow in Bloom',
+      description: 'Fill 10 decor spots around the cabin, inside it and in the grove.',
     },
   },
 
@@ -159,14 +281,16 @@ export const en = {
     controlsLabel: 'Controls',
     drag: 'Drag',
     space: 'Space',
-    saveSummary: (teas: number, spots: number, coins: number) =>
-      `${teas}/3 teas · ${spots}/6 spots decorated · ${coins} coins`,
+    saveSummary: (teas: number, teaTotal: number, spots: number, spotTotal: number, coins: number) =>
+      `${teas}/${teaTotal} teas · ${spots}/${spotTotal} spots decorated · ${coins} coins`,
     languageLabel: 'Language',
   },
 
   hud: {
     teas: (done: number, total: number) => `Teas ${done}/${total}`,
     artifacts: (done: number, total: number) => `Artifacts ${done}/${total}`,
+    visitors: (done: number, total: number) => `Guests ${done}/${total}`,
+    goal: 'Goal',
     journal: 'Task Journal (J)',
     store: 'Woodland Store (B)',
     mute: 'Mute audio (M)',
@@ -182,6 +306,8 @@ export const en = {
     kettle: 'Copper Tea Kettle',
     campfire: 'Hearth Campfire',
     window: 'Sunlit Window Bench',
+    cabinDoor: 'Cabin Door',
+    brambles: 'Thick Brambles',
     actions: {
       gather: 'Gather Herb',
       open_store: 'Open Store',
@@ -191,6 +317,10 @@ export const en = {
       relax_fire: 'Relax by Fire',
       rest_window: 'Rest by Window',
       stand_up: 'Stand Up',
+      enter_cabin: 'Go Inside',
+      leave_cabin: 'Go Outside',
+      greet_visitor: 'Talk',
+      inspect: 'Look',
     },
   },
 
@@ -213,14 +343,42 @@ export const en = {
     unlocks: (artifact: string) => `Unlocks ${artifact}`,
     brew: 'Brew Tea',
     findHerb: (herb: string, where: string) => `Find ${herb} ${where}.`,
+    recipesTab: 'Recipes',
+    experimentTab: 'Experiment',
+    secretUnknown: 'Secret blend ???',
+    secretFound: 'Secret',
+    experimentHint: 'Pick 3 herbs from your basket and steep them together. If they make nothing, you keep your herbs.',
+    potLabel: 'In the pot',
+    emptyPot: 'Empty',
+    addHerb: (herb: string, have: number) => `Add ${herb} (${have} left)`,
+    removeHerb: (herb: string) => `Take out ${herb}`,
+    clearPot: 'Empty the pot',
+    steepMix: 'Steep the mix',
+    noMatch: 'These herbs just float around. Nothing steeps, and your herbs are back in the basket.',
+    closeMatch: 'Ooh, that almost smelled like something! Try swapping one herb.',
+    secretsFound: (found: number, total: number) => `Secret blends found: ${found}/${total}`,
+  },
+
+  visitor: {
+    dialogLabel: (name: string) => `${name} is visiting`,
+    asks: (tea: string) => `Could I please have a cup of ${tea}?`,
+    reward: (coins: number) => `Pays ${coins} coins`,
+    giftProgress: (cups: number, total: number) => `Cups served: ${cups}/${total} · a gift after ${total}`,
+    giftGiven: 'Already left you a gift. Still loves a cup!',
+    serve: 'Brew & serve',
+    notNow: 'Not now',
   },
 
   placement: {
     dialogLabel: (spot: string) => `Arrange ${spot}`,
-    subtitle: 'Place or replace woodland artifacts across your porch and clearing pedestals.',
+    subtitle: 'Place or replace artifacts, and pick a colour for each one.',
     placedHere: 'Placed Here',
     availableInStore: (price: number) => `Available at Woodland Store (${price} Coins)`,
     unlockByBrewing: 'Brew a tea blend at the copper kettle to unlock.',
+    unlockBySecret: 'Discover a secret tea blend to unlock.',
+    unlockByVisitor: (name: string) => `A gift from ${name} after a few cups of tea.`,
+    colour: 'Colour',
+    colourOption: (n: number) => `Colour ${n}`,
     remove: 'Remove',
     locked: 'Locked',
     moveHere: 'Move here',
@@ -239,8 +397,7 @@ export const en = {
 
   journal: {
     title: 'Cozy Task Journal',
-    subtitle: 'Complete tasks and commissions to earn Acorn Coins.',
-    repeatable: 'Repeatable',
+    subtitle: 'Complete tasks to earn Acorn Coins.',
     claimed: 'Claimed',
     claim: (reward: number) => `Claim +${reward}`,
   },
@@ -295,10 +452,17 @@ export const en = {
   },
 
   milestone: {
-    title: 'A Warm Sanctuary at Dusk',
-    body: 'You steeped every woodland tea blend and adorned your cabin grounds with curated artifacts. Keep wandering beside the fire, or begin a fresh afternoon.',
+    cabin: {
+      title: 'A Warm Sanctuary at Dusk',
+      body: 'Your cabin glows with tea and treasures. Listen: the brambles by the creek have parted. Cross the stepping stones to find the old grove.',
+    },
+    bloom: {
+      title: 'Hollow in Bloom',
+      body: 'Every corner of the hollow is lived in and loved, and your neighbours know the way to your kettle. Thank you for playing!',
+    },
     teasBrewed: 'Teas Brewed',
-    artifactsPlaced: 'Artifacts Placed',
+    artifactsPlaced: 'Spots Decorated',
+    visitorsServed: 'Guests Served',
     keepWandering: 'Keep Wandering',
     newAfternoon: 'New Afternoon',
   },
@@ -321,6 +485,12 @@ export const en = {
     taskDone: (task: string, coins: number) => `Completed ${task} (+${coins} Coins)`,
     relaxFire: 'Warming up by the crackling campfire',
     restWindow: 'Watching golden hour from the cabin window bench',
+    discovered: (tea: string, artifact: string) => `Secret discovered: ${tea}! · Unlocked ${artifact}`,
+    noMatch: 'Nothing steeped. Your herbs are back in the basket.',
+    visitorArrived: (name: string) => `${name} is waiting by the path`,
+    served: (name: string, coins: number) => `${name} sips happily (+${coins} Coins)`,
+    visitorGift: (name: string, artifact: string) => `${name} left you a gift: ${artifact}`,
+    brambles: 'The brambles are too thick to pass. Finish your cabin first (3 teas, 5 spots).',
   },
 };
 
