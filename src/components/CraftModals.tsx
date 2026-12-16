@@ -63,7 +63,7 @@ export function KettleModal({ progress, onBrew, onBrewMix, onClose }: KettleModa
         aria-label={t.kettle.title}
         className="w-full max-w-lg rounded-xl border border-[#9e7756]/45 bg-[#241b15] text-[#f7efe4] shadow-2xl"
       >
-        <div className="flex items-center justify-between border-b border-[#8e6e53]/25 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-[#8e6e53]/25 px-4 sm:px-6 py-4">
           <div>
             <h2
               className="text-xl font-semibold text-[#fff4e4]"
@@ -84,7 +84,7 @@ export function KettleModal({ progress, onBrew, onBrewMix, onClose }: KettleModa
           </button>
         </div>
 
-        <div className="flex items-center justify-between gap-2 px-6 pt-4" role="tablist">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-6 pt-4" role="tablist">
           <div className="flex gap-2">
             {tabButton('recipes', t.kettle.recipesTab)}
             {tabButton('experiment', t.kettle.experimentTab)}
@@ -93,7 +93,7 @@ export function KettleModal({ progress, onBrew, onBrewMix, onClose }: KettleModa
         </div>
 
         {tab === 'recipes' ? (
-          <div className="max-h-[60vh] space-y-3 overflow-y-auto px-6 py-4">
+          <div className="max-h-[60vh] space-y-3 overflow-y-auto px-4 sm:px-6 py-4">
             {TEA_RECIPES.map((recipe) =>
               isTeaKnown(progress, recipe.id) ? (
                 <RecipeRow key={recipe.id} recipe={recipe} progress={progress} onBrew={onBrew} />
@@ -137,8 +137,8 @@ function RecipeRow({
     .map(([herbId]) => herbId);
 
   return (
-    <div className="flex items-center justify-between gap-4 rounded-lg border border-[#8e6e53]/30 bg-[#1b1410] p-3.5">
-      <div className="min-w-0 flex-1">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-lg border border-[#8e6e53]/30 bg-[#1b1410] p-3.5">
+      <div className="min-w-[12rem] flex-1">
         <div className="flex items-center gap-2">
           <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: recipe.cupColorCss }} />
           <span className="truncate text-sm font-semibold text-[#fff2df]">{t.teas[recipe.id].name}</span>
@@ -212,7 +212,7 @@ function ExperimentPanel({
   };
 
   return (
-    <div className="space-y-4 px-6 py-4">
+    <div className="space-y-4 px-4 sm:px-6 py-4">
       <p className="text-xs text-[#cbb8a3]">{t.kettle.experimentHint}</p>
       <div className="flex flex-wrap gap-2">
         {HERB_IDS.map((h) => (
@@ -322,7 +322,7 @@ export function ArtifactPlacementModal({
         aria-label={t.placement.dialogLabel(spotLabel)}
         className="w-full max-w-lg rounded-xl border border-[#9e7756]/45 bg-[#241b15] text-[#f7efe4] shadow-2xl"
       >
-        <div className="flex items-center justify-between border-b border-[#8e6e53]/25 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-[#8e6e53]/25 px-4 sm:px-6 py-4">
           <div>
             <h2
               className="text-xl font-semibold text-[#fff4e4]"
@@ -343,7 +343,7 @@ export function ArtifactPlacementModal({
           </button>
         </div>
 
-        <div className="max-h-[62vh] space-y-2.5 overflow-y-auto px-6 py-4">
+        <div className="max-h-[62vh] space-y-2.5 overflow-y-auto px-4 sm:px-6 py-4">
           {sortedArtifacts(progress).map((artifactId) => {
             const item = ARTIFACT_ITEMS[artifactId];
             const owned = progress.ownedArtifacts.includes(artifactId);

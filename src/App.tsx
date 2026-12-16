@@ -38,6 +38,9 @@ import { CozyAudioEngine } from './game/audio';
 import { GameCanvas } from './components/GameCanvas';
 import { GameHud } from './components/GameHud';
 import { TitleScreen } from './components/TitleScreen';
+import { TouchControls } from './components/TouchControls';
+import { useTouchDetected } from './hooks/useTouchDetected';
+import { shouldShowTouchControls } from './game/touchInput';
 import { MilestoneModal } from './components/MilestoneModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { useI18n } from './i18n';
@@ -61,6 +64,7 @@ export default function App() {
   const [graphics, setGraphics] = useState<GraphicsSettings>(loadGraphics);
   useEffect(() => saveGraphics(graphics), [graphics]);
   const [preferences, setPreferences] = useState<PlayerPreferences>(loadPreferences);
+  const touchDetected = useTouchDetected();
   const [progress, setProgress] = useState<CozyProgressState>(loadProgress);
   useEffect(() => saveProgress(progress), [progress]);
   const [activePrompt, setActivePrompt] = useState<ActivePrompt | null>(null);
@@ -464,6 +468,7 @@ export default function App() {
   const filledSpots = getFilledSlotCount(progress);
   const claimableTasks = getClaimableTaskCount(progress);
   const hasProgress = !isFreshProgress(progress);
+  const touchMode = shouldShowTouchControls(preferences.touchControls, touchDetected);
 
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#1f1916]">
@@ -491,6 +496,7 @@ export default function App() {
           onStart={startGame}
           onNewGame={requestNewGame}
           onOpenSettings={() => setTitleSettingsOpen(true)}
+          touchMode={touchMode}
         />
       )}
 
@@ -517,6 +523,15 @@ export default function App() {
           onToggleMute={toggleMute}
           onPause={() => setPhase('paused')}
           onStandUp={() => setRelaxSpot(null)}
+          onInteract={() => setInteractSignal((n) => n + 1)}
+          touchMode={touchMode}
+        />
+      )}
+
+      {phase === 'playing' && touchMode && !modalOpen && (
+        <TouchControls
+          activePrompt={activePrompt}
+          relaxing={relaxSpot !== null}
           onInteract={() => setInteractSignal((n) => n + 1)}
         />
       )}

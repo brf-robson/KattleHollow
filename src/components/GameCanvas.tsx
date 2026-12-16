@@ -43,6 +43,7 @@ import { FpsMeter, perfStats } from '../game/perfStats';
 import { resolveGraphicsConfig, tierOf } from '../game/graphics';
 import { AutoQualityController, type QualityTier } from '../game/autoQuality';
 import type { CozyAudioEngine } from '../game/audio';
+import { pinchZoom, resetTouchMove, touchMove, touchMoveSpeed } from '../game/touchInput';
 
 export interface CanvasBridgeCallbacks {
   onPromptChange: (prompt: ActivePrompt | null) => void;
@@ -458,9 +459,9 @@ export function GameCanvas({
     let camYaw = 0.38;
     let camPitch = 0.33;
     let camDist = 8.4;
-    let isDragging = false;
-    let lastPointerX = 0;
-    let lastPointerY = 0;
+    /** Pointers that went down on the canvas: one drags the camera, two pinch-zoom. */
+    const canvasPointers = new Map<number, { x: number; y: number }>();
+    let pinchSpan = 0;
     let titleOrbitAngle = 0.55;
 
     camera.position.set(12.8, 5.2, 7.6);
@@ -489,30 +490,48 @@ export function GameCanvas({
 
     const clearHeldInputs = () => {
       keysHeld.clear();
-      isDragging = false;
+      canvasPointers.clear();
+      resetTouchMove();
+    };
+
+    const currentPinchSpan = () => {
+      const [a, b] = [...canvasPointers.values()];
+      return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
     };
 
     const onPointerDown = (e: PointerEvent) => {
       if (phaseRef.current !== 'playing' || modalOpenRef.current) return;
       audioRef.current.unlockAndStartAmbience();
-      isDragging = true;
-      lastPointerX = e.clientX;
-      lastPointerY = e.clientY;
+      if (canvasPointers.size >= 2) return;
+      canvasPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      pinchSpan = currentPinchSpan();
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      if (!isDragging || phaseRef.current !== 'playing' || modalOpenRef.current) return;
-      const dx = e.clientX - lastPointerX;
-      const dy = e.clientY - lastPointerY;
-      lastPointerX = e.clientX;
-      lastPointerY = e.clientY;
-      const delta = dragToCameraDelta(dx, dy, preferencesRef.current);
+      // Only fingers that started on the canvas move the camera, so the joystick
+      // thumb never turns it.
+      const last = canvasPointers.get(e.pointerId);
+      if (!last || phaseRef.current !== 'playing' || modalOpenRef.current) return;
+      const dx = e.clientX - last.x;
+      const dy = e.clientY - last.y;
+      last.x = e.clientX;
+      last.y = e.clientY;
+      if (canvasPointers.size >= 2) {
+        const span = currentPinchSpan();
+        camDist = pinchZoom(camDist, pinchSpan, span, 4.2, 11.5);
+        pinchSpan = span;
+        return;
+      }
+      // Fingers cover more pixels than a mouse for the same intent; soften them a little.
+      const scale = e.pointerType === 'touch' ? 0.8 : 1;
+      const delta = dragToCameraDelta(dx * scale, dy * scale, preferencesRef.current);
       camYaw += delta.yaw;
       camPitch = THREE.MathUtils.clamp(camPitch + delta.pitch, 0.14, 1.05);
     };
 
-    const onPointerUp = () => {
-      isDragging = false;
+    const onPointerUp = (e: PointerEvent) => {
+      canvasPointers.delete(e.pointerId);
+      pinchSpan = currentPinchSpan();
     };
 
     const onWheel = (e: WheelEvent) => {
@@ -536,6 +555,7 @@ export function GameCanvas({
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
     renderer.domElement.addEventListener('wheel', onWheel, { passive: true });
     window.addEventListener('resize', onResize);
 
@@ -759,9 +779,21 @@ export function GameCanvas({
         if (keysHeld.has('KeyD') || keysHeld.has('ArrowRight')) inputX += 1;
       }
 
-      const len = Math.hypot(inputX, inputZ);
+      const keyboardMoving = inputX !== 0 || inputZ !== 0;
       const isJog = keysHeld.has('ShiftLeft') || keysHeld.has('ShiftRight');
-      const moveSpeed = isJog ? 5.6 : 3.9;
+      let moveSpeed = isJog ? 5.6 : 3.9;
+      // On-screen joystick, when the keyboard is not already steering.
+      if (!keyboardMoving && touchMove.magnitude > 0 && !modalOpenRef.current && !relaxMode) {
+        inputX = touchMove.x;
+        inputZ = touchMove.z;
+        moveSpeed = touchMoveSpeed(touchMove.magnitude, 3.9, 5.6);
+      }
+      if (touchMove.jumpRequested) {
+        touchMove.jumpRequested = false;
+        if (!modalOpenRef.current && !relaxMode) player.jumpBufferTimer = 0.12;
+      }
+
+      const len = Math.hypot(inputX, inputZ);
 
       if (len > 0.01) {
         inputX /= len;
@@ -1157,6 +1189,7 @@ export function GameCanvas({
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
       renderer.domElement.removeEventListener('wheel', onWheel);
       window.removeEventListener('resize', onResize);
 
