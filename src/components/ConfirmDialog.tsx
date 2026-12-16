@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useModalFocus } from '../hooks/useModalFocus';
 
 interface ConfirmDialogProps {
   title: string;
@@ -22,9 +23,9 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useModalFocus(cancelRef);
 
   useEffect(() => {
-    cancelRef.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Escape') {
         e.preventDefault();
@@ -40,6 +41,7 @@ export function ConfirmDialog({
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#18120e]/80 p-4 pointer-events-auto">
       <div
+        ref={dialogRef}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"

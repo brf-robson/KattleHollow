@@ -154,7 +154,14 @@ export default function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (confirmNewGame) return;
       if (phase === 'title') {
-        if ((e.code === 'Enter' || e.code === 'Space') && !titleSettingsOpen) {
+        if (titleSettingsOpen) {
+          if (e.code === 'Escape') setTitleSettingsOpen(false);
+          return;
+        }
+        // Let a keyboard-focused control (Settings, New Game, language) handle its own Enter/Space.
+        const target = e.target as HTMLElement | null;
+        const onControl = !!target?.closest('button, a, input, select, textarea, [role="switch"]');
+        if ((e.code === 'Enter' || e.code === 'Space') && !onControl) {
           e.preventDefault();
           startGame();
         }

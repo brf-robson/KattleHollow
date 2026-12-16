@@ -11,6 +11,7 @@ import { SENSITIVITY_MAX, SENSITIVITY_MIN, type PlayerPreferences } from '../gam
 import { HERB_DEFINITIONS, TEA_RECIPES } from '../game/cozyLoop';
 import { HerbIcon } from './GameIcons';
 import { DICTIONARIES, LANGUAGES, useI18n } from '../i18n';
+import { useModalFocus } from '../hooks/useModalFocus';
 
 interface SettingsModalProps {
   mode: 'pause' | 'title_settings';
@@ -34,6 +35,7 @@ export function SettingsModal({
   onReturnTitle,
 }: SettingsModalProps) {
   const { t, lang, setLang } = useI18n();
+  const dialogRef = useModalFocus();
   const [tab, setTab] = useState<'graphics' | 'controls' | 'guide'>('graphics');
 
   const updatePref = <K extends keyof PlayerPreferences>(key: K, value: PlayerPreferences[K]) => {
@@ -51,6 +53,7 @@ export function SettingsModal({
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#18120e]/75 p-4 pointer-events-auto">
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={mode === 'pause' ? t.settings.pauseLabel : t.settings.title}
@@ -72,6 +75,7 @@ export function SettingsModal({
           <div className="flex shrink-0 items-center gap-1 rounded-lg bg-[#19120e] p-1">
             <button
               type="button"
+              aria-pressed={tab === 'graphics'}
               onClick={() => setTab('graphics')}
               className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                 tab === 'graphics'
@@ -83,6 +87,7 @@ export function SettingsModal({
             </button>
             <button
               type="button"
+              aria-pressed={tab === 'controls'}
               onClick={() => setTab('controls')}
               className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                 tab === 'controls'
@@ -94,6 +99,7 @@ export function SettingsModal({
             </button>
             <button
               type="button"
+              aria-pressed={tab === 'guide'}
               onClick={() => setTab('guide')}
               className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                 tab === 'guide'
@@ -143,6 +149,7 @@ export function SettingsModal({
                     <button
                       key={tier}
                       type="button"
+                      aria-pressed={graphics.presetName === tier}
                       onClick={() => onChangeGraphics(QUALITY_PRESETS[tier])}
                       className={`rounded-lg border px-3.5 py-1.5 text-xs font-medium capitalize transition-colors ${
                         graphics.presetName === tier
@@ -169,6 +176,7 @@ export function SettingsModal({
                     <button
                       key={opt}
                       type="button"
+                      aria-pressed={graphics.shadowQuality === opt}
                       onClick={() => updateField('shadowQuality', opt)}
                       className={`rounded-md px-2.5 py-1 text-xs font-medium capitalize transition-colors ${
                         graphics.shadowQuality === opt
@@ -195,6 +203,7 @@ export function SettingsModal({
                     <button
                       key={opt}
                       type="button"
+                      aria-pressed={graphics.drawDistance === opt}
                       onClick={() => updateField('drawDistance', opt)}
                       className={`rounded-md px-2.5 py-1 text-xs font-medium capitalize transition-colors ${
                         graphics.drawDistance === opt
@@ -221,6 +230,7 @@ export function SettingsModal({
                     <button
                       key={scale}
                       type="button"
+                      aria-pressed={graphics.renderScale === scale}
                       onClick={() => updateField('renderScale', scale)}
                       className={`rounded-md px-2.5 py-1 font-mono text-xs font-medium tabular-nums transition-colors ${
                         graphics.renderScale === scale

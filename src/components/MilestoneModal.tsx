@@ -1,5 +1,6 @@
 import type { CozyProgressState } from '../game/types';
 import { useI18n } from '../i18n';
+import { useModalFocus } from '../hooks/useModalFocus';
 
 interface MilestoneModalProps {
   progress: CozyProgressState;
@@ -11,9 +12,11 @@ interface MilestoneModalProps {
 /** Shown once when the cabin milestone is reached (3 teas, 5 spots). */
 export function MilestoneModal({ progress, filledSpots, onKeepWandering, onNewGame }: MilestoneModalProps) {
   const { t } = useI18n();
+  const dialogRef = useModalFocus();
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#18120e]/75 p-4 pointer-events-auto">
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={t.milestone.title}

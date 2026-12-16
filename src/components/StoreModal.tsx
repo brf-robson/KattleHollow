@@ -4,6 +4,7 @@ import type { ArtifactId, CozyProgressState, HerbId } from '../game/types';
 import { ARTIFACT_ITEMS, HERB_DEFINITIONS } from '../game/cozyLoop';
 import { HerbIcon } from './GameIcons';
 import { useI18n } from '../i18n';
+import { useModalFocus } from '../hooks/useModalFocus';
 
 interface StoreModalProps {
   progress: CozyProgressState;
@@ -19,6 +20,7 @@ export function StoreModal({
   onClose,
 }: StoreModalProps) {
   const { t } = useI18n();
+  const dialogRef = useModalFocus();
   const [tab, setTab] = useState<'buy' | 'sell'>('buy');
 
   const storeItems = (Object.keys(ARTIFACT_ITEMS) as ArtifactId[]).filter(
@@ -28,6 +30,7 @@ export function StoreModal({
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#18120e]/70 p-4 pointer-events-auto">
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={t.store.dialogLabel}
@@ -63,6 +66,7 @@ export function StoreModal({
         <div className="flex gap-2 border-b border-[#8e6e53]/20 px-6 py-2.5">
           <button
             type="button"
+            aria-pressed={tab === 'buy'}
             onClick={() => setTab('buy')}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               tab === 'buy'
@@ -74,6 +78,7 @@ export function StoreModal({
           </button>
           <button
             type="button"
+            aria-pressed={tab === 'sell'}
             onClick={() => setTab('sell')}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               tab === 'sell'
