@@ -19,21 +19,25 @@ export const en = {
       name: 'Sun Chamomile',
       short: 'Chamomile',
       note: 'Warm apple-sweet blossoms from the sunlit meadow.',
+      where: 'in the sunlit meadow',
     },
     mint: {
       name: 'Brook Mint',
       short: 'Mint',
       note: 'Cool crisp leaves growing along the shallow creek.',
+      where: 'along the creek, near the footbridge',
     },
     lavender: {
       name: 'Dusk Lavender',
       short: 'Lavender',
       note: 'Fragrant violet spires near the mossy pines.',
+      where: 'near the mossy pines',
     },
     rosehip: {
       name: 'Autumn Rosehip',
       short: 'Rosehip',
       note: 'Bright ember berries tucked beside warm boulders.',
+      where: 'beside the warm boulders',
     },
   },
 
@@ -182,6 +186,7 @@ export const en = {
     brewed: 'Brewed',
     unlocks: (artifact: string) => `Unlocks ${artifact}`,
     brew: 'Brew Tea',
+    findHerb: (herb: string, where: string) => `Find ${herb} ${where}.`,
   },
 
   placement: {

@@ -302,3 +302,20 @@ export function resolveGraphicsConfig(
     instancedFoliageRatio: distCfg.foliageRatio,
   };
 }
+
+/** Distance at which the player can gather a herb. */
+export const HERB_GATHER_RADIUS = 2.2;
+/** Herbs start to glow faintly from this far away, so players can spot them. */
+export const HERB_HINT_RADIUS = 7;
+
+/**
+ * Opacity of the golden ring under a herb. Full when it can be gathered,
+ * a soft pulsing hint when nearby, hidden when far.
+ */
+export function herbRingOpacity(distance: number, elapsedSec: number): number {
+  if (distance < HERB_GATHER_RADIUS) return 0.68;
+  if (distance >= HERB_HINT_RADIUS) return 0;
+  const fade = 1 - (distance - HERB_GATHER_RADIUS) / (HERB_HINT_RADIUS - HERB_GATHER_RADIUS);
+  const pulse = 0.75 + 0.25 * Math.sin(elapsedSec * 3);
+  return 0.38 * fade * pulse;
+}

@@ -18,6 +18,8 @@ import {
   floorHeightAt,
   resolveGraphicsConfig,
   resolvePlayerCollision,
+  HERB_GATHER_RADIUS,
+  herbRingOpacity,
 } from '../game/worldMath';
 import { HERB_DEFINITIONS } from '../game/cozyLoop';
 import { dragToCameraDelta, type PlayerPreferences } from '../game/preferences';
@@ -715,9 +717,10 @@ export function GameCanvas({
         if (node.collected) continue;
         const d = Math.hypot(player.x - node.position.x, player.z - node.position.z);
         const mat = node.ring.material as THREE.MeshBasicMaterial;
-        if (d < 2.2) {
-          node.ring.visible = true;
-          mat.opacity = 0.68;
+        const opacity = herbRingOpacity(d, elapsedSec);
+        node.ring.visible = opacity > 0;
+        mat.opacity = opacity;
+        if (d < HERB_GATHER_RADIUS) {
           if (d < bestDist) {
             bestDist = d;
             bestPrompt = {
@@ -727,8 +730,6 @@ export function GameCanvas({
               action: 'gather',
             };
           }
-        } else {
-          node.ring.visible = false;
         }
       }
 

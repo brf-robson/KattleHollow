@@ -9,6 +9,8 @@ import {
   groundHeightAt,
   resolveGraphicsConfig,
   resolvePlayerCollision,
+  HERB_HINT_RADIUS,
+  herbRingOpacity,
 } from './worldMath';
 
 test('groundHeightAt is smooth, finite, and dips along creek channel', () => {
@@ -70,4 +72,14 @@ test('resolveGraphicsConfig applies quality presets and enforces software WebGL 
   assert.equal(softwareOverride.shadowsEnabled, false);
   assert.equal(softwareOverride.postProcessingEnabled, false);
   assert.equal(softwareOverride.pixelRatio, 1);
+});
+
+test('herb ring: full when gatherable, soft hint nearby, hidden far away', () => {
+  assert.equal(herbRingOpacity(1, 0), 0.68);
+  const near = herbRingOpacity(3, 0);
+  const farther = herbRingOpacity(6, 0);
+  assert.ok(near > farther && farther > 0, `${near} > ${farther} > 0`);
+  assert.ok(near < 0.68);
+  assert.equal(herbRingOpacity(HERB_HINT_RADIUS, 0), 0);
+  assert.equal(herbRingOpacity(20, 0), 0);
 });

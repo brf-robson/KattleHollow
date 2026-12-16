@@ -17,21 +17,25 @@ export const ptBR: Dictionary = {
       name: 'Camomila do Sol',
       short: 'Camomila',
       note: 'Flores mornas com aroma de maçã, do prado ensolarado.',
+      where: 'no prado ensolarado',
     },
     mint: {
       name: 'Hortelã do Riacho',
       short: 'Hortelã',
       note: 'Folhas frescas e crocantes que crescem à beira do riacho raso.',
+      where: 'à beira do riacho, perto da ponte',
     },
     lavender: {
       name: 'Lavanda do Crepúsculo',
       short: 'Lavanda',
       note: 'Ramos violeta e perfumados perto dos pinheiros cobertos de musgo.',
+      where: 'perto dos pinheiros com musgo',
     },
     rosehip: {
       name: 'Rosa-mosqueta de Outono',
       short: 'Rosa-mosqueta',
       note: 'Frutinhas cor de brasa escondidas entre pedras aquecidas pelo sol.',
+      where: 'ao lado das pedras aquecidas pelo sol',
     },
   },
 
@@ -180,6 +184,7 @@ export const ptBR: Dictionary = {
     brewed: 'Preparado',
     unlocks: (artifact: string) => `Desbloqueia ${artifact}`,
     brew: 'Preparar',
+    findHerb: (herb: string, where: string) => `Procure ${herb} ${where}.`,
   },
 
   placement: {
