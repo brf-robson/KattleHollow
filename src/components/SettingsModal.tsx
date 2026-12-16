@@ -8,7 +8,7 @@ import type {
 } from '../game/types';
 import { QUALITY_PRESETS } from '../game/worldMath';
 import { HERB_DEFINITIONS, TEA_RECIPES } from '../game/cozyLoop';
-import { HerbIcon } from './KettlehollowIcons';
+import { HerbIcon } from './GameIcons';
 
 interface SettingsModalProps {
   mode: 'pause' | 'title_settings';

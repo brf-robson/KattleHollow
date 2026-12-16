@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Coins } from 'lucide-react';
 import type { ArtifactId, CozyProgressState, HerbId } from '../game/types';
 import { ARTIFACT_ITEMS, HERB_DEFINITIONS } from '../game/cozyLoop';
-import { HerbIcon } from './KettlehollowIcons';
+import { HerbIcon } from './GameIcons';
 
 interface StoreModalProps {
   progress: CozyProgressState;
