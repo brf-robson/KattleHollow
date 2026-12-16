@@ -38,8 +38,12 @@ export function TitleScreen({
   const primaryRef = useRef<HTMLButtonElement>(null);
 
   // Keyboard players land on the main button straight away.
+  // When a dialog closes, it hands focus back to the button that opened it, so only
+  // grab focus if nothing else on the page has it.
   useEffect(() => {
-    if (!covered) primaryRef.current?.focus({ preventScroll: true });
+    if (covered) return;
+    const active = document.activeElement;
+    if (!active || active === document.body) primaryRef.current?.focus({ preventScroll: true });
   }, [covered]);
 
   const c = t.title.controls;

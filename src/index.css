@@ -21,6 +21,29 @@ body,
   user-select: none;
 }
 
+/* Keyboard focus: one clear, warm ring on every interactive element (WCAG 2.4.7).
+   Mouse clicks do not show it because :focus-visible only matches keyboard focus. */
+:where(button, a, input, select, textarea, [role="switch"], [tabindex]):focus-visible {
+  outline: 2px solid #fff2df;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(230, 168, 69, 0.45);
+}
+
+[role="dialog"]:focus,
+[role="alertdialog"]:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 canvas {
   display: block;
   touch-action: none;

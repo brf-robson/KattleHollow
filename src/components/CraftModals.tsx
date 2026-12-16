@@ -12,6 +12,7 @@ import {
 } from '../game/cozyLoop';
 import { HerbIcon } from './GameIcons';
 import { useI18n } from '../i18n';
+import { useModalFocus } from '../hooks/useModalFocus';
 
 interface KettleModalProps {
   progress: CozyProgressState;
@@ -21,9 +22,11 @@ interface KettleModalProps {
 
 export function KettleModal({ progress, onBrew, onClose }: KettleModalProps) {
   const { t } = useI18n();
+  const dialogRef = useModalFocus();
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#18120e]/70 p-4 pointer-events-auto">
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={t.kettle.title}
@@ -145,12 +148,14 @@ export function ArtifactPlacementModal({
   onClose,
 }: ArtifactPlacementModalProps) {
   const { t } = useI18n();
+  const dialogRef = useModalFocus();
   const current = progress.placedArtifacts[slotId];
   const spotLabel = t.slots[slotId];
 
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#18120e]/70 p-4 pointer-events-auto">
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={t.placement.dialogLabel(spotLabel)}

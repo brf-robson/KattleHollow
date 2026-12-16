@@ -6,6 +6,7 @@ import {
   getJournalTaskProgress,
 } from '../game/cozyLoop';
 import { useI18n } from '../i18n';
+import { useModalFocus } from '../hooks/useModalFocus';
 
 interface JournalModalProps {
   progress: CozyProgressState;
@@ -15,9 +16,11 @@ interface JournalModalProps {
 
 export function JournalModal({ progress, onClaimTask, onClose }: JournalModalProps) {
   const { t } = useI18n();
+  const dialogRef = useModalFocus();
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#18120e]/70 p-4 pointer-events-auto">
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={t.journal.title}
