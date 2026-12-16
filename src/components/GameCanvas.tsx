@@ -18,8 +18,12 @@ import {
   floorHeightAt,
   resolveGraphicsConfig,
   resolvePlayerCollision,
+  HERB_GATHER_RADIUS,
+  herbRingOpacity,
+  drinkPose,
 } from '../game/worldMath';
-import { HERB_DEFINITIONS, PLACEMENT_SLOT_LABELS } from '../game/cozyLoop';
+import { HERB_DEFINITIONS } from '../game/cozyLoop';
+import { dragToCameraDelta, type PlayerPreferences } from '../game/preferences';
 import { createProceduralTextures } from '../game/textures';
 import { createArtifactMesh, createPlayerRig } from '../game/models';
 import { CozyParticlePool } from '../game/particles';
@@ -37,6 +41,7 @@ export interface CanvasBridgeCallbacks {
 
 interface GameCanvasProps {
   phase: GamePhase;
+  preferences: PlayerPreferences;
   graphics: GraphicsSettings;
   progress: CozyProgressState;
   modalOpen: boolean;
@@ -45,6 +50,8 @@ interface GameCanvasProps {
   callbacks: CanvasBridgeCallbacks;
   resetSignal: number;
   interactTriggerSignal: number;
+  /** Increments after each brew; plays the drink animation in this cup colour. */
+  drink: { signal: number; colorCss: string };
 }
 
 const _camLookTarget = new THREE.Vector3();
@@ -65,6 +72,7 @@ function detectSoftwareWebGL(): boolean {
 
 export function GameCanvas({
   phase,
+  preferences,
   graphics,
   progress,
   modalOpen,
@@ -73,6 +81,7 @@ export function GameCanvas({
   callbacks,
   resetSignal,
   interactTriggerSignal,
+  drink,
 }: GameCanvasProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
 
@@ -83,6 +92,8 @@ export function GameCanvas({
   const relaxSpotRef = useRef<'campfire' | 'window' | null>(relaxSpot);
   const callbacksRef = useRef<CanvasBridgeCallbacks>(callbacks);
   const audioRef = useRef<CozyAudioEngine>(audio);
+  const preferencesRef = useRef<PlayerPreferences>(preferences);
+  preferencesRef.current = preferences;
 
   phaseRef.current = phase;
   graphicsRef.current = graphics;
@@ -96,6 +107,7 @@ export function GameCanvas({
   const applyGraphicsRef = useRef<(() => void) | null>(null);
   const resetPlayerRef = useRef<(() => void) | null>(null);
   const triggerInteractRef = useRef<(() => void) | null>(null);
+  const startDrinkRef = useRef<((colorCss: string) => void) | null>(null);
 
   // Sync 3D artifact meshes whenever placedArtifacts updates
   useEffect(() => {
@@ -113,6 +125,13 @@ export function GameCanvas({
       resetPlayerRef.current?.();
     }
   }, [resetSignal]);
+
+  // Sip the tea that was just brewed
+  useEffect(() => {
+    if (drink.signal > 0) {
+      startDrinkRef.current?.(drink.colorCss);
+    }
+  }, [drink]);
 
   // Allow HUD click on prompt button to trigger active world interaction
   useEffect(() => {
@@ -363,8 +382,9 @@ export function GameCanvas({
       const dy = e.clientY - lastPointerY;
       lastPointerX = e.clientX;
       lastPointerY = e.clientY;
-      camYaw -= dx * 0.0055;
-      camPitch = THREE.MathUtils.clamp(camPitch + dy * 0.0045, 0.14, 1.05);
+      const delta = dragToCameraDelta(dx, dy, preferencesRef.current);
+      camYaw += delta.yaw;
+      camPitch = THREE.MathUtils.clamp(camPitch + delta.pitch, 0.14, 1.05);
     };
 
     const onPointerUp = () => {
@@ -432,6 +452,12 @@ export function GameCanvas({
     };
 
     triggerInteractRef.current = executeActiveInteraction;
+
+    let drinkTime = -1;
+    startDrinkRef.current = (colorCss: string) => {
+      playerRig.teacupLiquid.color.set(colorCss);
+      drinkTime = 0;
+    };
 
     let frameId = 0;
     let disposed = false;
@@ -666,6 +692,24 @@ export function GameCanvas({
       playerRig.bodyGroup.scale.set(player.squashX, player.squashY, player.squashX);
       playerRig.lanternCharm.rotation.z = Math.sin(elapsedSec * 2.5 + player.walkDistance) * 0.1;
 
+      if (drinkTime >= 0) {
+        drinkTime += dt;
+        const pose = drinkPose(drinkTime);
+        playerRig.teacup.visible = pose.visible;
+        // The character faces +z in its own space: the cup starts at chest height in front and rises to the mouth.
+        playerRig.teacup.position.set(0.06, 0.78 + pose.lift * 0.22, 0.24 - pose.lift * 0.04);
+        playerRig.teacup.rotation.x = -pose.lift * 0.55;
+        playerRig.bodyGroup.rotation.x = -pose.lean;
+        if (pose.lift > 0.95 && Math.random() < dt * 6) {
+          const p = playerRig.root.position;
+          particles.spawnBurst(p.x, p.y + 1.3, p.z, 0xfff2df, 1);
+        }
+        if (!pose.visible) {
+          drinkTime = -1;
+          playerRig.bodyGroup.rotation.x = 0;
+        }
+      }
+
       playerRig.root.position.set(player.x, player.y, player.z);
       playerRig.root.rotation.y = player.yaw;
 
@@ -709,21 +753,19 @@ export function GameCanvas({
         if (node.collected) continue;
         const d = Math.hypot(player.x - node.position.x, player.z - node.position.z);
         const mat = node.ring.material as THREE.MeshBasicMaterial;
-        if (d < 2.2) {
-          node.ring.visible = true;
-          mat.opacity = 0.68;
+        const opacity = herbRingOpacity(d, elapsedSec);
+        node.ring.visible = opacity > 0;
+        mat.opacity = opacity;
+        if (d < HERB_GATHER_RADIUS) {
           if (d < bestDist) {
             bestDist = d;
             bestPrompt = {
               id: node.id,
               kind: 'herb',
               herbId: node.herbId,
-              title: HERB_DEFINITIONS[node.herbId].name,
-              actionLabel: 'Gather Herb',
+              action: 'gather',
             };
           }
-        } else {
-          node.ring.visible = false;
         }
       }
 
@@ -737,8 +779,7 @@ export function GameCanvas({
         bestPrompt = {
           id: 'store_stall',
           kind: 'store_stall',
-          title: 'Woodland Market Stall',
-          actionLabel: 'Open Store',
+          action: 'open_store',
         };
       }
 
@@ -752,8 +793,7 @@ export function GameCanvas({
         bestPrompt = {
           id: 'kettle',
           kind: 'kettle',
-          title: 'Copper Tea Kettle',
-          actionLabel: 'Brew Herbal Tea',
+          action: 'brew',
         };
       }
 
@@ -768,8 +808,7 @@ export function GameCanvas({
             id: slotId,
             kind: 'placement_slot',
             slotId,
-            title: PLACEMENT_SLOT_LABELS[slotId],
-            actionLabel: placedMap[slotId] ? 'Replace / Swap Artifact' : 'Place Artifact',
+            action: placedMap[slotId] ? 'swap' : 'place',
           };
         }
       });
@@ -784,8 +823,7 @@ export function GameCanvas({
         bestPrompt = {
           id: 'campfire_rest',
           kind: 'campfire',
-          title: 'Hearth Campfire',
-          actionLabel: relaxMode === 'campfire' ? 'Stand Up' : 'Relax by Fire',
+          action: relaxMode === 'campfire' ? 'stand_up' : 'relax_fire',
         };
       }
 
@@ -799,13 +837,12 @@ export function GameCanvas({
         bestPrompt = {
           id: 'window_rest',
           kind: 'window_bench',
-          title: 'Sunlit Window Bench',
-          actionLabel: relaxMode === 'window' ? 'Stand Up' : 'Rest by Window',
+          action: relaxMode === 'window' ? 'stand_up' : 'rest_window',
         };
       }
 
       currentPrompt = bestPrompt;
-      const nextPromptKey = bestPrompt ? `${bestPrompt.id}:${bestPrompt.actionLabel}` : '';
+      const nextPromptKey = bestPrompt ? `${bestPrompt.id}:${bestPrompt.action}` : '';
       if (nextPromptKey !== lastPromptId) {
         lastPromptId = nextPromptKey;
         callbacksRef.current.onPromptChange(bestPrompt);

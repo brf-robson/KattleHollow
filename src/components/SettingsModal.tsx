@@ -7,13 +7,17 @@ import type {
   ShadowQuality,
 } from '../game/types';
 import { QUALITY_PRESETS } from '../game/worldMath';
+import { SENSITIVITY_MAX, SENSITIVITY_MIN, type PlayerPreferences } from '../game/preferences';
 import { HERB_DEFINITIONS, TEA_RECIPES } from '../game/cozyLoop';
 import { HerbIcon } from './GameIcons';
+import { DICTIONARIES, LANGUAGES, useI18n } from '../i18n';
 
 interface SettingsModalProps {
   mode: 'pause' | 'title_settings';
   graphics: GraphicsSettings;
   onChangeGraphics: (next: GraphicsSettings) => void;
+  preferences: PlayerPreferences;
+  onChangePreferences: (next: PlayerPreferences) => void;
   onResume: () => void;
   onRestart: () => void;
   onReturnTitle: () => void;
@@ -23,11 +27,18 @@ export function SettingsModal({
   mode,
   graphics,
   onChangeGraphics,
+  preferences,
+  onChangePreferences,
   onResume,
   onRestart,
   onReturnTitle,
 }: SettingsModalProps) {
-  const [tab, setTab] = useState<'graphics' | 'guide'>('graphics');
+  const { t, lang, setLang } = useI18n();
+  const [tab, setTab] = useState<'graphics' | 'controls' | 'guide'>('graphics');
+
+  const updatePref = <K extends keyof PlayerPreferences>(key: K, value: PlayerPreferences[K]) => {
+    onChangePreferences({ ...preferences, [key]: value });
+  };
 
   const updateField = <K extends keyof GraphicsSettings>(key: K, value: GraphicsSettings[K]) => {
     onChangeGraphics({
@@ -42,7 +53,7 @@ export function SettingsModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={mode === 'pause' ? 'Cabin Pause and Settings' : 'Settings'}
+        aria-label={mode === 'pause' ? t.settings.pauseLabel : t.settings.title}
         className="w-full max-w-2xl rounded-xl border border-[#8e6e53]/40 bg-[#241b15] text-[#f7efe4] shadow-2xl"
       >
         {/* Header */}
@@ -52,10 +63,10 @@ export function SettingsModal({
               className="text-xl font-semibold text-[#fff4e4]"
               style={{ fontFamily: 'var(--font-display)' }}
             >
-              {mode === 'pause' ? 'Cabin Pause' : 'Settings'}
+              {mode === 'pause' ? t.settings.pauseTitle : t.settings.title}
             </h2>
             <p className="mt-0.5 text-xs text-[#cbb8a3]">
-              Adjust visual atmosphere or browse the herbalist field guide.
+              {t.settings.subtitle}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1 rounded-lg bg-[#19120e] p-1">
@@ -68,7 +79,18 @@ export function SettingsModal({
                   : 'text-[#d4c2ae] hover:text-[#fff5e6]'
               }`}
             >
-              Graphics
+              {t.settings.optionsTab}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('controls')}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                tab === 'controls'
+                  ? 'bg-[#c97448] text-[#1a110b]'
+                  : 'text-[#d4c2ae] hover:text-[#fff5e6]'
+              }`}
+            >
+              {t.settings.audioTab}
             </button>
             <button
               type="button"
@@ -79,7 +101,7 @@ export function SettingsModal({
                   : 'text-[#d4c2ae] hover:text-[#fff5e6]'
               }`}
             >
-              Field Guide
+              {t.settings.guideTab}
             </button>
           </div>
         </div>
@@ -88,9 +110,34 @@ export function SettingsModal({
         <div className="max-h-[68vh] overflow-y-auto px-6 py-5">
           {tab === 'graphics' ? (
             <div className="space-y-5">
+              {/* Language */}
+              <div className="flex items-center justify-between gap-4 border-b border-[#8e6e53]/20 pb-4">
+                <div className="min-w-0">
+                  <div className="text-sm font-medium text-[#f7efe4]">{t.settings.language}</div>
+                  <div className="text-xs text-[#b7a38f]">{t.settings.languageHint}</div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1 rounded-lg bg-[#19120e] p-1">
+                  {LANGUAGES.map((code) => (
+                    <button
+                      key={code}
+                      type="button"
+                      data-testid={`language-${code}`}
+                      aria-pressed={lang === code}
+                      lang={code}
+                      onClick={() => setLang(code)}
+                      className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                        lang === code ? 'bg-[#e6a845] text-[#1a110b]' : 'text-[#cbb8a3] hover:text-white'
+                      }`}
+                    >
+                      {DICTIONARIES[code].languageName}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {/* Quality Presets */}
               <div className="flex items-center justify-between gap-3 border-b border-[#8e6e53]/20 pb-4">
-                <span className="text-sm font-medium text-[#e7d6c3]">Quality Preset</span>
+                <span className="text-sm font-medium text-[#e7d6c3]">{t.settings.preset}</span>
                 <div className="flex items-center gap-2">
                   {(['low', 'medium', 'high'] as const).map((tier) => (
                     <button
@@ -103,7 +150,7 @@ export function SettingsModal({
                           : 'border-[#8e6e53]/35 bg-[#1b1410] text-[#cbb8a3] hover:border-[#c97448]'
                       }`}
                     >
-                      {tier === 'medium' ? 'Balanced' : tier}
+                      {t.settings.presets[tier]}
                     </button>
                   ))}
                 </div>
@@ -112,9 +159,9 @@ export function SettingsModal({
               {/* Shadow Quality */}
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
-                  <div className="text-sm font-medium text-[#f7efe4]">Shadows</div>
+                  <div className="text-sm font-medium text-[#f7efe4]">{t.settings.shadows}</div>
                   <div className="text-xs text-[#b7a38f]">
-                    Soft sunlight shadows cast across the clearing and porch.
+                    {t.settings.shadowsHint}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1 rounded-lg bg-[#19120e] p-1">
@@ -129,7 +176,7 @@ export function SettingsModal({
                           : 'text-[#cbb8a3] hover:text-white'
                       }`}
                     >
-                      {opt}
+                      {t.settings.shadowOptions[opt]}
                     </button>
                   ))}
                 </div>
@@ -138,9 +185,9 @@ export function SettingsModal({
               {/* Draw Distance */}
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
-                  <div className="text-sm font-medium text-[#f7efe4]">View Distance</div>
+                  <div className="text-sm font-medium text-[#f7efe4]">{t.settings.viewDistance}</div>
                   <div className="text-xs text-[#b7a38f]">
-                    Controls woodland mist and distant pine tree visibility.
+                    {t.settings.viewDistanceHint}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1 rounded-lg bg-[#19120e] p-1">
@@ -155,7 +202,7 @@ export function SettingsModal({
                           : 'text-[#cbb8a3] hover:text-white'
                       }`}
                     >
-                      {opt}
+                      {t.settings.distanceOptions[opt]}
                     </button>
                   ))}
                 </div>
@@ -164,9 +211,9 @@ export function SettingsModal({
               {/* Resolution Scale */}
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
-                  <div className="text-sm font-medium text-[#f7efe4]">Resolution Scale</div>
+                  <div className="text-sm font-medium text-[#f7efe4]">{t.settings.resolution}</div>
                   <div className="text-xs text-[#b7a38f]">
-                    Adjust rendering crispness to match your display.
+                    {t.settings.resolutionHint}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1 rounded-lg bg-[#19120e] p-1">
@@ -190,9 +237,9 @@ export function SettingsModal({
               {/* Warm Glow */}
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
-                  <div className="text-sm font-medium text-[#f7efe4]">Warm Glow</div>
+                  <div className="text-sm font-medium text-[#f7efe4]">{t.settings.glow}</div>
                   <div className="text-xs text-[#b7a38f]">
-                    Adds a soft golden-hour bloom to lanterns, windows, and embers.
+                    {t.settings.glowHint}
                   </div>
                 </div>
                 <button
@@ -206,19 +253,81 @@ export function SettingsModal({
                       : 'border-[#8e6e53]/40 bg-[#19120e] text-[#cbb8a3] hover:text-white'
                   }`}
                 >
-                  {graphics.postProcessing ? 'Enabled' : 'Disabled'}
+                  {graphics.postProcessing ? t.settings.enabled : t.settings.disabled}
                 </button>
+              </div>
+            </div>
+          ) : tab === 'controls' ? (
+            <div className="space-y-5">
+              <VolumeRow
+                id="volume-master"
+                label={t.settings.masterVolume}
+                value={preferences.masterVolume}
+                onChange={(v) => updatePref('masterVolume', v)}
+              />
+              <VolumeRow
+                id="volume-ambience"
+                label={t.settings.ambienceVolume}
+                hint={t.settings.ambienceHint}
+                value={preferences.ambienceVolume}
+                onChange={(v) => updatePref('ambienceVolume', v)}
+              />
+              <VolumeRow
+                id="volume-effects"
+                label={t.settings.effectsVolume}
+                hint={t.settings.effectsHint}
+                value={preferences.effectsVolume}
+                onChange={(v) => updatePref('effectsVolume', v)}
+              />
+
+              <div className="border-t border-[#8e6e53]/20 pt-5">
+                <SliderRow
+                  id="camera-sensitivity"
+                  label={t.settings.cameraSensitivity}
+                  hint={t.settings.cameraSensitivityHint}
+                  min={SENSITIVITY_MIN}
+                  max={SENSITIVITY_MAX}
+                  step={0.05}
+                  value={preferences.cameraSensitivity}
+                  display={`${preferences.cameraSensitivity.toFixed(2)}x`}
+                  onChange={(v) => updatePref('cameraSensitivity', v)}
+                />
+              </div>
+              <SwitchRow
+                label={t.settings.invertX}
+                hint={t.settings.invertHint}
+                checked={preferences.invertCameraX}
+                onLabel={t.settings.on}
+                offLabel={t.settings.off}
+                onChange={(v) => updatePref('invertCameraX', v)}
+              />
+              <SwitchRow
+                label={t.settings.invertY}
+                hint={t.settings.invertHint}
+                checked={preferences.invertCameraY}
+                onLabel={t.settings.on}
+                offLabel={t.settings.off}
+                onChange={(v) => updatePref('invertCameraY', v)}
+              />
+              <div className="border-t border-[#8e6e53]/20 pt-5">
+                <SwitchRow
+                  label={t.settings.tips}
+                  hint={t.settings.tipsHint}
+                  checked={!preferences.tutorialHidden}
+                  onLabel={t.settings.on}
+                  offLabel={t.settings.off}
+                  onChange={(v) => updatePref('tutorialHidden', !v)}
+                />
               </div>
             </div>
           ) : (
             <div className="space-y-4">
               <div>
                 <h3 className="text-xs font-semibold tracking-wide text-[#ffdf9e]">
-                  Wild Herbs of the Clearing
+                  {t.settings.guideHerbs}
                 </h3>
                 <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {(Object.keys(HERB_DEFINITIONS) as HerbId[]).map((herbId) => {
-                    const h = HERB_DEFINITIONS[herbId];
                     return (
                       <div
                         key={herbId}
@@ -226,8 +335,8 @@ export function SettingsModal({
                       >
                         <HerbIcon herbId={herbId} className="mt-0.5 h-5 w-5 shrink-0" />
                         <div>
-                          <div className="text-xs font-semibold text-[#fff2df]">{h.name}</div>
-                          <div className="text-[11px] text-[#b7a38f]">{h.note}</div>
+                          <div className="text-xs font-semibold text-[#fff2df]">{t.herbs[herbId].name}</div>
+                          <div className="text-[11px] text-[#b7a38f]">{t.herbs[herbId].note}</div>
                         </div>
                       </div>
                     );
@@ -237,7 +346,7 @@ export function SettingsModal({
 
               <div>
                 <h3 className="text-xs font-semibold tracking-wide text-[#ffdf9e]">
-                  Porch Tea Blends
+                  {t.settings.guideTeas}
                 </h3>
                 <div className="mt-2 space-y-2">
                   {TEA_RECIPES.map((tea) => (
@@ -245,8 +354,8 @@ export function SettingsModal({
                       key={tea.id}
                       className="flex items-center justify-between gap-3 rounded-lg border border-[#8e6e53]/25 bg-[#1b1410] px-3 py-2 text-xs"
                     >
-                      <span className="font-medium text-[#fff2df]">{tea.name}</span>
-                      <span className="text-[#bfa993]">{tea.description}</span>
+                      <span className="font-medium text-[#fff2df]">{t.teas[tea.id].name}</span>
+                      <span className="text-[#bfa993]">{t.teas[tea.id].description}</span>
                     </div>
                   ))}
                 </div>
@@ -264,14 +373,14 @@ export function SettingsModal({
                 onClick={onReturnTitle}
                 className="rounded-lg border border-[#8e6e53]/40 px-4 py-2 text-xs font-medium text-[#d8c6b4] transition-colors hover:bg-[#32261e]"
               >
-                Title Screen
+                {t.settings.titleScreen}
               </button>
               <button
                 type="button"
                 onClick={onRestart}
                 className="rounded-lg border border-[#8e6e53]/40 px-4 py-2 text-xs font-medium text-[#d8c6b4] transition-colors hover:bg-[#32261e]"
               >
-                Restart
+                {t.settings.restart}
               </button>
             </>
           )}
@@ -280,10 +389,88 @@ export function SettingsModal({
             onClick={onResume}
             className="rounded-lg bg-[#e6a845] px-5 py-2 text-xs font-semibold text-[#1a110b] transition-colors hover:bg-[#f2ba5e]"
           >
-            {mode === 'pause' ? 'Resume' : 'Done'}
+            {mode === 'pause' ? t.settings.resume : t.settings.done}
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+interface SliderRowProps {
+  id: string;
+  label: string;
+  hint?: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  display: string;
+  onChange: (value: number) => void;
+}
+
+function SliderRow({ id, label, hint, min, max, step, value, display, onChange }: SliderRowProps) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <label htmlFor={id} className="text-sm font-medium text-[#f7efe4]">
+          {label}
+        </label>
+        {hint && <div className="text-xs text-[#b7a38f]">{hint}</div>}
+      </div>
+      <div className="flex shrink-0 items-center gap-3">
+        <input
+          id={id}
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className="w-40 accent-[#e6a845] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#fff2df]"
+        />
+        <span className="w-12 text-right font-mono text-xs tabular-nums text-[#ffdf9e]">{display}</span>
+      </div>
+    </div>
+  );
+}
+
+function VolumeRow(props: Omit<SliderRowProps, 'min' | 'max' | 'step' | 'display'>) {
+  return (
+    <SliderRow {...props} min={0} max={1} step={0.05} display={`${Math.round(props.value * 100)}%`} />
+  );
+}
+
+interface SwitchRowProps {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onLabel: string;
+  offLabel: string;
+  onChange: (checked: boolean) => void;
+}
+
+function SwitchRow({ label, hint, checked, onLabel, offLabel, onChange }: SwitchRowProps) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <div className="text-sm font-medium text-[#f7efe4]">{label}</div>
+        {hint && <div className="text-xs text-[#b7a38f]">{hint}</div>}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onChange(!checked)}
+        className={`shrink-0 rounded-lg border px-4 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fff2df] ${
+          checked
+            ? 'border-[#e6a845] bg-[#e6a845] text-[#1a110b]'
+            : 'border-[#8e6e53]/40 bg-[#19120e] text-[#cbb8a3] hover:text-white'
+        }`}
+      >
+        {checked ? onLabel : offLabel}
+      </button>
     </div>
   );
 }

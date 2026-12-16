@@ -1,7 +1,10 @@
 import { BookOpen, Coins, Pause, ShoppingBag, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
 import type { ActivePrompt, CozyProgressState, HerbId } from '../game/types';
+import type { Dictionary } from '../i18n/en';
+import type { TutorialStep } from '../game/tutorial';
 import { HERB_DEFINITIONS } from '../game/cozyLoop';
 import { HerbIcon } from './GameIcons';
+import { useI18n } from '../i18n';
 
 interface GameHudProps {
   progress: CozyProgressState;
@@ -12,6 +15,8 @@ interface GameHudProps {
   modalOpen: boolean;
   relaxSpot: 'campfire' | 'window' | null;
   activePrompt: ActivePrompt | null;
+  tutorialStep: TutorialStep | null;
+  onHideTutorial: () => void;
   onOpenJournal: () => void;
   onOpenStore: () => void;
   onToggleMute: () => void;
@@ -30,6 +35,8 @@ export function GameHud({
   modalOpen,
   relaxSpot,
   activePrompt,
+  tutorialStep,
+  onHideTutorial,
   onOpenJournal,
   onOpenStore,
   onToggleMute,
@@ -37,6 +44,8 @@ export function GameHud({
   onStandUp,
   onInteract,
 }: GameHudProps) {
+  const { t } = useI18n();
+  const promptTitle = activePrompt ? describePromptTarget(activePrompt, t) : '';
   return (
     <div className="fixed inset-0 z-10 pointer-events-none">
       {/* Top-Left Satchel, Coins & Milestone Progress */}
@@ -47,7 +56,7 @@ export function GameHud({
               <div
                 key={herbId}
                 className="flex items-center gap-1.5"
-                title={HERB_DEFINITIONS[herbId].name}
+                title={t.herbs[herbId].name}
               >
                 <HerbIcon herbId={herbId} className="h-4 w-4" />
                 <span
@@ -60,7 +69,7 @@ export function GameHud({
             ))}
             <div
               className="flex items-center gap-1.5 border-l border-[#8e6e53]/35 pl-3 text-[#f4c95d]"
-              title="Acorn Coins"
+              title={t.common.coins}
             >
               <Coins className="h-4 w-4" />
               <span
@@ -72,9 +81,9 @@ export function GameHud({
             </div>
           </div>
           <div className="mt-1.5 flex items-center gap-2 text-[11px] font-medium text-[#d4bfa9]">
-            <span className="tabular-nums">Teas {progress.brewedTeas.length}/3</span>
+            <span className="tabular-nums">{t.hud.teas(progress.brewedTeas.length, 3)}</span>
             <span aria-hidden="true">·</span>
-            <span className="tabular-nums">Artifacts {filledSpots}/6</span>
+            <span className="tabular-nums">{t.hud.artifacts(filledSpots, 6)}</span>
           </div>
         </div>
 
@@ -88,13 +97,38 @@ export function GameHud({
         )}
       </div>
 
+      {/* Beginner tip */}
+      {tutorialStep && !modalOpen && (
+        <div
+          role="status"
+          data-testid="tutorial-tip"
+          className="absolute left-1/2 top-5 flex max-w-md -translate-x-1/2 items-start gap-3 rounded-lg border border-[#e6a845]/45 bg-[#221914]/92 px-4 py-2.5 shadow-md pointer-events-auto"
+        >
+          <span className="mt-0.5 shrink-0 rounded bg-[#e6a845] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#1a110b]">
+            {t.tutorial.label}
+          </span>
+          <span className="text-xs leading-relaxed text-[#fff3e2]">{t.tutorial.steps[tutorialStep]}</span>
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onHideTutorial();
+            }}
+            className="shrink-0 text-[11px] font-medium text-[#cbb8a3] underline-offset-2 hover:text-white hover:underline"
+          >
+            {t.tutorial.hide}
+          </button>
+        </div>
+      )}
+
       {/* Top-Right Compact Utility Icon Buttons */}
       <div className="absolute right-5 top-5 flex items-center gap-2 pointer-events-auto">
         <button
           type="button"
           tabIndex={-1}
           data-testid="open-journal-btn"
-          aria-label="Task Journal (J)"
+          aria-label={t.hud.journal}
           onClick={(e) => {
             e.currentTarget.blur();
             onOpenJournal();
@@ -112,7 +146,7 @@ export function GameHud({
           type="button"
           tabIndex={-1}
           data-testid="open-store-btn"
-          aria-label="Woodland Store (B)"
+          aria-label={t.hud.store}
           onClick={(e) => {
             e.currentTarget.blur();
             onOpenStore();
@@ -124,7 +158,7 @@ export function GameHud({
         <button
           type="button"
           tabIndex={-1}
-          aria-label={muted ? 'Unmute audio (M)' : 'Mute audio (M)'}
+          aria-label={muted ? t.hud.unmute : t.hud.mute}
           onClick={(e) => {
             e.currentTarget.blur();
             onToggleMute();
@@ -136,7 +170,7 @@ export function GameHud({
         <button
           type="button"
           tabIndex={-1}
-          aria-label="Graphics settings and scene guide"
+          aria-label={t.hud.settings}
           onClick={(e) => {
             e.currentTarget.blur();
             onPause();
@@ -148,7 +182,7 @@ export function GameHud({
         <button
           type="button"
           tabIndex={-1}
-          aria-label="Pause game (Esc)"
+          aria-label={t.hud.pause}
           onClick={(e) => {
             e.currentTarget.blur();
             onPause();
@@ -168,8 +202,8 @@ export function GameHud({
             className="rounded-lg border border-[#e6a845]/55 bg-[#221914]/92 px-5 py-2.5 text-xs font-semibold text-[#ffdf9e] shadow-lg transition-colors hover:bg-[#32251d]"
           >
             {relaxSpot === 'campfire'
-              ? 'Relaxing by the Campfire · Press Esc or Click to Stand'
-              : 'Resting on Window Bench · Press Esc or Click to Stand'}
+              ? t.hud.relaxingFire
+              : t.hud.restingWindow}
           </button>
         </div>
       )}
@@ -185,11 +219,29 @@ export function GameHud({
             <span className="rounded bg-[#e6a845] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#1a110b]">
               E
             </span>
-            <span>{activePrompt.actionLabel}</span>
-            <span className="text-[#cbb8a3]">· {activePrompt.title}</span>
+            <span>{t.prompts.actions[activePrompt.action]}</span>
+            <span className="text-[#cbb8a3]">· {promptTitle}</span>
           </button>
         </div>
       )}
     </div>
   );
+}
+
+/** Name of the thing the player is next to, in the current language. */
+export function describePromptTarget(prompt: ActivePrompt, t: Dictionary): string {
+  switch (prompt.kind) {
+    case 'herb':
+      return prompt.herbId ? t.herbs[prompt.herbId].name : '';
+    case 'placement_slot':
+      return prompt.slotId ? t.slots[prompt.slotId] : '';
+    case 'store_stall':
+      return t.prompts.store;
+    case 'kettle':
+      return t.prompts.kettle;
+    case 'campfire':
+      return t.prompts.campfire;
+    case 'window_bench':
+      return t.prompts.window;
+  }
 }

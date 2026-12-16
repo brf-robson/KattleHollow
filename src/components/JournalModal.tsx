@@ -5,6 +5,7 @@ import {
   canClaimJournalTask,
   getJournalTaskProgress,
 } from '../game/cozyLoop';
+import { useI18n } from '../i18n';
 
 interface JournalModalProps {
   progress: CozyProgressState;
@@ -13,12 +14,13 @@ interface JournalModalProps {
 }
 
 export function JournalModal({ progress, onClaimTask, onClose }: JournalModalProps) {
+  const { t } = useI18n();
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#18120e]/70 p-4 pointer-events-auto">
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Cozy Task Journal"
+        aria-label={t.journal.title}
         className="w-full max-w-xl rounded-xl border border-[#9e7756]/45 bg-[#241b15] text-[#f7efe4] shadow-2xl"
       >
         <div className="flex items-center justify-between gap-4 border-b border-[#8e6e53]/25 px-6 py-4">
@@ -27,10 +29,10 @@ export function JournalModal({ progress, onClaimTask, onClose }: JournalModalPro
               className="text-xl font-semibold text-[#fff4e4]"
               style={{ fontFamily: 'var(--font-display)' }}
             >
-              Cozy Task Journal
+              {t.journal.title}
             </h2>
             <p className="text-xs text-[#cbb8a3]">
-              Complete tasks and commissions to earn Acorn Coins.
+              {t.journal.subtitle}
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -43,7 +45,7 @@ export function JournalModal({ progress, onClaimTask, onClose }: JournalModalPro
               onClick={onClose}
               className="rounded-lg border border-[#8e6e53]/35 px-3 py-1.5 text-xs font-medium text-[#d9c7b4] hover:bg-[#32261e]"
             >
-              Close
+              {t.common.close}
             </button>
           </div>
         </div>
@@ -68,20 +70,20 @@ export function JournalModal({ progress, onClaimTask, onClose }: JournalModalPro
                 <div className="flex items-center justify-between gap-4">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-[#fff2df]">{task.title}</span>
+                      <span className="text-sm font-semibold text-[#fff2df]">{t.tasks[task.id].title}</span>
                       {task.repeatable && (
                         <span className="text-[11px] font-medium text-[#d6be9c]">
-                          · Repeatable
+                          · {t.journal.repeatable}
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 text-xs text-[#bfa993]">{task.description}</p>
+                    <p className="mt-0.5 text-xs text-[#bfa993]">{t.tasks[task.id].description}</p>
                   </div>
 
                   {isClaimed ? (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#7fa86f]/40 bg-[#232b1f] px-3 py-1.5 text-xs font-semibold text-[#9ec78d]">
                       <Check className="h-3.5 w-3.5" />
-                      Claimed
+                      {t.journal.claimed}
                     </span>
                   ) : readyToClaim ? (
                     <button
@@ -89,7 +91,7 @@ export function JournalModal({ progress, onClaimTask, onClose }: JournalModalPro
                       onClick={() => onClaimTask(task.id)}
                       className="shrink-0 rounded-lg bg-[#e6a845] px-3.5 py-1.5 text-xs font-semibold text-[#1a110b] transition-colors hover:bg-[#f2ba5e] whitespace-nowrap tabular-nums"
                     >
-                      Claim +{task.rewardCoins}
+                      {t.journal.claim(task.rewardCoins)}
                     </button>
                   ) : (
                     <span className="shrink-0 rounded-lg border border-[#8e6e53]/30 bg-[#241b15] px-3 py-1.5 font-mono text-xs font-medium tabular-nums text-[#cbb8a3]">

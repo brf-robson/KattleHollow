@@ -7,6 +7,10 @@ decorate your cabin. No timers, no losing: just one more cup.
 Built with React 19, Three.js, Tailwind 4 and Vite. All models, textures and
 sounds are generated in code, so there are no asset files to download.
 
+Available in **English** and **Português (Brasil)**. The game picks the
+browser's language on first visit; change it any time under
+Settings → Options → Language.
+
 ## Play locally
 
 Requires Node.js 22 or newer.
@@ -36,7 +40,7 @@ npm run dev        # http://localhost:3000
 | `npm run dev` | Dev server on port 3000 |
 | `npm run build` | Production build into `dist/` |
 | `npm run preview` | Serve the production build |
-| `npm test` | Game-rule tests (`node:test` via `tsx`) |
+| `npm test` | Game-rule and translation tests (`node:test` via `tsx`) |
 | `npm run lint` | Type check (`tsc --noEmit`) |
 
 CI runs lint, tests and build on every push.
@@ -47,6 +51,10 @@ CI runs lint, tests and build on every push.
 src/
   App.tsx              Game state, keyboard, which screen/modal is shown
   components/          Title screen, HUD, modals, 3D canvas, icons
+  i18n/
+    en.ts              All player-facing text (reference language)
+    pt-BR.ts           Portuguese translation, same keys as en.ts
+    index.tsx          LanguageProvider and useI18n() hook
   game/
     cozyLoop.ts        Rules: herbs, teas, coins, journal, save/load
     worldBuilder.ts    Scene assembly
@@ -66,3 +74,27 @@ upgrades any older format and fills in anything new. When you change
 
 To start over, use **New Game** on the title screen or **Restart** in the
 pause menu.
+
+## Adding or changing text
+
+Never write player-facing text directly in a component. Add the key to
+`src/i18n/en.ts`, add the same key to `src/i18n/pt-BR.ts`, and read it with
+`const { t } = useI18n()`. Text that needs numbers or names is a function, for
+example `t.store.sellOne(price)`. TypeScript and `npm test` fail if a key is
+missing in either language.
+
+To add another language, create `src/i18n/<code>.ts` typed as `Dictionary`
+and register it in `DICTIONARIES` in `src/i18n/index.tsx`.
+
+## Website
+
+`site/index.html` is the presentation page (English and Portuguese, no build
+step). `npm run build:site` builds the game with relative paths into
+`site-dist/play/` and copies the page next to it, so the page's "Play"
+button opens `play/`.
+
+`.github/workflows/pages.yml` publishes `site-dist/` to GitHub Pages on every
+push to `main`. To turn it on: **Settings → Pages → Source: GitHub Actions**.
+Pages on a private repository needs a paid GitHub plan; otherwise make the
+repository public or upload `site-dist/` somewhere else (itch.io accepts it as
+an HTML game).

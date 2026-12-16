@@ -7,12 +7,11 @@ import type {
 } from '../game/types';
 import {
   ARTIFACT_ITEMS,
-  HERB_DEFINITIONS,
-  PLACEMENT_SLOT_LABELS,
   TEA_RECIPES,
   canBrewTea,
 } from '../game/cozyLoop';
 import { HerbIcon } from './GameIcons';
+import { useI18n } from '../i18n';
 
 interface KettleModalProps {
   progress: CozyProgressState;
@@ -21,12 +20,13 @@ interface KettleModalProps {
 }
 
 export function KettleModal({ progress, onBrew, onClose }: KettleModalProps) {
+  const { t } = useI18n();
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#18120e]/70 p-4 pointer-events-auto">
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Copper Tea Kettle"
+        aria-label={t.kettle.title}
         className="w-full max-w-lg rounded-xl border border-[#9e7756]/45 bg-[#241b15] text-[#f7efe4] shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-[#8e6e53]/25 px-6 py-4">
@@ -35,10 +35,10 @@ export function KettleModal({ progress, onBrew, onClose }: KettleModalProps) {
               className="text-xl font-semibold text-[#fff4e4]"
               style={{ fontFamily: 'var(--font-display)' }}
             >
-              Copper Tea Kettle
+              {t.kettle.title}
             </h2>
             <p className="text-xs text-[#cbb8a3]">
-              Steep gathered herbs to brew warm blends and unlock cozy artifacts.
+              {t.kettle.subtitle}
             </p>
           </div>
           <button
@@ -46,7 +46,7 @@ export function KettleModal({ progress, onBrew, onClose }: KettleModalProps) {
             onClick={onClose}
             className="rounded-lg border border-[#8e6e53]/35 px-3 py-1.5 text-xs font-medium text-[#d9c7b4] hover:bg-[#32261e]"
           >
-            Close
+            {t.common.close}
           </button>
         </div>
 
@@ -55,6 +55,9 @@ export function KettleModal({ progress, onBrew, onClose }: KettleModalProps) {
             const ready = canBrewTea(progress, recipe.id);
             const alreadyBrewed = progress.brewedTeas.includes(recipe.id);
             const unlockItem = ARTIFACT_ITEMS[recipe.unlocksDecor];
+            const missing = (Object.entries(recipe.ingredients) as [HerbId, number][])
+              .filter(([herbId, needed]) => progress.herbs[herbId] < needed)
+              .map(([herbId]) => herbId);
 
             return (
               <div
@@ -68,13 +71,13 @@ export function KettleModal({ progress, onBrew, onClose }: KettleModalProps) {
                       style={{ backgroundColor: recipe.cupColorCss }}
                     />
                     <span className="truncate text-sm font-semibold text-[#fff2df]">
-                      {recipe.name}
+                      {t.teas[recipe.id].name}
                     </span>
                     {alreadyBrewed && (
-                      <span className="text-[11px] font-medium text-[#9ec78d]">· Brewed</span>
+                      <span className="text-[11px] font-medium text-[#9ec78d]">· {t.kettle.brewed}</span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-[#bfa993]">{recipe.description}</p>
+                  <p className="mt-1 text-xs text-[#bfa993]">{t.teas[recipe.id].description}</p>
                   <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
                     {(Object.entries(recipe.ingredients) as [HerbId, number][]).map(
                       ([herbId, needed]) => {
@@ -88,14 +91,21 @@ export function KettleModal({ progress, onBrew, onClose }: KettleModalProps) {
                           >
                             <HerbIcon herbId={herbId} className="h-3.5 w-3.5" />
                             <span>
-                              {HERB_DEFINITIONS[herbId].name.split(' ')[1]} {have}/{needed}
+                              {t.herbs[herbId].short} {have}/{needed}
                             </span>
                           </span>
                         );
                       },
                     )}
-                    <span className="text-[#d6be9c]">· Unlocks {unlockItem.name}</span>
+                    <span className="text-[#d6be9c]">· {t.kettle.unlocks(t.artifacts[unlockItem.id].name)}</span>
                   </div>
+                  {missing.length > 0 && (
+                    <ul className="mt-1.5 space-y-0.5 text-[11px] text-[#c9a58f]" data-testid={`kettle-hint-${recipe.id}`}>
+                      {missing.map((herbId) => (
+                        <li key={herbId}>{t.kettle.findHerb(t.herbs[herbId].name, t.herbs[herbId].where)}</li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
 
                 <button
@@ -108,7 +118,7 @@ export function KettleModal({ progress, onBrew, onClose }: KettleModalProps) {
                       : 'cursor-not-allowed bg-[#33271f] text-[#7a6857]'
                   }`}
                 >
-                  Brew Tea
+                  {t.kettle.brew}
                 </button>
               </div>
             );
@@ -134,15 +144,16 @@ export function ArtifactPlacementModal({
   onOpenStore,
   onClose,
 }: ArtifactPlacementModalProps) {
+  const { t } = useI18n();
   const current = progress.placedArtifacts[slotId];
-  const spotLabel = PLACEMENT_SLOT_LABELS[slotId];
+  const spotLabel = t.slots[slotId];
 
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#18120e]/70 p-4 pointer-events-auto">
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`Arrange ${spotLabel}`}
+        aria-label={t.placement.dialogLabel(spotLabel)}
         className="w-full max-w-lg rounded-xl border border-[#9e7756]/45 bg-[#241b15] text-[#f7efe4] shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-[#8e6e53]/25 px-6 py-4">
@@ -154,7 +165,7 @@ export function ArtifactPlacementModal({
               {spotLabel}
             </h2>
             <p className="text-xs text-[#cbb8a3]">
-              Place or replace woodland artifacts across your porch and clearing pedestals.
+              {t.placement.subtitle}
             </p>
           </div>
           <button
@@ -162,7 +173,7 @@ export function ArtifactPlacementModal({
             onClick={onClose}
             className="rounded-lg border border-[#8e6e53]/35 px-3 py-1.5 text-xs font-medium text-[#d9c7b4] hover:bg-[#32261e]"
           >
-            Close
+            {t.common.close}
           </button>
         </div>
 
@@ -183,17 +194,17 @@ export function ArtifactPlacementModal({
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-[#fff2df]">{item.name}</span>
+                    <span className="text-sm font-semibold text-[#fff2df]">{t.artifacts[artifactId].name}</span>
                     {active && (
-                      <span className="text-[11px] font-medium text-[#f4c95d]">· Placed Here</span>
+                      <span className="text-[11px] font-medium text-[#f4c95d]">· {t.placement.placedHere}</span>
                     )}
                   </div>
                   <div className="text-xs text-[#b7a38f]">
                     {owned
-                      ? item.description
+                      ? t.artifacts[artifactId].description
                       : item.storePrice !== null
-                        ? `Available at Woodland Store (${item.storePrice} Coins)`
-                        : 'Brew a tea blend at the copper kettle to unlock.'}
+                        ? t.placement.availableInStore(item.storePrice)
+                        : t.placement.unlockByBrewing}
                   </div>
                 </div>
 
@@ -206,7 +217,7 @@ export function ArtifactPlacementModal({
                     }}
                     className="shrink-0 rounded-lg border border-[#8e6e53]/45 bg-[#2a1f18] px-3 py-1.5 text-xs font-semibold text-[#f4cc7a] transition-colors hover:bg-[#38291f] whitespace-nowrap"
                   >
-                    Buy · {item.storePrice}
+                    {t.common.buyFor(item.storePrice)}
                   </button>
                 ) : (
                   <button
@@ -225,14 +236,14 @@ export function ArtifactPlacementModal({
                     }`}
                   >
                     {active
-                      ? 'Remove'
+                      ? t.placement.remove
                       : !owned
-                        ? 'Locked'
+                        ? t.placement.locked
                         : Object.values(progress.placedArtifacts).includes(artifactId)
-                          ? 'Move here'
+                          ? t.placement.moveHere
                           : current
-                            ? 'Replace'
-                            : 'Place'}
+                            ? t.placement.replace
+                            : t.placement.place}
                   </button>
                 )}
               </div>

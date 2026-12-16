@@ -12,10 +12,6 @@ import type {
 } from './game/types';
 import { QUALITY_PRESETS } from './game/worldMath';
 import {
-  ARTIFACT_ITEMS,
-  HERB_DEFINITIONS,
-  JOURNAL_TASKS,
-  PLACEMENT_SLOT_LABELS,
   TEA_RECIPES,
   brewTea,
   buyArtifact,
@@ -38,6 +34,9 @@ import { GameHud } from './components/GameHud';
 import { TitleScreen } from './components/TitleScreen';
 import { MilestoneModal } from './components/MilestoneModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
+import { useI18n } from './i18n';
+import { loadPreferences, savePreferences, type PlayerPreferences } from './game/preferences';
+import { getTutorialStep } from './game/tutorial';
 import { SettingsModal } from './components/SettingsModal';
 import { ArtifactPlacementModal, KettleModal } from './components/CraftModals';
 import { StoreModal } from './components/StoreModal';
@@ -51,6 +50,7 @@ export default function App() {
 
   const [phase, setPhase] = useState<GamePhase>(initialAutostart ? 'playing' : 'title');
   const [graphics, setGraphics] = useState<GraphicsSettings>(QUALITY_PRESETS.medium);
+  const [preferences, setPreferences] = useState<PlayerPreferences>(loadPreferences);
   const [progress, setProgress] = useState<CozyProgressState>(loadProgress);
   useEffect(() => saveProgress(progress), [progress]);
   const [activePrompt, setActivePrompt] = useState<ActivePrompt | null>(null);
@@ -65,12 +65,28 @@ export default function App() {
   const [resetSignal, setResetSignal] = useState(0);
   const [interactSignal, setInteractSignal] = useState(0);
   const [confirmNewGame, setConfirmNewGame] = useState(false);
+  const [drink, setDrink] = useState({ signal: 0, colorCss: '#d8a14a' });
+
+  // Handlers read text through a ref so that switching language does not
+  // recreate the callbacks handed to the 3D canvas.
+  const { t } = useI18n();
+  const tRef = useRef(t);
+  tRef.current = t;
 
   const audioRef = useRef<CozyAudioEngine | null>(null);
   if (!audioRef.current) {
     audioRef.current = new CozyAudioEngine();
   }
   const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    savePreferences(preferences);
+    audioRef.current?.setVolumes(
+      preferences.masterVolume,
+      preferences.ambienceVolume,
+      preferences.effectsVolume,
+    );
+  }, [preferences]);
 
   const showToast = useCallback((msg: string) => {
     setToastText(msg);
@@ -211,7 +227,7 @@ export default function App() {
     (herbId?: HerbId) => {
       if (!herbId) return;
       setProgress((prev) => gatherHerb(prev, herbId, 1));
-      showToast(`Gathered ${HERB_DEFINITIONS[herbId].name}`);
+      showToast(tRef.current.toasts.gathered(tRef.current.herbs[herbId].name));
     },
     [showToast],
   );
@@ -222,13 +238,16 @@ export default function App() {
         const res = brewTea(prev, teaId);
         if (!res.brewed) return prev;
         audioRef.current?.playBrewTeaChord();
-        const recipe = TEA_RECIPES.find((r) => r.id === teaId);
+        // Close the kettle so the player sees their character sip the new tea.
+        const cupColor = TEA_RECIPES.find((r) => r.id === teaId)?.cupColorCss ?? '#d8a14a';
+        setKettleOpen(false);
+        setDrink((d) => ({ signal: d.signal + 1, colorCss: cupColor }));
+        const tx = tRef.current;
+        const teaName = tx.teas[teaId].name;
         if (res.newlyUnlockedArtifact) {
-          showToast(
-            `Brewed ${recipe?.name} · Unlocked ${ARTIFACT_ITEMS[res.newlyUnlockedArtifact].name}`,
-          );
+          showToast(tx.toasts.brewedUnlocked(teaName, tx.artifacts[res.newlyUnlockedArtifact].name));
         } else {
-          showToast(`Steeped a fresh cup of ${recipe?.name}`);
+          showToast(tx.toasts.brewedAgain(teaName));
         }
         if (isCozyMilestoneComplete(res.next) && !res.next.milestoneShown) {
           res.next = { ...res.next, milestoneShown: true };
@@ -247,11 +266,10 @@ export default function App() {
         const next = placeArtifact(prev, slotId, artifactId);
         if (artifactId) {
           audioRef.current?.playPlaceDecor();
-          showToast(
-            `Placed ${ARTIFACT_ITEMS[artifactId].name} at ${PLACEMENT_SLOT_LABELS[slotId]}`,
-          );
+          const tx = tRef.current;
+          showToast(tx.toasts.placed(tx.artifacts[artifactId].name, tx.slots[slotId]));
         } else {
-          showToast(`Cleared ${PLACEMENT_SLOT_LABELS[slotId]}`);
+          showToast(tRef.current.toasts.cleared(tRef.current.slots[slotId]));
         }
         if (isCozyMilestoneComplete(next) && !next.milestoneShown) {
           const flagged = { ...next, milestoneShown: true };
@@ -270,7 +288,7 @@ export default function App() {
         const res = buyArtifact(prev, artifactId);
         if (!res.purchased) return prev;
         audioRef.current?.playCoinChime();
-        showToast(`Purchased ${ARTIFACT_ITEMS[artifactId].name}`);
+        showToast(tRef.current.toasts.purchased(tRef.current.artifacts[artifactId].name));
         return res.next;
       });
     },
@@ -283,7 +301,7 @@ export default function App() {
         const res = sellHerb(prev, herbId);
         if (!res.sold) return prev;
         audioRef.current?.playCoinChime();
-        showToast(`Sold ${HERB_DEFINITIONS[herbId].name} for +${res.earned} Coins`);
+        showToast(tRef.current.toasts.sold(tRef.current.herbs[herbId].name, res.earned));
         return res.next;
       });
     },
@@ -296,8 +314,7 @@ export default function App() {
         const res = claimJournalTask(prev, taskId);
         if (!res.claimed) return prev;
         audioRef.current?.playCoinChime();
-        const def = JOURNAL_TASKS.find((t) => t.id === taskId);
-        showToast(`Completed ${def?.title} (+${res.reward} Coins)`);
+        showToast(tRef.current.toasts.taskDone(tRef.current.tasks[taskId].title, res.reward));
         return res.next;
       });
     },
@@ -311,9 +328,7 @@ export default function App() {
         if (next) {
           setProgress((p) => recordRelaxMoment(p));
           showToast(
-            next === 'campfire'
-              ? 'Warming up by the crackling campfire'
-              : 'Watching golden hour from the cabin window bench',
+            next === 'campfire' ? tRef.current.toasts.relaxFire : tRef.current.toasts.restWindow,
           );
         }
         return next;
@@ -351,6 +366,7 @@ export default function App() {
       <GameCanvas
         phase={phase}
         graphics={graphics}
+        preferences={preferences}
         progress={progress}
         modalOpen={modalOpen}
         relaxSpot={relaxSpot}
@@ -358,11 +374,15 @@ export default function App() {
         callbacks={canvasCallbacks}
         resetSignal={resetSignal}
         interactTriggerSignal={interactSignal}
+        drink={drink}
       />
 
       {phase === 'title' && (
         <TitleScreen
           hasProgress={hasProgress}
+          progress={progress}
+          filledSpots={filledSpots}
+          covered={titleSettingsOpen || confirmNewGame}
           onStart={startGame}
           onNewGame={requestNewGame}
           onOpenSettings={() => setTitleSettingsOpen(true)}
@@ -379,6 +399,8 @@ export default function App() {
           modalOpen={modalOpen}
           relaxSpot={relaxSpot}
           activePrompt={activePrompt}
+          tutorialStep={preferences.tutorialHidden ? null : getTutorialStep(progress)}
+          onHideTutorial={() => setPreferences((p) => ({ ...p, tutorialHidden: true }))}
           onOpenJournal={() => {
             setStoreOpen(false);
             setJournalOpen(true);
@@ -439,6 +461,8 @@ export default function App() {
           mode={phase === 'paused' ? 'pause' : 'title_settings'}
           graphics={graphics}
           onChangeGraphics={setGraphics}
+          preferences={preferences}
+          onChangePreferences={setPreferences}
           onResume={() => {
             if (phase === 'paused') setPhase('playing');
             else setTitleSettingsOpen(false);
@@ -466,9 +490,10 @@ export default function App() {
 
       {confirmNewGame && (
         <ConfirmDialog
-          title="Start a new game?"
-          message="Your herbs, teas, coins and cabin decorations will be erased. This cannot be undone."
-          confirmLabel="Erase and start over"
+          title={t.confirmNewGame.title}
+          message={t.confirmNewGame.message}
+          confirmLabel={t.confirmNewGame.confirm}
+          cancelLabel={t.common.cancel}
           onConfirm={() => {
             setConfirmNewGame(false);
             restartGame();
