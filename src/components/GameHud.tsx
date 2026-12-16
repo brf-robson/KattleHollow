@@ -52,17 +52,17 @@ export function GameHud({
   const promptTitle = activePrompt ? describePromptTarget(activePrompt, t) : '';
   const goal = MILESTONES[currentMilestone(progress)];
   const iconButton =
-    'flex h-10 w-10 items-center justify-center rounded-lg border border-[#8e6e53]/40 bg-[#221914]/88 text-[#f7efe4] transition-colors hover:bg-[#32251d]';
+    'flex h-10 w-10 short:h-8 short:w-8 items-center justify-center rounded-lg border border-[#8e6e53]/40 bg-[#221914]/88 text-[#f7efe4] transition-colors hover:bg-[#32251d]';
   const tip = tutorialStep && !modalOpen && (
     <div
       role="status"
       data-testid="tutorial-tip"
-      className="flex w-full max-w-md items-start gap-2.5 rounded-lg border border-[#e6a845]/45 bg-[#221914]/92 px-3 py-2 shadow-md pointer-events-auto sm:gap-3 sm:px-4 sm:py-2.5"
+      className="flex w-full max-w-md items-start gap-2.5 rounded-lg border border-[#e6a845]/45 bg-[#221914]/92 px-3 py-2 shadow-md pointer-events-auto sm:gap-3 sm:px-4 sm:py-2.5 short:max-w-sm short:gap-2 short:px-2.5 short:py-1.5"
     >
-      <span className="mt-0.5 shrink-0 rounded bg-[#e6a845] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#1a110b]">
+      <span className="mt-0.5 shrink-0 rounded bg-[#e6a845] px-1.5 py-0.5 text-[10px] short:text-[9px] font-bold uppercase tracking-wide text-[#1a110b]">
         {t.tutorial.label}
       </span>
-      <span className="min-w-0 flex-1 text-xs leading-relaxed text-[#fff3e2]">
+      <span className="min-w-0 flex-1 text-xs leading-relaxed text-[#fff3e2] short:text-[11px] short:leading-snug">
         {(touchMode ? t.tutorial.stepsTouch : t.tutorial.steps)[tutorialStep]}
       </span>
       <button
@@ -72,7 +72,7 @@ export function GameHud({
           e.currentTarget.blur();
           onHideTutorial();
         }}
-        className="shrink-0 py-0.5 text-[11px] font-medium text-[#cbb8a3] underline-offset-2 hover:text-white hover:underline"
+        className="shrink-0 py-0.5 text-[11px] short:text-[10px] font-medium text-[#cbb8a3] underline-offset-2 hover:text-white hover:underline"
       >
         {t.tutorial.hide}
       </button>
@@ -83,17 +83,17 @@ export function GameHud({
   const bottomPos = touchMode ? 'bottom-44 landscape:bottom-6' : 'bottom-7';
   return (
     <div className="fixed inset-0 z-10 pointer-events-none safe-inset">
-      <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 sm:p-5">
+      <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 sm:p-5 short:p-2.5">
         {/* Left column: satchel, coins and goal, then toast (and the tip on smaller screens) */}
-        <div className="flex min-w-0 max-w-full flex-1 flex-col items-start gap-2">
-          <div className="max-w-full rounded-lg border border-[#8e6e53]/40 bg-[#221914]/88 px-3 py-2 shadow-md sm:px-4 sm:py-2.5">
-            <div className="grid grid-cols-4 gap-x-3 gap-y-1 sm:flex sm:flex-wrap sm:items-center sm:gap-4">
+        <div className="flex min-w-0 max-w-full flex-1 flex-col items-start gap-2 short:gap-1.5">
+          <div className="max-w-full rounded-lg border border-[#8e6e53]/40 bg-[#221914]/88 px-3 py-2 shadow-md sm:px-4 sm:py-2.5 short:px-2.5 short:py-1.5">
+            <div className="grid grid-cols-4 gap-x-3 gap-y-1 sm:flex sm:flex-wrap sm:items-center sm:gap-4 short:gap-2.5">
               {(Object.keys(HERB_DEFINITIONS) as HerbId[]).map((herbId) => (
                 <div key={herbId} className="flex items-center gap-1.5" title={t.herbs[herbId].name}>
-                  <HerbIcon herbId={herbId} className="h-4 w-4 shrink-0" />
+                  <HerbIcon herbId={herbId} className="h-4 w-4 shrink-0 short:h-3 short:w-3" />
                   <span
                     data-testid={`herb-count-${herbId}`}
-                    className="font-mono text-xs font-semibold tabular-nums text-[#fff3e2] sm:text-sm"
+                    className="font-mono text-xs font-semibold tabular-nums text-[#fff3e2] sm:text-sm short:text-[11px]"
                   >
                     {progress.herbs[herbId]}
                   </span>
@@ -103,13 +103,13 @@ export function GameHud({
                 className="flex items-center gap-1.5 text-[#f4c95d] sm:border-l sm:border-[#8e6e53]/35 sm:pl-3"
                 title={t.common.coins}
               >
-                <Coins className="h-4 w-4 shrink-0" />
-                <span data-testid="coin-balance" className="font-mono text-xs font-semibold tabular-nums sm:text-sm">
+                <Coins className="h-4 w-4 shrink-0 short:h-3 short:w-3" />
+                <span data-testid="coin-balance" className="font-mono text-xs font-semibold tabular-nums sm:text-sm short:text-[11px]">
                   {progress.coins}
                 </span>
               </div>
             </div>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[11px] font-medium text-[#d4bfa9]">
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[11px] font-medium text-[#d4bfa9] short:mt-0.5 short:text-[10px]">
               <span>{t.hud.goal}:</span>
               <span className="tabular-nums">{t.hud.teas(progress.brewedTeas.length, goal.teas)}</span>
               <span aria-hidden="true">·</span>
@@ -126,7 +126,7 @@ export function GameHud({
           {toastText && (
             <div
               role="status"
-              className="max-w-md rounded-lg border border-[#e6a845]/45 bg-[#261b14]/92 px-3.5 py-2 text-xs font-medium text-[#ffe6be] shadow-md"
+              className="max-w-md rounded-lg border border-[#e6a845]/45 bg-[#261b14]/92 px-3.5 py-2 short:max-w-xs short:px-2.5 short:py-1.5 short:text-[11px] text-xs font-medium text-[#ffe6be] shadow-md"
             >
               {toastText}
             </div>

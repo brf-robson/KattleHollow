@@ -107,7 +107,7 @@ export function TouchControls({ activePrompt, relaxing, onInteract }: TouchContr
         </div>
       )}
 
-      <div className="absolute bottom-6 right-6 flex items-end gap-3">
+      <div className="absolute bottom-6 right-6 flex items-end gap-3 short:bottom-4 short:right-4">
         {activePrompt && !relaxing && (
           <button
             type="button"
@@ -116,7 +116,7 @@ export function TouchControls({ activePrompt, relaxing, onInteract }: TouchContr
             aria-label={t.prompts.actions[activePrompt.action]}
             onPointerDown={(e) => e.preventDefault()}
             onClick={onInteract}
-            className="pointer-events-auto mb-12 flex h-[4.5rem] w-[4.5rem] touch-none select-none flex-col items-center justify-center rounded-full border-2 border-[#fff2df]/70 bg-[#e6a845] text-[#1a110b] shadow-xl active:scale-95"
+            className="pointer-events-auto mb-12 flex h-[4.5rem] w-[4.5rem] short:mb-8 short:h-14 short:w-14 touch-none select-none flex-col items-center justify-center rounded-full border-2 border-[#fff2df]/70 bg-[#e6a845] text-[#1a110b] shadow-xl active:scale-95"
           >
             <Hand className="h-7 w-7" />
           </button>
@@ -131,7 +131,7 @@ export function TouchControls({ activePrompt, relaxing, onInteract }: TouchContr
               e.preventDefault();
               touchMove.jumpRequested = true;
             }}
-            className="pointer-events-auto flex h-16 w-16 touch-none select-none items-center justify-center rounded-full border-2 border-[#f5dfc0]/45 bg-[#221914]/75 text-[#fff2df] shadow-lg active:scale-95 active:bg-[#32251d]"
+            className="pointer-events-auto flex h-16 w-16 short:h-12 short:w-12 touch-none select-none items-center justify-center rounded-full border-2 border-[#f5dfc0]/45 bg-[#221914]/75 text-[#fff2df] shadow-lg active:scale-95 active:bg-[#32251d]"
           >
             <ArrowUp className="h-7 w-7" />
           </button>
