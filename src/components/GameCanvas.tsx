@@ -16,18 +16,21 @@ import type {
 import {
   clampCameraDistanceFromBox,
   floorHeightAt,
-  resolveGraphicsConfig,
   resolvePlayerCollision,
   HERB_GATHER_RADIUS,
   herbRingOpacity,
   drinkPose,
 } from '../game/worldMath';
 import { HERB_DEFINITIONS } from '../game/cozyLoop';
+import { HERB_RESPAWN_SECONDS } from '../data/world';
 import { dragToCameraDelta, type PlayerPreferences } from '../game/preferences';
 import { createProceduralTextures } from '../game/textures';
 import { createArtifactMesh, createPlayerRig } from '../game/models';
 import { CozyParticlePool } from '../game/particles';
 import { buildCozyWorld } from '../game/worldBuilder';
+import { FpsMeter, perfStats } from '../game/perfStats';
+import { resolveGraphicsConfig, tierOf } from '../game/graphics';
+import { AutoQualityController, type QualityTier } from '../game/autoQuality';
 import type { CozyAudioEngine } from '../game/audio';
 
 export interface CanvasBridgeCallbacks {
@@ -37,6 +40,8 @@ export interface CanvasBridgeCallbacks {
   onOpenPlacementSlot: (slotId: PlacementSlotId) => void;
   onOpenStore: () => void;
   onToggleRelax: (spot: 'campfire' | 'window') => void;
+  /** Automatic quality picked a new tier. */
+  onAutoQualityChange: (tier: QualityTier) => void;
 }
 
 interface GameCanvasProps {
@@ -153,8 +158,11 @@ export function GameCanvas({
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.domElement.setAttribute('data-testid', 'game-canvas');
+    // Count draw calls across every pass of a frame (shadow map, scene, bloom).
+    renderer.info.autoReset = false;
+    const fpsMeter = new FpsMeter();
 
     const initWidth = container.clientWidth || window.innerWidth;
     const initHeight = container.clientHeight || window.innerHeight;
@@ -282,7 +290,15 @@ export function GameCanvas({
       window.devicePixelRatio || 1,
     );
 
+    let autoQuality: AutoQualityController | null = null;
+
     const applyGraphics = () => {
+      const settings = graphicsRef.current;
+      if (settings.presetName !== 'auto' || isSoftwareGl) {
+        autoQuality = null;
+      } else if (!autoQuality || autoQuality.tier !== tierOf(settings)) {
+        autoQuality = new AutoQualityController(tierOf(settings));
+      }
       const w = container.clientWidth || window.innerWidth;
       const h = container.clientHeight || window.innerHeight;
       activeEffConfig = resolveGraphicsConfig(
@@ -426,7 +442,7 @@ export function GameCanvas({
         const node = world.herbNodes.find((n) => n.id === currentPrompt!.id);
         if (node && !node.collected) {
           node.collected = true;
-          node.respawnTimer = 28;
+          node.respawnTimer = HERB_RESPAWN_SECONDS;
           node.mesh.visible = false;
           node.ring.visible = false;
           const herbDef = HERB_DEFINITIONS[node.herbId];
@@ -879,10 +895,25 @@ export function GameCanvas({
         updateGameplay(dt, elapsedSec);
       }
 
+      renderer.info.reset();
       if (activeEffConfig.postProcessingEnabled && !isSoftwareGl) {
         composer.render();
       } else {
         renderer.render(scene, camera);
+      }
+      perfStats.drawCalls = renderer.info.render.calls;
+      perfStats.triangles = renderer.info.render.triangles;
+      if (perfStats.firstFrameMs === 0) perfStats.firstFrameMs = Math.round(performance.now());
+      if (fpsMeter.frame(now)) {
+        perfStats.fps = fpsMeter.fps;
+        perfStats.frameMs = fpsMeter.frameMs;
+        perfStats.geometries = renderer.info.memory.geometries;
+        perfStats.textures = renderer.info.memory.textures;
+        // Only judge the frame rate during play in a visible tab.
+        if (autoQuality && activePhase === 'playing' && !document.hidden) {
+          const next = autoQuality.sample(fpsMeter.fps, fpsMeter.windowSec);
+          if (next) callbacksRef.current.onAutoQualityChange(next);
+        }
       }
 
       if (isSoftwareGl) {

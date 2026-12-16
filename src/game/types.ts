@@ -1,19 +1,16 @@
+import type { HERB_DATA } from '../data/herbs';
+import type { TEA_DATA } from '../data/teas';
+import type { DECOR_DATA } from '../data/decor';
+import type { TASK_DATA, TaskGoal } from '../data/tasks';
+
 export type GamePhase = 'title' | 'playing' | 'paused' | 'gameover';
 
-export type HerbId = 'chamomile' | 'mint' | 'lavender' | 'rosehip';
-
-export type TeaId = 'golden_chamomile' | 'woodland_mint' | 'twilight_lavender';
-
-export type ArtifactId =
-  | 'birch_stool'
-  | 'amber_lantern'
-  | 'clay_planter'
-  | 'tea_cushion'
-  | 'stone_birdbath'
-  | 'windmill_pinwheel'
-  | 'mushroom_totem'
-  | 'copper_sundial'
-  | 'honeybee_hive';
+// Content ids come from the data files in src/data, so adding an entry there
+// is enough for the types to follow.
+export type HerbId = keyof typeof HERB_DATA;
+export type TeaId = keyof typeof TEA_DATA;
+export type ArtifactId = keyof typeof DECOR_DATA;
+export type JournalTaskId = keyof typeof TASK_DATA;
 
 export type PlacementSlotId =
   | 'porch_left'
@@ -28,7 +25,8 @@ export type DrawDistancePreset = 'near' | 'medium' | 'far';
 export type RenderScalePreset = 0.75 | 1 | 1.25;
 
 export interface GraphicsSettings {
-  presetName: 'low' | 'medium' | 'high' | 'custom';
+  /** 'auto' adjusts the other fields to the frame rate; they always match a preset tier. */
+  presetName: 'auto' | 'low' | 'medium' | 'high' | 'custom';
   shadowQuality: ShadowQuality;
   drawDistance: DrawDistancePreset;
   postProcessing: boolean;
@@ -65,18 +63,9 @@ export interface ArtifactItem {
   storePrice: number | null;
 }
 
-export type JournalTaskId =
-  | 'morning_harvest'
-  | 'creek_forager'
-  | 'first_steep'
-  | 'porch_maker'
-  | 'master_brewer'
-  | 'cozy_sanctuary'
-  | 'comm_herb_bundle'
-  | 'comm_campfire_rest';
-
 export interface JournalTaskDef {
   id: JournalTaskId;
+  goal: TaskGoal;
   rewardCoins: number;
   target: number;
   repeatable: boolean;

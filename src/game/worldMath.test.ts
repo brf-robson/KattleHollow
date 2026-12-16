@@ -3,17 +3,16 @@ import assert from 'node:assert/strict';
 import {
   CABIN_BOX,
   PLAYABLE_RADIUS,
-  QUALITY_PRESETS,
   clampCameraDistanceFromBox,
   floorHeightAt,
   groundHeightAt,
-  resolveGraphicsConfig,
   resolvePlayerCollision,
   HERB_HINT_RADIUS,
   herbRingOpacity,
   drinkPose,
   DRINK_DURATION,
 } from './worldMath';
+import { QUALITY_PRESETS, resolveGraphicsConfig } from './graphics';
 
 test('groundHeightAt is smooth, finite, and dips along creek channel', () => {
   const yardY = groundHeightAt(0, 0);

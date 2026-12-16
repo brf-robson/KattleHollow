@@ -10,7 +10,8 @@ import type {
   PlacementSlotId,
   TeaId,
 } from './game/types';
-import { QUALITY_PRESETS } from './game/worldMath';
+import { autoGraphics, loadGraphics, saveGraphics } from './game/graphics';
+import type { QualityTier } from './game/autoQuality';
 import {
   TEA_RECIPES,
   brewTea,
@@ -41,6 +42,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { ArtifactPlacementModal, KettleModal } from './components/CraftModals';
 import { StoreModal } from './components/StoreModal';
 import { JournalModal } from './components/JournalModal';
+import { FpsCounter } from './components/FpsCounter';
 
 export default function App() {
   const initialAutostart = useMemo(() => {
@@ -49,7 +51,8 @@ export default function App() {
   }, []);
 
   const [phase, setPhase] = useState<GamePhase>(initialAutostart ? 'playing' : 'title');
-  const [graphics, setGraphics] = useState<GraphicsSettings>(QUALITY_PRESETS.medium);
+  const [graphics, setGraphics] = useState<GraphicsSettings>(loadGraphics);
+  useEffect(() => saveGraphics(graphics), [graphics]);
   const [preferences, setPreferences] = useState<PlayerPreferences>(loadPreferences);
   const [progress, setProgress] = useState<CozyProgressState>(loadProgress);
   useEffect(() => saveProgress(progress), [progress]);
@@ -352,6 +355,9 @@ export default function App() {
       onOpenPlacementSlot: (slotId: PlacementSlotId) => setPlacementSlotModal(slotId),
       onOpenStore: () => setStoreOpen(true),
       onToggleRelax: handleToggleRelax,
+      // Ignore a late change if the player picked a fixed preset meanwhile.
+      onAutoQualityChange: (tier: QualityTier) =>
+        setGraphics((current) => (current.presetName === 'auto' ? autoGraphics(tier) : current)),
     }),
     [handleGatherHerb, handleToggleRelax],
   );
@@ -370,6 +376,7 @@ export default function App() {
 
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#1f1916]">
+      {preferences.showFps && <FpsCounter />}
       <GameCanvas
         phase={phase}
         graphics={graphics}
