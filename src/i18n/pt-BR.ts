@@ -499,7 +499,7 @@ export const ptBR: Dictionary = {
 
   toasts: {
     fullscreenUnavailable:
-      'Este navegador não permite tela cheia. No iPhone, toque em Compartilhar, depois em Adicionar à Tela de Início, e abra o jogo por lá.',
+      'Sem tela cheia aqui. No iPhone: Compartilhar → Adicionar à Tela de Início.',
     gathered: (herb: string) => `Você colheu ${herb}`,
     brewedUnlocked: (tea: string, artifact: string) => `Você preparou ${tea} · Desbloqueou ${artifact}`,
     brewedAgain: (tea: string) => `Mais uma xícara de ${tea}`,

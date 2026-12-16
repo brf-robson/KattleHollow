@@ -501,7 +501,7 @@ export const en = {
 
   toasts: {
     fullscreenUnavailable:
-      'This browser does not allow full screen. On iPhone, tap Share, then Add to Home Screen, and open the game from there.',
+      'No full screen here. On iPhone: Share → Add to Home Screen.',
     gathered: (herb: string) => `Gathered ${herb}`,
     brewedUnlocked: (tea: string, artifact: string) => `Brewed ${tea} · Unlocked ${artifact}`,
     brewedAgain: (tea: string) => `Steeped a fresh cup of ${tea}`,

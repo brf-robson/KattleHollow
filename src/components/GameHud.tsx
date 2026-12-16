@@ -64,12 +64,12 @@ export function GameHud({
     <div
       role="status"
       data-testid="tutorial-tip"
-      className="flex w-full max-w-md items-start gap-2.5 rounded-lg border border-[#e6a845]/45 bg-[#221914]/92 px-3 py-2 shadow-md pointer-events-auto sm:gap-3 sm:px-4 sm:py-2.5 short:max-w-sm short:gap-2 short:px-2.5 short:py-1.5"
+      className="flex w-full max-w-md items-start gap-2.5 rounded-lg border border-[#e6a845]/45 bg-[#221914]/92 px-3 py-2 shadow-md pointer-events-auto sm:gap-3 sm:px-4 sm:py-2.5 short:max-w-sm short:gap-2 short:px-2.5 short:py-1.5 max-sm:gap-2 max-sm:px-2.5 max-sm:py-1.5"
     >
       <span className="mt-0.5 shrink-0 rounded bg-[#e6a845] px-1.5 py-0.5 text-[10px] short:text-[9px] font-bold uppercase tracking-wide text-[#1a110b]">
         {t.tutorial.label}
       </span>
-      <span className="min-w-0 flex-1 text-xs leading-relaxed text-[#fff3e2] short:text-[11px] short:leading-snug">
+      <span className="min-w-0 flex-1 text-xs leading-relaxed text-[#fff3e2] short:text-[11px] short:leading-snug max-sm:text-[11px] max-sm:leading-snug">
         {(touchMode ? t.tutorial.stepsTouch : t.tutorial.steps)[tutorialStep]}
       </span>
       <button
@@ -133,13 +133,14 @@ export function GameHud({
           {toastText && (
             <div
               role="status"
-              className="max-w-md rounded-lg border border-[#e6a845]/45 bg-[#261b14]/92 px-3.5 py-2 short:max-w-xs short:px-2.5 short:py-1.5 short:text-[11px] text-xs font-medium text-[#ffe6be] shadow-md"
+              className="max-w-md rounded-lg border border-[#e6a845]/45 bg-[#261b14]/92 px-3.5 py-2 short:max-w-xs short:px-2.5 short:py-1.5 short:text-[11px] max-sm:px-2.5 max-sm:py-1.5 max-sm:text-[11px] max-sm:leading-snug text-xs font-medium text-[#ffe6be] shadow-md"
             >
               {toastText}
             </div>
           )}
 
-          {tip && <div className="w-full 2xl:hidden">{tip}</div>}
+          {/* Small screens show one message at a time: a fresh toast hides the tip for a moment */}
+          {tip && <div className={`w-full 2xl:hidden ${toastText ? 'max-sm:hidden short:hidden' : ''}`}>{tip}</div>}
         </div>
 
         {/* Beginner tip, centred when there is room for it */}
