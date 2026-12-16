@@ -60,7 +60,7 @@ export function SettingsModal({
         className="w-full max-w-2xl rounded-xl border border-[#8e6e53]/40 bg-[#241b15] text-[#f7efe4] shadow-2xl"
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-4 border-b border-[#8e6e53]/25 px-6 py-4">
+        <div className="flex flex-col gap-3 border-b border-[#8e6e53]/25 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6">
           <div>
             <h2
               className="text-xl font-semibold text-[#fff4e4]"
@@ -72,12 +72,12 @@ export function SettingsModal({
               {t.settings.subtitle}
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-1 rounded-lg bg-[#19120e] p-1">
+          <div className="flex w-full shrink-0 items-stretch gap-1 rounded-lg bg-[#19120e] p-1 sm:w-auto sm:items-center">
             <button
               type="button"
               aria-pressed={tab === 'graphics'}
               onClick={() => setTab('graphics')}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors sm:flex-none sm:whitespace-nowrap sm:px-3 ${
                 tab === 'graphics'
                   ? 'bg-[#c97448] text-[#1a110b]'
                   : 'text-[#d4c2ae] hover:text-[#fff5e6]'
@@ -89,7 +89,7 @@ export function SettingsModal({
               type="button"
               aria-pressed={tab === 'controls'}
               onClick={() => setTab('controls')}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors sm:flex-none sm:whitespace-nowrap sm:px-3 ${
                 tab === 'controls'
                   ? 'bg-[#c97448] text-[#1a110b]'
                   : 'text-[#d4c2ae] hover:text-[#fff5e6]'
@@ -101,7 +101,7 @@ export function SettingsModal({
               type="button"
               aria-pressed={tab === 'guide'}
               onClick={() => setTab('guide')}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors sm:flex-none sm:whitespace-nowrap sm:px-3 ${
                 tab === 'guide'
                   ? 'bg-[#c97448] text-[#1a110b]'
                   : 'text-[#d4c2ae] hover:text-[#fff5e6]'
@@ -113,12 +113,12 @@ export function SettingsModal({
         </div>
 
         {/* Body */}
-        <div className="max-h-[68vh] overflow-y-auto px-6 py-5">
+        <div className="max-h-[68vh] overflow-y-auto px-4 py-5 sm:px-6">
           {tab === 'graphics' ? (
             <div className="space-y-5">
               {/* Language */}
-              <div className="flex items-center justify-between gap-4 border-b border-[#8e6e53]/20 pb-4">
-                <div className="min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[#8e6e53]/20 pb-4">
+                <div className="min-w-[10rem] flex-1">
                   <div className="text-sm font-medium text-[#f7efe4]">{t.settings.language}</div>
                   <div className="text-xs text-[#b7a38f]">{t.settings.languageHint}</div>
                 </div>
@@ -180,8 +180,8 @@ export function SettingsModal({
               </div>
 
               {/* Shadow Quality */}
-              <div className="flex items-center justify-between gap-4">
-                <div className="min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <div className="min-w-[10rem] flex-1">
                   <div className="text-sm font-medium text-[#f7efe4]">{t.settings.shadows}</div>
                   <div className="text-xs text-[#b7a38f]">
                     {t.settings.shadowsHint}
@@ -207,8 +207,8 @@ export function SettingsModal({
               </div>
 
               {/* Draw Distance */}
-              <div className="flex items-center justify-between gap-4">
-                <div className="min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <div className="min-w-[10rem] flex-1">
                   <div className="text-sm font-medium text-[#f7efe4]">{t.settings.viewDistance}</div>
                   <div className="text-xs text-[#b7a38f]">
                     {t.settings.viewDistanceHint}
@@ -234,8 +234,8 @@ export function SettingsModal({
               </div>
 
               {/* Resolution Scale */}
-              <div className="flex items-center justify-between gap-4">
-                <div className="min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <div className="min-w-[10rem] flex-1">
                   <div className="text-sm font-medium text-[#f7efe4]">{t.settings.resolution}</div>
                   <div className="text-xs text-[#b7a38f]">
                     {t.settings.resolutionHint}
@@ -261,8 +261,8 @@ export function SettingsModal({
               </div>
 
               {/* Warm Glow */}
-              <div className="flex items-center justify-between gap-4">
-                <div className="min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <div className="min-w-[10rem] flex-1">
                   <div className="text-sm font-medium text-[#f7efe4]">{t.settings.glow}</div>
                   <div className="text-xs text-[#b7a38f]">
                     {t.settings.glowHint}
@@ -335,6 +335,32 @@ export function SettingsModal({
                 offLabel={t.settings.off}
                 onChange={(v) => updatePref('invertCameraY', v)}
               />
+              <div className="space-y-1.5" role="group" aria-labelledby="touch-controls-label">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span id="touch-controls-label" className="text-sm font-medium text-[#e7d6c3]">
+                    {t.settings.touchControls}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(['auto', 'on', 'off'] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        data-testid={`touch-mode-${mode}`}
+                        aria-pressed={preferences.touchControls === mode}
+                        onClick={() => updatePref('touchControls', mode)}
+                        className={`rounded-lg border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                          preferences.touchControls === mode
+                            ? 'border-[#e6a845] bg-[#e6a845]/20 text-[#ffdf9e]'
+                            : 'border-[#8e6e53]/35 bg-[#1b1410] text-[#cbb8a3] hover:border-[#c97448]'
+                        }`}
+                      >
+                        {t.settings.touchOptions[mode]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <p className="text-xs text-[#b7a38f]">{t.settings.touchControlsHint}</p>
+              </div>
               <div className="border-t border-[#8e6e53]/20 pt-5">
                 <SwitchRow
                   label={t.settings.tips}
@@ -445,8 +471,8 @@ interface SliderRowProps {
 
 function SliderRow({ id, label, hint, min, max, step, value, display, onChange }: SliderRowProps) {
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="min-w-0">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="min-w-[10rem] flex-1">
         <label htmlFor={id} className="text-sm font-medium text-[#f7efe4]">
           {label}
         </label>
@@ -486,8 +512,8 @@ interface SwitchRowProps {
 
 function SwitchRow({ label, hint, checked, onLabel, offLabel, onChange }: SwitchRowProps) {
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="min-w-0">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="min-w-[10rem] flex-1">
         <div className="text-sm font-medium text-[#f7efe4]">{label}</div>
         {hint && <div className="text-xs text-[#b7a38f]">{hint}</div>}
       </div>

@@ -14,6 +14,8 @@ interface TitleScreenProps {
   onStart: () => void;
   onNewGame: () => void;
   onOpenSettings: () => void;
+  /** Show the touch gestures instead of the keyboard keys. */
+  touchMode: boolean;
 }
 
 const LANGUAGE_SHORT: Record<string, string> = { en: 'EN', 'pt-BR': 'PT' };
@@ -34,6 +36,7 @@ export function TitleScreen({
   onStart,
   onNewGame,
   onOpenSettings,
+  touchMode,
 }: TitleScreenProps) {
   const { t, lang, setLang } = useI18n();
   const primaryRef = useRef<HTMLButtonElement>(null);
@@ -48,22 +51,31 @@ export function TitleScreen({
   }, [covered]);
 
   const c = t.title.controls;
-  const controls: [string[], string][] = [
-    [['W', 'A', 'S', 'D'], c.move],
-    [[t.title.drag], c.look],
-    [[t.title.space], c.hop],
-    [['E'], c.interact],
-    [['B'], c.store],
-    [['J'], c.journal],
-    [['Esc'], c.pause],
-  ];
+  const tc = t.title.touchControls;
+  const controls: [string[], string][] = touchMode
+    ? [
+        [[tc.stick], c.move],
+        [[tc.drag], c.look],
+        [[tc.pinch], tc.zoom],
+        [['↑'], c.hop],
+        [[tc.hand], c.interact],
+      ]
+    : [
+        [['W', 'A', 'S', 'D'], c.move],
+        [[t.title.drag], c.look],
+        [[t.title.space], c.hop],
+        [['E'], c.interact],
+        [['B'], c.store],
+        [['J'], c.journal],
+        [['Esc'], c.pause],
+      ];
 
   const secondaryButton =
     'w-full rounded-lg border border-[#f5dfc0]/35 bg-[#241b15]/80 px-5 py-2.5 text-left text-sm font-semibold text-[#fff2df] transition-colors hover:border-[#f5dfc0]/60 hover:bg-[#32251d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fff2df]';
 
   return (
     <div
-      className="title-screen fixed inset-0 z-20 flex flex-col justify-between p-6 md:p-12 pointer-events-none"
+      className="title-screen fixed inset-0 z-20 flex flex-col justify-between overflow-y-auto p-6 pointer-events-none safe-inset md:p-12 short:p-4"
       style={{
         background:
           'linear-gradient(90deg, rgba(24, 17, 12, 0.82) 0%, rgba(24, 17, 12, 0.5) 34%, rgba(24, 17, 12, 0) 62%), linear-gradient(0deg, rgba(24, 17, 12, 0.55) 0%, rgba(24, 17, 12, 0) 28%)',
@@ -93,12 +105,12 @@ export function TitleScreen({
         ))}
       </div>
 
-      <div className="my-auto w-full max-w-sm space-y-7 pointer-events-auto">
+      <div className="my-auto w-full max-w-sm space-y-7 pointer-events-auto short:space-y-3">
         <div className="title-rise">
           <TitleLockup />
         </div>
 
-        <p className="title-rise title-delay-1 max-w-xs text-sm leading-relaxed text-[#fff2df] hud-text-shadow">
+        <p className="title-rise title-delay-1 max-w-xs text-sm leading-relaxed text-[#fff2df] hud-text-shadow short:hidden">
           {t.title.tagline}
         </p>
 
@@ -108,7 +120,7 @@ export function TitleScreen({
             type="button"
             data-start="true"
             onClick={onStart}
-            className="group w-full rounded-lg bg-[#e6a845] px-5 py-3.5 text-left shadow-lg transition-all hover:bg-[#f2ba5e] hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fff2df]"
+            className="group w-full rounded-lg bg-[#e6a845] px-5 py-3.5 short:py-2.5 text-left shadow-lg transition-all hover:bg-[#f2ba5e] hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fff2df]"
           >
             <span className="flex items-center justify-between text-base font-bold text-[#1a110b]">
               {hasProgress ? t.title.continue : t.title.enter}
@@ -133,7 +145,7 @@ export function TitleScreen({
         </nav>
       </div>
 
-      <div className="title-fade title-delay-3 flex flex-wrap items-end justify-between gap-4">
+      <div className="title-fade title-delay-3 flex flex-wrap items-end justify-between gap-4 short:hidden">
         <ul aria-label={t.title.controlsLabel} className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-medium text-[#f7ead8] hud-text-shadow">
           {controls.map(([keys, label]) => (
             <li key={label} className="flex items-center gap-1.5">

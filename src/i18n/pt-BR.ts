@@ -279,6 +279,13 @@ export const ptBR: Dictionary = {
     controlsLabel: 'Controles',
     drag: 'Arrastar',
     space: 'Espaço',
+    touchControls: {
+      stick: 'Controle à esquerda',
+      drag: 'Arrastar',
+      pinch: 'Pinça',
+      zoom: 'Zoom',
+      hand: 'Botão da mão',
+    },
     saveSummary: (teas: number, teaTotal: number, spots: number, spotTotal: number, coins: number) =>
       `${teas}/${teaTotal} chás · ${spots}/${spotTotal} lugares decorados · ${coins} moedas`,
     languageLabel: 'Idioma',
@@ -297,6 +304,12 @@ export const ptBR: Dictionary = {
     pause: 'Pausar jogo (Esc)',
     relaxingFire: 'Relaxando na fogueira · Esc ou clique para levantar',
     restingWindow: 'Descansando no banco da janela · Esc ou clique para levantar',
+    relaxingFireTouch: 'Relaxando na fogueira · Toque para levantar',
+    restingWindowTouch: 'Descansando no banco da janela · Toque para levantar',
+  },
+
+  touch: {
+    hop: 'Pular',
   },
 
   prompts: {
@@ -331,6 +344,13 @@ export const ptBR: Dictionary = {
       journal: 'Aperte J para abrir o diário e resgatar moedas pelas tarefas concluídas.',
       place: 'Vá até um pedestal de pedra ou o alpendre e aperte E para colocar um artefato.',
       store: 'Visite a barraca do mercado (ou aperte B) para vender ervas e comprar decorações.',
+    },
+    stepsTouch: {
+      gather: 'Use o controle à esquerda para chegar perto de uma erva brilhando e toque no botão da mão para colher.',
+      brew: 'Colha algumas ervas e toque no botão da mão na chaleira de cobre do alpendre para preparar um chá.',
+      journal: 'Toque no livro lá em cima para abrir o diário e resgatar moedas pelas tarefas concluídas.',
+      place: 'Vá até um pedestal de pedra ou o alpendre e toque no botão da mão para colocar um artefato.',
+      store: 'Visite a barraca do mercado (ou toque na sacola lá em cima) para vender ervas e comprar decorações.',
     },
   },
 
@@ -422,6 +442,9 @@ export const ptBR: Dictionary = {
     tipsHint: 'Dicas curtas no topo da tela enquanto você aprende a jogar.',
     showFps: 'Mostrar FPS',
     showFpsHint: 'Um contador pequeno com quadros por segundo e chamadas de desenho, para conferir o desempenho.',
+    touchControls: 'Controles de toque',
+    touchControlsHint: 'Controle e botões na tela. No automático, aparecem quando você joga com os dedos.',
+    touchOptions: { auto: 'Automático', on: 'Ligado', off: 'Desligado' },
     on: 'Ligado',
     off: 'Desligado',
     language: 'Idioma',

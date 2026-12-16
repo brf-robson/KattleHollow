@@ -26,7 +26,7 @@ export function JournalModal({ progress, onClaimTask, onClose }: JournalModalPro
         aria-label={t.journal.title}
         className="w-full max-w-xl rounded-xl border border-[#9e7756]/45 bg-[#241b15] text-[#f7efe4] shadow-2xl"
       >
-        <div className="flex items-center justify-between gap-4 border-b border-[#8e6e53]/25 px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[#8e6e53]/25 px-4 sm:px-6 py-4">
           <div>
             <h2
               className="text-xl font-semibold text-[#fff4e4]"
@@ -53,7 +53,7 @@ export function JournalModal({ progress, onClaimTask, onClose }: JournalModalPro
           </div>
         </div>
 
-        <div className="max-h-[62vh] space-y-2.5 overflow-y-auto px-6 py-4">
+        <div className="max-h-[62vh] space-y-2.5 overflow-y-auto px-4 sm:px-6 py-4">
           {JOURNAL_TASKS.map((task) => {
             const rawProgress = getJournalTaskProgress(progress, task.id);
             const capped = Math.min(rawProgress, task.target);

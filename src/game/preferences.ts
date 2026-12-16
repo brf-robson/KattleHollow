@@ -1,3 +1,5 @@
+import type { TouchControlsMode } from './touchInput';
+
 /** Player preferences that are not part of the game save: audio and camera. */
 export interface PlayerPreferences {
   /** 0..1 */
@@ -14,6 +16,8 @@ export interface PlayerPreferences {
   tutorialHidden: boolean;
   /** Small FPS / draw-call counter in the corner. */
   showFps: boolean;
+  /** On-screen joystick and buttons: auto shows them on touch screens. */
+  touchControls: TouchControlsMode;
 }
 
 export const DEFAULT_PREFERENCES: PlayerPreferences = {
@@ -25,6 +29,7 @@ export const DEFAULT_PREFERENCES: PlayerPreferences = {
   invertCameraY: false,
   tutorialHidden: false,
   showFps: false,
+  touchControls: 'auto',
 };
 
 export const SENSITIVITY_MIN = 0.25;
@@ -50,6 +55,10 @@ export function sanitizePreferences(raw: unknown): PlayerPreferences {
     invertCameraY: bool(r.invertCameraY, d.invertCameraY),
     tutorialHidden: bool(r.tutorialHidden, d.tutorialHidden),
     showFps: bool(r.showFps, d.showFps),
+    touchControls:
+      r.touchControls === 'on' || r.touchControls === 'off' || r.touchControls === 'auto'
+        ? r.touchControls
+        : d.touchControls,
   };
 }
 

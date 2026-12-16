@@ -35,3 +35,10 @@ test('camera drag respects sensitivity and inversion', () => {
   assert.equal(inv.yaw, -base.yaw);
   assert.equal(inv.pitch, -base.pitch);
 });
+
+test('touch controls mode is kept when valid and falls back to auto', () => {
+  assert.equal(sanitizePreferences({ touchControls: 'on' }).touchControls, 'on');
+  assert.equal(sanitizePreferences({ touchControls: 'off' }).touchControls, 'off');
+  assert.equal(sanitizePreferences({ touchControls: 'sideways' }).touchControls, 'auto');
+  assert.equal(sanitizePreferences({}).touchControls, 'auto');
+});

@@ -36,7 +36,7 @@ export function StoreModal({
         aria-label={t.store.dialogLabel}
         className="w-full max-w-xl rounded-xl border border-[#9e7756]/45 bg-[#241b15] text-[#f7efe4] shadow-2xl"
       >
-        <div className="flex items-center justify-between gap-4 border-b border-[#8e6e53]/25 px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[#8e6e53]/25 px-4 sm:px-6 py-4">
           <div>
             <h2
               className="text-xl font-semibold text-[#fff4e4]"
@@ -63,7 +63,7 @@ export function StoreModal({
           </div>
         </div>
 
-        <div className="flex gap-2 border-b border-[#8e6e53]/20 px-6 py-2.5">
+        <div className="flex gap-2 border-b border-[#8e6e53]/20 px-4 sm:px-6 py-2.5">
           <button
             type="button"
             aria-pressed={tab === 'buy'}
@@ -91,7 +91,7 @@ export function StoreModal({
         </div>
 
         {tab === 'buy' ? (
-          <div className="max-h-[58vh] space-y-2.5 overflow-y-auto px-6 py-4">
+          <div className="max-h-[58vh] space-y-2.5 overflow-y-auto px-4 sm:px-6 py-4">
             {storeItems.map((artifactId) => {
               const item = ARTIFACT_ITEMS[artifactId];
               const price = item.storePrice ?? 0;
@@ -101,9 +101,9 @@ export function StoreModal({
               return (
                 <div
                   key={artifactId}
-                  className="flex items-center justify-between gap-4 rounded-lg border border-[#8e6e53]/30 bg-[#1b1410] p-3.5"
+                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-lg border border-[#8e6e53]/30 bg-[#1b1410] p-3.5"
                 >
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-[12rem] flex-1">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-semibold text-[#fff2df]">{t.artifacts[artifactId].name}</span>
                       {owned && (
@@ -132,7 +132,7 @@ export function StoreModal({
             })}
           </div>
         ) : (
-          <div className="space-y-2.5 px-6 py-4">
+          <div className="space-y-2.5 px-4 sm:px-6 py-4">
             {(Object.keys(HERB_DEFINITIONS) as HerbId[]).map((herbId) => {
               const def = HERB_DEFINITIONS[herbId];
               const count = progress.herbs[herbId];
@@ -140,7 +140,7 @@ export function StoreModal({
               return (
                 <div
                   key={herbId}
-                  className="flex items-center justify-between gap-4 rounded-lg border border-[#8e6e53]/30 bg-[#1b1410] p-3.5"
+                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-lg border border-[#8e6e53]/30 bg-[#1b1410] p-3.5"
                 >
                   <div className="flex items-center gap-3">
                     <HerbIcon herbId={herbId} className="h-5 w-5 shrink-0" />

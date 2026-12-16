@@ -281,6 +281,13 @@ export const en = {
     controlsLabel: 'Controls',
     drag: 'Drag',
     space: 'Space',
+    touchControls: {
+      stick: 'Left stick',
+      drag: 'Drag',
+      pinch: 'Pinch',
+      zoom: 'Zoom',
+      hand: 'Hand button',
+    },
     saveSummary: (teas: number, teaTotal: number, spots: number, spotTotal: number, coins: number) =>
       `${teas}/${teaTotal} teas · ${spots}/${spotTotal} spots decorated · ${coins} coins`,
     languageLabel: 'Language',
@@ -299,6 +306,12 @@ export const en = {
     pause: 'Pause game (Esc)',
     relaxingFire: 'Relaxing by the Campfire · Press Esc or Click to Stand',
     restingWindow: 'Resting on Window Bench · Press Esc or Click to Stand',
+    relaxingFireTouch: 'Relaxing by the Campfire · Tap to Stand',
+    restingWindowTouch: 'Resting on Window Bench · Tap to Stand',
+  },
+
+  touch: {
+    hop: 'Hop',
   },
 
   prompts: {
@@ -333,6 +346,13 @@ export const en = {
       journal: 'Press J to open your journal and claim coins for finished tasks.',
       place: 'Walk to a stone pedestal or the porch and press E to place an artifact.',
       store: 'Visit the market stall (or press B) to sell herbs and buy new decorations.',
+    },
+    stepsTouch: {
+      gather: 'Use the stick on the left to walk up to a glowing herb, then tap the hand button to gather it.',
+      brew: 'Gather a few herbs, then tap the hand button at the copper kettle on the cabin porch to brew tea.',
+      journal: 'Tap the book at the top to open your journal and claim coins for finished tasks.',
+      place: 'Walk to a stone pedestal or the porch and tap the hand button to place an artifact.',
+      store: 'Visit the market stall (or tap the bag at the top) to sell herbs and buy new decorations.',
     },
   },
 
@@ -424,6 +444,9 @@ export const en = {
     tipsHint: 'Short hints at the top of the screen while you learn the ropes.',
     showFps: 'Show FPS',
     showFpsHint: 'A small counter with frames per second and draw calls, to check performance.',
+    touchControls: 'Touch controls',
+    touchControlsHint: 'On-screen stick and buttons. Auto shows them when you play with your fingers.',
+    touchOptions: { auto: 'Auto', on: 'On', off: 'Off' },
     on: 'On',
     off: 'Off',
     language: 'Language',

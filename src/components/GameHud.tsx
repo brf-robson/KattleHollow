@@ -24,6 +24,8 @@ interface GameHudProps {
   onPause: () => void;
   onStandUp: () => void;
   onInteract: () => void;
+  /** On-screen controls are showing: touch wording, room for the stick. */
+  touchMode: boolean;
 }
 
 /** In-game overlay: satchel and coins, utility buttons, interaction prompt. */
@@ -44,190 +46,203 @@ export function GameHud({
   onPause,
   onStandUp,
   onInteract,
+  touchMode,
 }: GameHudProps) {
   const { t } = useI18n();
   const promptTitle = activePrompt ? describePromptTarget(activePrompt, t) : '';
   const goal = MILESTONES[currentMilestone(progress)];
+  const iconButton =
+    'flex h-10 w-10 short:h-8 short:w-8 items-center justify-center rounded-lg border border-[#8e6e53]/40 bg-[#221914]/88 text-[#f7efe4] transition-colors hover:bg-[#32251d]';
+  const tip = tutorialStep && !modalOpen && (
+    <div
+      role="status"
+      data-testid="tutorial-tip"
+      className="flex w-full max-w-md items-start gap-2.5 rounded-lg border border-[#e6a845]/45 bg-[#221914]/92 px-3 py-2 shadow-md pointer-events-auto sm:gap-3 sm:px-4 sm:py-2.5 short:max-w-sm short:gap-2 short:px-2.5 short:py-1.5"
+    >
+      <span className="mt-0.5 shrink-0 rounded bg-[#e6a845] px-1.5 py-0.5 text-[10px] short:text-[9px] font-bold uppercase tracking-wide text-[#1a110b]">
+        {t.tutorial.label}
+      </span>
+      <span className="min-w-0 flex-1 text-xs leading-relaxed text-[#fff3e2] short:text-[11px] short:leading-snug">
+        {(touchMode ? t.tutorial.stepsTouch : t.tutorial.steps)[tutorialStep]}
+      </span>
+      <button
+        type="button"
+        tabIndex={-1}
+        onClick={(e) => {
+          e.currentTarget.blur();
+          onHideTutorial();
+        }}
+        className="shrink-0 py-0.5 text-[11px] short:text-[10px] font-medium text-[#cbb8a3] underline-offset-2 hover:text-white hover:underline"
+      >
+        {t.tutorial.hide}
+      </button>
+    </div>
+  );
+  // With touch controls the bottom corners belong to the stick and buttons:
+  // on a tall screen the prompt sits above them, on a wide one between them.
+  const bottomPos = touchMode ? 'bottom-44 landscape:bottom-6' : 'bottom-7';
   return (
-    <div className="fixed inset-0 z-10 pointer-events-none">
-      {/* Top-Left Satchel, Coins & Milestone Progress */}
-      <div className="absolute left-5 top-5 flex flex-col gap-2">
-        <div className="rounded-lg border border-[#8e6e53]/40 bg-[#221914]/88 px-4 py-2.5 shadow-md">
-          <div className="flex items-center gap-4">
-            {(Object.keys(HERB_DEFINITIONS) as HerbId[]).map((herbId) => (
+    <div className="fixed inset-0 z-10 pointer-events-none safe-inset">
+      <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 sm:p-5 short:p-2.5">
+        {/* Left column: satchel, coins and goal, then toast (and the tip on smaller screens) */}
+        <div className="flex min-w-0 max-w-full flex-1 flex-col items-start gap-2 short:gap-1.5">
+          <div className="max-w-full rounded-lg border border-[#8e6e53]/40 bg-[#221914]/88 px-3 py-2 shadow-md sm:px-4 sm:py-2.5 short:px-2.5 short:py-1.5">
+            <div className="grid grid-cols-4 gap-x-3 gap-y-1 sm:flex sm:flex-wrap sm:items-center sm:gap-4 short:gap-2.5">
+              {(Object.keys(HERB_DEFINITIONS) as HerbId[]).map((herbId) => (
+                <div key={herbId} className="flex items-center gap-1.5" title={t.herbs[herbId].name}>
+                  <HerbIcon herbId={herbId} className="h-4 w-4 shrink-0 short:h-3 short:w-3" />
+                  <span
+                    data-testid={`herb-count-${herbId}`}
+                    className="font-mono text-xs font-semibold tabular-nums text-[#fff3e2] sm:text-sm short:text-[11px]"
+                  >
+                    {progress.herbs[herbId]}
+                  </span>
+                </div>
+              ))}
               <div
-                key={herbId}
-                className="flex items-center gap-1.5"
-                title={t.herbs[herbId].name}
+                className="flex items-center gap-1.5 text-[#f4c95d] sm:border-l sm:border-[#8e6e53]/35 sm:pl-3"
+                title={t.common.coins}
               >
-                <HerbIcon herbId={herbId} className="h-4 w-4" />
-                <span
-                  data-testid={`herb-count-${herbId}`}
-                  className="font-mono text-sm font-semibold tabular-nums text-[#fff3e2]"
-                >
-                  {progress.herbs[herbId]}
+                <Coins className="h-4 w-4 shrink-0 short:h-3 short:w-3" />
+                <span data-testid="coin-balance" className="font-mono text-xs font-semibold tabular-nums sm:text-sm short:text-[11px]">
+                  {progress.coins}
                 </span>
               </div>
-            ))}
-            <div
-              className="flex items-center gap-1.5 border-l border-[#8e6e53]/35 pl-3 text-[#f4c95d]"
-              title={t.common.coins}
-            >
-              <Coins className="h-4 w-4" />
-              <span
-                data-testid="coin-balance"
-                className="font-mono text-sm font-semibold tabular-nums"
-              >
-                {progress.coins}
-              </span>
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[11px] font-medium text-[#d4bfa9] short:mt-0.5 short:text-[10px]">
+              <span>{t.hud.goal}:</span>
+              <span className="tabular-nums">{t.hud.teas(progress.brewedTeas.length, goal.teas)}</span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">{t.hud.artifacts(filledSpots, goal.spots)}</span>
+              {goal.visitors > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="tabular-nums">{t.hud.visitors(progress.visitorsServed, goal.visitors)}</span>
+                </>
+              )}
             </div>
           </div>
-          <div className="mt-1.5 flex items-center gap-2 text-[11px] font-medium text-[#d4bfa9]">
-            <span>{t.hud.goal}:</span>
-            <span className="tabular-nums">{t.hud.teas(progress.brewedTeas.length, goal.teas)}</span>
-            <span aria-hidden="true">·</span>
-            <span className="tabular-nums">{t.hud.artifacts(filledSpots, goal.spots)}</span>
-            {goal.visitors > 0 && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="tabular-nums">{t.hud.visitors(progress.visitorsServed, goal.visitors)}</span>
-              </>
-            )}
-          </div>
+
+          {toastText && (
+            <div
+              role="status"
+              className="max-w-md rounded-lg border border-[#e6a845]/45 bg-[#261b14]/92 px-3.5 py-2 short:max-w-xs short:px-2.5 short:py-1.5 short:text-[11px] text-xs font-medium text-[#ffe6be] shadow-md"
+            >
+              {toastText}
+            </div>
+          )}
+
+          {tip && <div className="w-full 2xl:hidden">{tip}</div>}
         </div>
 
-        {toastText && (
-          <div
-            role="status"
-            className="rounded-lg border border-[#e6a845]/45 bg-[#261b14]/92 px-3.5 py-2 text-xs font-medium text-[#ffe6be] shadow-md"
-          >
-            {toastText}
-          </div>
-        )}
-      </div>
+        {/* Beginner tip, centred when there is room for it */}
+        {tip && <div className="absolute left-1/2 top-5 hidden w-full max-w-md -translate-x-1/2 2xl:block">{tip}</div>}
 
-      {/* Beginner tip */}
-      {tutorialStep && !modalOpen && (
-        <div
-          role="status"
-          data-testid="tutorial-tip"
-          className="absolute left-1/2 top-5 flex max-w-md -translate-x-1/2 items-start gap-3 rounded-lg border border-[#e6a845]/45 bg-[#221914]/92 px-4 py-2.5 shadow-md pointer-events-auto"
-        >
-          <span className="mt-0.5 shrink-0 rounded bg-[#e6a845] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#1a110b]">
-            {t.tutorial.label}
-          </span>
-          <span className="text-xs leading-relaxed text-[#fff3e2]">{t.tutorial.steps[tutorialStep]}</span>
+        {/* Utility buttons: a row on wide screens, a column on narrow ones */}
+        <div className="flex shrink-0 flex-col gap-1.5 pointer-events-auto sm:flex-row sm:items-center sm:gap-2">
           <button
             type="button"
             tabIndex={-1}
+            data-testid="open-journal-btn"
+            aria-label={t.hud.journal}
             onClick={(e) => {
               e.currentTarget.blur();
-              onHideTutorial();
+              onOpenJournal();
             }}
-            className="shrink-0 text-[11px] font-medium text-[#cbb8a3] underline-offset-2 hover:text-white hover:underline"
+            className={`relative ${iconButton}`}
           >
-            {t.tutorial.hide}
+            <BookOpen className="h-4 w-4" />
+            {claimableTasks > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded bg-[#e6a845] px-1 font-mono text-[10px] font-bold tabular-nums text-[#1a110b]">
+                {claimableTasks}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            data-testid="open-store-btn"
+            aria-label={t.hud.store}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onOpenStore();
+            }}
+            className={iconButton}
+          >
+            <ShoppingBag className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={muted ? t.hud.unmute : t.hud.mute}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onToggleMute();
+            }}
+            className={iconButton}
+          >
+            {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+          </button>
+          {/* Same menu as pause; left out on narrow screens to save room */}
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={t.hud.settings}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onPause();
+            }}
+            className={`hidden sm:flex ${iconButton}`}
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={t.hud.pause}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onPause();
+            }}
+            className={iconButton}
+          >
+            <Pause className="h-4 w-4" />
           </button>
         </div>
-      )}
-
-      {/* Top-Right Compact Utility Icon Buttons */}
-      <div className="absolute right-5 top-5 flex items-center gap-2 pointer-events-auto">
-        <button
-          type="button"
-          tabIndex={-1}
-          data-testid="open-journal-btn"
-          aria-label={t.hud.journal}
-          onClick={(e) => {
-            e.currentTarget.blur();
-            onOpenJournal();
-          }}
-          className="relative flex h-10 w-10 items-center justify-center rounded-lg border border-[#8e6e53]/40 bg-[#221914]/88 text-[#f7efe4] transition-colors hover:bg-[#32251d]"
-        >
-          <BookOpen className="h-4 w-4" />
-          {claimableTasks > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded bg-[#e6a845] px-1 font-mono text-[10px] font-bold tabular-nums text-[#1a110b]">
-              {claimableTasks}
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          tabIndex={-1}
-          data-testid="open-store-btn"
-          aria-label={t.hud.store}
-          onClick={(e) => {
-            e.currentTarget.blur();
-            onOpenStore();
-          }}
-          className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#8e6e53]/40 bg-[#221914]/88 text-[#f7efe4] transition-colors hover:bg-[#32251d]"
-        >
-          <ShoppingBag className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label={muted ? t.hud.unmute : t.hud.mute}
-          onClick={(e) => {
-            e.currentTarget.blur();
-            onToggleMute();
-          }}
-          className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#8e6e53]/40 bg-[#221914]/88 text-[#f7efe4] transition-colors hover:bg-[#32251d]"
-        >
-          {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-        </button>
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label={t.hud.settings}
-          onClick={(e) => {
-            e.currentTarget.blur();
-            onPause();
-          }}
-          className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#8e6e53]/40 bg-[#221914]/88 text-[#f7efe4] transition-colors hover:bg-[#32251d]"
-        >
-          <SlidersHorizontal className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label={t.hud.pause}
-          onClick={(e) => {
-            e.currentTarget.blur();
-            onPause();
-          }}
-          className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#8e6e53]/40 bg-[#221914]/88 text-[#f7efe4] transition-colors hover:bg-[#32251d]"
-        >
-          <Pause className="h-4 w-4" />
-        </button>
       </div>
 
       {/* Bottom-Center Contextual Interact Prompt or Relax Banner */}
       {relaxSpot && !modalOpen && (
-        <div className="absolute bottom-7 left-1/2 -translate-x-1/2 pointer-events-auto">
+        <div className={`absolute ${bottomPos} left-1/2 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 pointer-events-auto`}>
           <button
             type="button"
             onClick={onStandUp}
             className="rounded-lg border border-[#e6a845]/55 bg-[#221914]/92 px-5 py-2.5 text-xs font-semibold text-[#ffdf9e] shadow-lg transition-colors hover:bg-[#32251d]"
           >
             {relaxSpot === 'campfire'
-              ? t.hud.relaxingFire
-              : t.hud.restingWindow}
+              ? touchMode
+                ? t.hud.relaxingFireTouch
+                : t.hud.relaxingFire
+              : touchMode
+                ? t.hud.restingWindowTouch
+                : t.hud.restingWindow}
           </button>
         </div>
       )}
 
       {!relaxSpot && activePrompt && !modalOpen && (
-        <div className="absolute bottom-7 left-1/2 -translate-x-1/2 pointer-events-auto">
+        <div className={`absolute ${bottomPos} left-1/2 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 pointer-events-auto`}>
           <button
             type="button"
             data-testid="interact-prompt"
             onClick={onInteract}
-            className="flex items-center gap-2.5 rounded-lg border border-[#e6a845]/60 bg-[#221914]/92 px-4 py-2.5 text-xs font-semibold text-[#fff3e2] shadow-lg transition-colors hover:bg-[#32251d]"
+            className="flex items-center gap-2.5 rounded-lg border border-[#e6a845]/60 bg-[#221914]/92 px-4 py-2.5 text-left text-xs font-semibold text-[#fff3e2] shadow-lg transition-colors hover:bg-[#32251d]"
           >
-            <span className="rounded bg-[#e6a845] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#1a110b]">
-              E
-            </span>
+            {!touchMode && (
+              <span className="rounded bg-[#e6a845] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#1a110b]">
+                E
+              </span>
+            )}
             <span>{t.prompts.actions[activePrompt.action]}</span>
             <span className="text-[#cbb8a3]">· {promptTitle}</span>
           </button>
