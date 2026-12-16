@@ -1,4 +1,5 @@
-import { BookOpen, Coins, Pause, ShoppingBag, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Coins, Maximize, Minimize, Pause, ShoppingBag, Volume2, VolumeX } from 'lucide-react';
+import { isStandaloneDisplay, useFullscreen } from '../hooks/useFullscreen';
 import type { ActivePrompt, CozyProgressState, HerbId } from '../game/types';
 import type { Dictionary } from '../i18n/en';
 import type { TutorialStep } from '../game/tutorial';
@@ -26,6 +27,8 @@ interface GameHudProps {
   onInteract: () => void;
   /** On-screen controls are showing: touch wording, room for the stick. */
   touchMode: boolean;
+  /** Fullscreen is not available here: show how to get it instead. */
+  onFullscreenUnavailable: () => void;
 }
 
 /** In-game overlay: satchel and coins, utility buttons, interaction prompt. */
@@ -47,8 +50,12 @@ export function GameHud({
   onStandUp,
   onInteract,
   touchMode,
+  onFullscreenUnavailable,
 }: GameHudProps) {
   const { t } = useI18n();
+  const fullscreen = useFullscreen();
+  // Installed to the home screen there are no browser bars to hide.
+  const showFullscreen = fullscreen.supported || !isStandaloneDisplay();
   const promptTitle = activePrompt ? describePromptTarget(activePrompt, t) : '';
   const goal = MILESTONES[currentMilestone(progress)];
   const iconButton =
@@ -183,23 +190,28 @@ export function GameHud({
           >
             {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </button>
-          {/* Same menu as pause; left out on narrow screens to save room */}
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label={t.hud.settings}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onPause();
-            }}
-            className={`hidden sm:flex ${iconButton}`}
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-          </button>
+          {showFullscreen && (
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="fullscreen-btn"
+              aria-label={fullscreen.active ? t.hud.exitFullscreen : t.hud.fullscreen}
+              aria-pressed={fullscreen.active}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                if (fullscreen.supported) void fullscreen.toggle();
+                else onFullscreenUnavailable();
+              }}
+              className={iconButton}
+            >
+              {fullscreen.active ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
+            </button>
+          )}
           <button
             type="button"
             tabIndex={-1}
             aria-label={t.hud.pause}
+            title={t.hud.pause}
             onClick={(e) => {
               e.currentTarget.blur();
               onPause();

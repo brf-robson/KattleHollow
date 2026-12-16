@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
+import { Maximize, Minimize } from 'lucide-react';
 import { TitleLockup } from './GameIcons';
+import { useFullscreen } from '../hooks/useFullscreen';
 import { DICTIONARIES, LANGUAGES, useI18n } from '../i18n';
 import type { CozyProgressState } from '../game/types';
 import { SLOT_IDS, TEA_RECIPES } from '../game/cozyLoop';
@@ -40,6 +42,7 @@ export function TitleScreen({
 }: TitleScreenProps) {
   const { t, lang, setLang } = useI18n();
   const primaryRef = useRef<HTMLButtonElement>(null);
+  const fullscreen = useFullscreen();
 
   // Keyboard players land on the main button straight away.
   // When a dialog closes, it hands focus back to the button that opened it, so only
@@ -81,28 +84,43 @@ export function TitleScreen({
           'linear-gradient(90deg, rgba(24, 17, 12, 0.82) 0%, rgba(24, 17, 12, 0.5) 34%, rgba(24, 17, 12, 0) 62%), linear-gradient(0deg, rgba(24, 17, 12, 0.55) 0%, rgba(24, 17, 12, 0) 28%)',
       }}
     >
-      {/* Language quick switch */}
-      <div
-        className="title-fade absolute right-6 top-6 flex items-center gap-1 rounded-lg border border-[#f5dfc0]/25 bg-[#19120e]/75 p-1 pointer-events-auto md:right-10 md:top-8"
-        role="group"
-        aria-label={t.title.languageLabel}
-      >
-        {LANGUAGES.map((code) => (
+      {/* Language quick switch and full screen */}
+      <div className="title-fade absolute right-6 top-6 flex items-center gap-2 pointer-events-auto md:right-10 md:top-8 short:right-4 short:top-4">
+        {fullscreen.supported && (
           <button
-            key={code}
             type="button"
-            lang={code}
-            title={DICTIONARIES[code].languageName}
-            aria-label={DICTIONARIES[code].languageName}
-            aria-pressed={lang === code}
-            onClick={() => setLang(code)}
-            className={`rounded-md px-2.5 py-1 text-[11px] font-bold tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-[#fff2df] ${
-              lang === code ? 'bg-[#e6a845] text-[#1a110b]' : 'text-[#cbb8a3] hover:text-white'
-            }`}
+            data-testid="title-fullscreen-btn"
+            aria-label={fullscreen.active ? t.hud.exitFullscreen : t.hud.fullscreen}
+            title={fullscreen.active ? t.hud.exitFullscreen : t.hud.fullscreen}
+            aria-pressed={fullscreen.active}
+            onClick={() => void fullscreen.toggle()}
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#f5dfc0]/25 bg-[#19120e]/75 text-[#ffe9c7] transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-[#fff2df]"
           >
-            {LANGUAGE_SHORT[code] ?? code}
+            {fullscreen.active ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
           </button>
-        ))}
+        )}
+        <div
+          className="flex items-center gap-1 rounded-lg border border-[#f5dfc0]/25 bg-[#19120e]/75 p-1"
+          role="group"
+          aria-label={t.title.languageLabel}
+        >
+          {LANGUAGES.map((code) => (
+            <button
+              key={code}
+              type="button"
+              lang={code}
+              title={DICTIONARIES[code].languageName}
+              aria-label={DICTIONARIES[code].languageName}
+              aria-pressed={lang === code}
+              onClick={() => setLang(code)}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-bold tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-[#fff2df] ${
+                lang === code ? 'bg-[#e6a845] text-[#1a110b]' : 'text-[#cbb8a3] hover:text-white'
+              }`}
+            >
+              {LANGUAGE_SHORT[code] ?? code}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="my-auto w-full max-w-sm space-y-7 pointer-events-auto short:space-y-3">

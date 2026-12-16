@@ -304,6 +304,8 @@ export const en = {
     unmute: 'Unmute audio (M)',
     settings: 'Graphics settings and scene guide',
     pause: 'Pause game (Esc)',
+    fullscreen: 'Full screen',
+    exitFullscreen: 'Leave full screen',
     relaxingFire: 'Relaxing by the Campfire · Press Esc or Click to Stand',
     restingWindow: 'Resting on Window Bench · Press Esc or Click to Stand',
     relaxingFireTouch: 'Relaxing by the Campfire · Tap to Stand',
@@ -498,6 +500,8 @@ export const en = {
   },
 
   toasts: {
+    fullscreenUnavailable:
+      'This browser does not allow full screen. On iPhone, tap Share, then Add to Home Screen, and open the game from there.',
     gathered: (herb: string) => `Gathered ${herb}`,
     brewedUnlocked: (tea: string, artifact: string) => `Brewed ${tea} · Unlocked ${artifact}`,
     brewedAgain: (tea: string) => `Steeped a fresh cup of ${tea}`,
