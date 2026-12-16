@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  CABIN_BOX,
+  PLAYABLE_RADIUS,
+  QUALITY_PRESETS,
+  clampCameraDistanceFromBox,
+  floorHeightAt,
+  groundHeightAt,
+  resolveGraphicsConfig,
+  resolvePlayerCollision,
+} from './worldMath';
+
+test('groundHeightAt is smooth, finite, and dips along creek channel', () => {
+  const yardY = groundHeightAt(0, 0);
+  const creekY = groundHeightAt(-11.5, 8);
+  assert.ok(Number.isFinite(yardY));
+  assert.ok(creekY < yardY, `Expected creek (${creekY}) to sit lower than yard (${yardY})`);
+});
+
+test('floorHeightAt elevates smoothly on cabin porch and entry steps', () => {
+  const porchY = floorHeightAt(0, -3.5);
+  const stepMidY = floorHeightAt(0, -1.9);
+  const yardY = floorHeightAt(0, 2);
+  assert.equal(porchY, 0.34);
+  assert.ok(stepMidY > yardY && stepMidY < porchY);
+});
+
+test('resolvePlayerCollision pushes player out of cabin box and keeps within clearing radius', () => {
+  const insideCabin = resolvePlayerCollision(0, -8, 0.45);
+  const stillInside =
+    insideCabin.x > CABIN_BOX.minX &&
+    insideCabin.x < CABIN_BOX.maxX &&
+    insideCabin.z > CABIN_BOX.minZ &&
+    insideCabin.z < CABIN_BOX.maxZ;
+  assert.equal(stillInside, false);
+
+  const outsideBounds = resolvePlayerCollision(60, 0, 0.45);
+  assert.ok(Math.hypot(outsideBounds.x, outsideBounds.z) <= PLAYABLE_RADIUS + 1e-5);
+});
+
+test('clampCameraDistanceFromBox pulls camera closer when blocked by cabin', () => {
+  const clamped = clampCameraDistanceFromBox(0, 1.5, -3, 0, 1.5, -14);
+  assert.ok(clamped.z > -14, 'Camera should pull forward in front of cabin obstacle');
+});
+
+test('resolveGraphicsConfig applies quality presets and enforces software WebGL safety', () => {
+  const low = resolveGraphicsConfig(QUALITY_PRESETS.low, false, 1.0);
+  assert.equal(low.shadowsEnabled, false);
+  assert.equal(low.postProcessingEnabled, false);
+  assert.equal(low.pixelRatio, 0.75);
+
+  const med = resolveGraphicsConfig(QUALITY_PRESETS.medium, false, 1.0);
+  assert.equal(med.shadowsEnabled, true);
+  assert.equal(med.shadowMapSize, 1024);
+  assert.equal(med.postProcessingEnabled, true);
+  assert.equal(med.pixelRatio, 1.0);
+
+  const softwareOverride = resolveGraphicsConfig(
+    {
+      presetName: 'custom',
+      shadowQuality: 'high',
+      drawDistance: 'far',
+      postProcessing: true,
+      renderScale: 1.25,
+    },
+    true,
+    2.0,
+  );
+  assert.equal(softwareOverride.shadowsEnabled, false);
+  assert.equal(softwareOverride.postProcessingEnabled, false);
+  assert.equal(softwareOverride.pixelRatio, 1);
+});

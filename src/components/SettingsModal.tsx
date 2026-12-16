@@ -1,0 +1,289 @@
+import { useState } from 'react';
+import type {
+  DrawDistancePreset,
+  GraphicsSettings,
+  HerbId,
+  RenderScalePreset,
+  ShadowQuality,
+} from '../game/types';
+import { QUALITY_PRESETS } from '../game/worldMath';
+import { HERB_DEFINITIONS, TEA_RECIPES } from '../game/cozyLoop';
+import { HerbIcon } from './KettlehollowIcons';
+
+interface SettingsModalProps {
+  mode: 'pause' | 'title_settings';
+  graphics: GraphicsSettings;
+  onChangeGraphics: (next: GraphicsSettings) => void;
+  onResume: () => void;
+  onRestart: () => void;
+  onReturnTitle: () => void;
+}
+
+export function SettingsModal({
+  mode,
+  graphics,
+  onChangeGraphics,
+  onResume,
+  onRestart,
+  onReturnTitle,
+}: SettingsModalProps) {
+  const [tab, setTab] = useState<'graphics' | 'guide'>('graphics');
+
+  const updateField = <K extends keyof GraphicsSettings>(key: K, value: GraphicsSettings[K]) => {
+    onChangeGraphics({
+      ...graphics,
+      presetName: 'custom',
+      [key]: value,
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#18120e]/75 p-4 pointer-events-auto">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={mode === 'pause' ? 'Cabin Pause and Settings' : 'Settings'}
+        className="w-full max-w-2xl rounded-xl border border-[#8e6e53]/40 bg-[#241b15] text-[#f7efe4] shadow-2xl"
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between gap-4 border-b border-[#8e6e53]/25 px-6 py-4">
+          <div>
+            <h2
+              className="text-xl font-semibold text-[#fff4e4]"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              {mode === 'pause' ? 'Cabin Pause' : 'Settings'}
+            </h2>
+            <p className="mt-0.5 text-xs text-[#cbb8a3]">
+              Adjust visual atmosphere or browse the herbalist field guide.
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1 rounded-lg bg-[#19120e] p-1">
+            <button
+              type="button"
+              onClick={() => setTab('graphics')}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                tab === 'graphics'
+                  ? 'bg-[#c97448] text-[#1a110b]'
+                  : 'text-[#d4c2ae] hover:text-[#fff5e6]'
+              }`}
+            >
+              Graphics
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('guide')}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                tab === 'guide'
+                  ? 'bg-[#c97448] text-[#1a110b]'
+                  : 'text-[#d4c2ae] hover:text-[#fff5e6]'
+              }`}
+            >
+              Field Guide
+            </button>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="max-h-[68vh] overflow-y-auto px-6 py-5">
+          {tab === 'graphics' ? (
+            <div className="space-y-5">
+              {/* Quality Presets */}
+              <div className="flex items-center justify-between gap-3 border-b border-[#8e6e53]/20 pb-4">
+                <span className="text-sm font-medium text-[#e7d6c3]">Quality Preset</span>
+                <div className="flex items-center gap-2">
+                  {(['low', 'medium', 'high'] as const).map((tier) => (
+                    <button
+                      key={tier}
+                      type="button"
+                      onClick={() => onChangeGraphics(QUALITY_PRESETS[tier])}
+                      className={`rounded-lg border px-3.5 py-1.5 text-xs font-medium capitalize transition-colors ${
+                        graphics.presetName === tier
+                          ? 'border-[#e6a845] bg-[#e6a845]/20 text-[#ffdf9e]'
+                          : 'border-[#8e6e53]/35 bg-[#1b1410] text-[#cbb8a3] hover:border-[#c97448]'
+                      }`}
+                    >
+                      {tier === 'medium' ? 'Balanced' : tier}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Shadow Quality */}
+              <div className="flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="text-sm font-medium text-[#f7efe4]">Shadows</div>
+                  <div className="text-xs text-[#b7a38f]">
+                    Soft sunlight shadows cast across the clearing and porch.
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1 rounded-lg bg-[#19120e] p-1">
+                  {(['off', 'low', 'medium', 'high'] as ShadowQuality[]).map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => updateField('shadowQuality', opt)}
+                      className={`rounded-md px-2.5 py-1 text-xs font-medium capitalize transition-colors ${
+                        graphics.shadowQuality === opt
+                          ? 'bg-[#e6a845] text-[#1a110b]'
+                          : 'text-[#cbb8a3] hover:text-white'
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Draw Distance */}
+              <div className="flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="text-sm font-medium text-[#f7efe4]">View Distance</div>
+                  <div className="text-xs text-[#b7a38f]">
+                    Controls woodland mist and distant pine tree visibility.
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1 rounded-lg bg-[#19120e] p-1">
+                  {(['near', 'medium', 'far'] as DrawDistancePreset[]).map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => updateField('drawDistance', opt)}
+                      className={`rounded-md px-2.5 py-1 text-xs font-medium capitalize transition-colors ${
+                        graphics.drawDistance === opt
+                          ? 'bg-[#e6a845] text-[#1a110b]'
+                          : 'text-[#cbb8a3] hover:text-white'
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Resolution Scale */}
+              <div className="flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="text-sm font-medium text-[#f7efe4]">Resolution Scale</div>
+                  <div className="text-xs text-[#b7a38f]">
+                    Adjust rendering crispness to match your display.
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1 rounded-lg bg-[#19120e] p-1">
+                  {([0.75, 1, 1.25] as RenderScalePreset[]).map((scale) => (
+                    <button
+                      key={scale}
+                      type="button"
+                      onClick={() => updateField('renderScale', scale)}
+                      className={`rounded-md px-2.5 py-1 font-mono text-xs font-medium tabular-nums transition-colors ${
+                        graphics.renderScale === scale
+                          ? 'bg-[#e6a845] text-[#1a110b]'
+                          : 'text-[#cbb8a3] hover:text-white'
+                      }`}
+                    >
+                      {scale}x
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Warm Glow */}
+              <div className="flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="text-sm font-medium text-[#f7efe4]">Warm Glow</div>
+                  <div className="text-xs text-[#b7a38f]">
+                    Adds a soft golden-hour bloom to lanterns, windows, and embers.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={graphics.postProcessing}
+                  onClick={() => updateField('postProcessing', !graphics.postProcessing)}
+                  className={`rounded-lg border px-4 py-1.5 text-xs font-semibold transition-colors ${
+                    graphics.postProcessing
+                      ? 'border-[#e6a845] bg-[#e6a845] text-[#1a110b]'
+                      : 'border-[#8e6e53]/40 bg-[#19120e] text-[#cbb8a3] hover:text-white'
+                  }`}
+                >
+                  {graphics.postProcessing ? 'Enabled' : 'Disabled'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-xs font-semibold tracking-wide text-[#ffdf9e]">
+                  Wild Herbs of the Clearing
+                </h3>
+                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {(Object.keys(HERB_DEFINITIONS) as HerbId[]).map((herbId) => {
+                    const h = HERB_DEFINITIONS[herbId];
+                    return (
+                      <div
+                        key={herbId}
+                        className="flex items-start gap-2.5 rounded-lg border border-[#8e6e53]/25 bg-[#1b1410] p-2.5"
+                      >
+                        <HerbIcon herbId={herbId} className="mt-0.5 h-5 w-5 shrink-0" />
+                        <div>
+                          <div className="text-xs font-semibold text-[#fff2df]">{h.name}</div>
+                          <div className="text-[11px] text-[#b7a38f]">{h.note}</div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-xs font-semibold tracking-wide text-[#ffdf9e]">
+                  Porch Tea Blends
+                </h3>
+                <div className="mt-2 space-y-2">
+                  {TEA_RECIPES.map((tea) => (
+                    <div
+                      key={tea.id}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-[#8e6e53]/25 bg-[#1b1410] px-3 py-2 text-xs"
+                    >
+                      <span className="font-medium text-[#fff2df]">{tea.name}</span>
+                      <span className="text-[#bfa993]">{tea.description}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Footer Actions */}
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#8e6e53]/25 px-6 py-4">
+          {mode === 'pause' && (
+            <>
+              <button
+                type="button"
+                onClick={onReturnTitle}
+                className="rounded-lg border border-[#8e6e53]/40 px-4 py-2 text-xs font-medium text-[#d8c6b4] transition-colors hover:bg-[#32261e]"
+              >
+                Title Screen
+              </button>
+              <button
+                type="button"
+                onClick={onRestart}
+                className="rounded-lg border border-[#8e6e53]/40 px-4 py-2 text-xs font-medium text-[#d8c6b4] transition-colors hover:bg-[#32261e]"
+              >
+                Restart
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={onResume}
+            className="rounded-lg bg-[#e6a845] px-5 py-2 text-xs font-semibold text-[#1a110b] transition-colors hover:bg-[#f2ba5e]"
+          >
+            {mode === 'pause' ? 'Resume' : 'Done'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

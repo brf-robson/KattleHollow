@@ -1,0 +1,760 @@
+import * as THREE from 'three';
+import type { HerbId, PlacementSlotId } from './types';
+import type { ProceduralTextureSet } from './textures';
+import {
+  CabinResult,
+  CampfireResult,
+  createCabinGroup,
+  createCampfireGroup,
+  createGardenBedGroup,
+  createHerbCluster,
+  createSignpostGroup,
+  createTradingStallGroup,
+  createWishingWellGroup,
+} from './models';
+import { groundHeightAt } from './worldMath';
+
+export interface HerbNode {
+  id: string;
+  herbId: HerbId;
+  mesh: THREE.Group;
+  ring: THREE.Mesh;
+  position: THREE.Vector3;
+  respawnTimer: number;
+  collected: boolean;
+}
+
+export interface WorldHandles {
+  cabin: CabinResult;
+  campfire: CampfireResult;
+  herbNodes: HerbNode[];
+  placementSlots: Record<PlacementSlotId, THREE.Group>;
+  placementMarkers: Record<PlacementSlotId, THREE.Mesh>;
+  placementSlotPositions: Record<PlacementSlotId, THREE.Vector3>;
+  storeStallPos: THREE.Vector3;
+  creekUniforms: { uTime: { value: number } };
+  clouds: THREE.Group;
+  treeTrunks: THREE.InstancedMesh;
+  treeCrownsLower: THREE.InstancedMesh;
+  treeCrownsMid: THREE.InstancedMesh;
+  treeCrownsUpper: THREE.InstancedMesh;
+  birchTrunks: THREE.InstancedMesh;
+  birchCanopies: THREE.InstancedMesh;
+  totalTreeCount: number;
+  totalBirchCount: number;
+  dispose: () => void;
+}
+
+const HERB_SPAWNS: { id: string; herbId: HerbId; x: number; z: number }[] = [
+  { id: 'cham_1', herbId: 'chamomile', x: 3.4, z: 2.2 },
+  { id: 'cham_2', herbId: 'chamomile', x: 4.8, z: -0.6 },
+  { id: 'cham_3', herbId: 'chamomile', x: -3.2, z: 5.4 },
+  { id: 'rose_1', herbId: 'rosehip', x: 10.1, z: -4.8 },
+  { id: 'rose_2', herbId: 'rosehip', x: -8.2, z: -6.1 },
+  { id: 'rose_3', herbId: 'rosehip', x: 11.4, z: 6.2 },
+  { id: 'mint_1', herbId: 'mint', x: -8.6, z: 2.5 },
+  { id: 'mint_2', herbId: 'mint', x: -9.4, z: -1.4 },
+  { id: 'mint_3', herbId: 'mint', x: -8.8, z: 7.4 },
+  { id: 'lav_1', herbId: 'lavender', x: 13.6, z: -0.5 },
+  { id: 'lav_2', herbId: 'lavender', x: 1.8, z: 10.6 },
+  { id: 'lav_3', herbId: 'lavender', x: -5.4, z: 11.8 },
+];
+
+export function buildCozyWorld(
+  scene: THREE.Scene,
+  textures: ProceduralTextureSet,
+): WorldHandles {
+  const disposableGeos: THREE.BufferGeometry[] = [];
+  const disposableMats: THREE.Material[] = [];
+
+  // 0. Golden-hour Twilight Gradient Sky Dome + Glowing Sun Halo + Soft Drifting Clouds
+  const skyGeo = new THREE.SphereGeometry(118, 24, 16);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uHorizon: { value: new THREE.Color(0xf0c997) },
+      uMid: { value: new THREE.Color(0xdca082) },
+      uZenith: { value: new THREE.Color(0x6c8bb5) },
+    },
+    vertexShader: `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uHorizon;
+      uniform vec3 uMid;
+      uniform vec3 uZenith;
+      varying vec3 vWorldPos;
+      void main() {
+        float h = clamp(normalize(vWorldPos).y, 0.0, 1.0);
+        vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.24, h));
+        col = mix(col, uZenith, smoothstep(0.18, 0.78, h));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const skyDome = new THREE.Mesh(skyGeo, skyMat);
+  scene.add(skyDome);
+  disposableGeos.push(skyGeo);
+  disposableMats.push(skyMat);
+
+  // Soft golden sun disc & halo on the western sky
+  const sunSprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: textures.glowHalo,
+      color: 0xffe5a8,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    }),
+  );
+  sunSprite.position.set(-55, 24, -46);
+  sunSprite.scale.set(36, 36, 1);
+  scene.add(sunSprite);
+  disposableMats.push(sunSprite.material);
+
+  // Low-poly puffy clouds
+  const clouds = new THREE.Group();
+  const cloudMat = new THREE.MeshStandardMaterial({
+    color: 0xfbe9d4,
+    emissive: 0xeeb98c,
+    emissiveIntensity: 0.22,
+    roughness: 0.95,
+    metalness: 0,
+    fog: false,
+  });
+  const puffGeo = new THREE.IcosahedronGeometry(1, 1);
+  disposableGeos.push(puffGeo);
+  disposableMats.push(cloudMat);
+
+  const cloudSeeds: [number, number, number, number][] = [
+    [-28, 22, -38, 2.4],
+    [12, 26, -46, 2.8],
+    [38, 21, -24, 2.0],
+    [-42, 24, 14, 2.5],
+    [28, 25, 34, 2.2],
+    [-12, 27, 42, 2.6],
+  ];
+  for (const [cx, cy, cz, cs] of cloudSeeds) {
+    const cg = new THREE.Group();
+    cg.position.set(cx, cy, cz);
+    const offsets: [number, number, number, number][] = [
+      [0, 0, 0, 1.35],
+      [-1.3, -0.25, 0.2, 0.95],
+      [1.35, -0.2, -0.15, 1.05],
+      [0.4, 0.45, 0.1, 0.85],
+    ];
+    for (const [ox, oy, oz, r] of offsets) {
+      const puff = new THREE.Mesh(puffGeo, cloudMat);
+      puff.position.set(ox * cs, oy * cs, oz * cs);
+      puff.scale.set(r * cs * 1.25, r * cs * 0.78, r * cs);
+      cg.add(puff);
+    }
+    clouds.add(cg);
+  }
+  scene.add(clouds);
+
+  // 1. Hand-painted vertex-colored meadow terrain with subtle micro-bump
+  const terrainGeo = new THREE.PlaneGeometry(148, 148, 84, 84);
+  terrainGeo.rotateX(-Math.PI / 2);
+  const posAttr = terrainGeo.attributes.position;
+  const colors = new Float32Array(posAttr.count * 3);
+  const cTmp = new THREE.Color();
+
+  for (let i = 0; i < posAttr.count; i++) {
+    const x = posAttr.getX(i);
+    const z = posAttr.getZ(i);
+    const y = groundHeightAt(x, z);
+    posAttr.setY(i, y);
+
+    const creekCenter = -11.5 + Math.sin(z * 0.14) * 1.8;
+    const creekDist = Math.abs(x - creekCenter);
+    const distPathCabinToFire = pointToSegmentDist(x, z, 0, -2.0, 7.2, 3.4);
+    const distPathCabinToStore = pointToSegmentDist(x, z, 0, -2.0, 6.2, -3.5);
+    const distPathYard = pointToSegmentDist(x, z, 0, -2.0, -8.5, 1.5);
+    const onPath = Math.min(distPathCabinToFire, distPathCabinToStore, distPathYard);
+
+    if (creekDist < 2.3) {
+      cTmp.setHex(0x9a896e);
+    } else if (onPath < 1.38) {
+      cTmp.setHex(0xb4946a);
+    } else if (y > 1.0) {
+      cTmp.setHex(0x526e45);
+    } else {
+      const patch = Math.sin(x * 0.32) * Math.cos(z * 0.32);
+      cTmp.setHex(patch > 0.15 ? 0x7e9a58 : 0x6c884d);
+    }
+    colors[i * 3] = cTmp.r;
+    colors[i * 3 + 1] = cTmp.g;
+    colors[i * 3 + 2] = cTmp.b;
+  }
+
+  terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  terrainGeo.computeVertexNormals();
+  disposableGeos.push(terrainGeo);
+
+  const terrainMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: textures.meadowAlbedo,
+    bumpMap: textures.meadowBump,
+    bumpScale: 0.025,
+    vertexColors: true,
+    roughness: 0.94,
+    metalness: 0.0,
+  });
+  disposableMats.push(terrainMat);
+
+  const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+  terrainMesh.receiveShadow = true;
+  scene.add(terrainMesh);
+
+  // 2. Stylized shallow woodland creek + Wooden Footbridge + Stone Bridge Lanterns
+  const creekGeo = new THREE.PlaneGeometry(3.3, 120, 8, 60);
+  creekGeo.rotateX(-Math.PI / 2);
+  const cPos = creekGeo.attributes.position;
+  for (let i = 0; i < cPos.count; i++) {
+    const localX = cPos.getX(i);
+    const z = cPos.getZ(i);
+    const curveX = -11.5 + Math.sin(z * 0.14) * 1.8;
+    cPos.setX(i, localX + curveX);
+    cPos.setY(i, -0.2);
+  }
+  creekGeo.computeVertexNormals();
+  disposableGeos.push(creekGeo);
+
+  const creekUniforms = { uTime: { value: 0 } };
+  const creekMat = new THREE.MeshStandardMaterial({
+    color: 0x62a4ad,
+    roughness: 0.14,
+    metalness: 0.18,
+    transparent: true,
+    opacity: 0.85,
+  });
+  creekMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = creekUniforms.uTime;
+    shader.vertexShader = `uniform float uTime;\n${shader.vertexShader}`.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      transformed.y += sin(transformed.z * 1.4 + uTime * 2.2) * 0.026;`,
+    );
+  };
+  disposableMats.push(creekMat);
+
+  const creekMesh = new THREE.Mesh(creekGeo, creekMat);
+  creekMesh.receiveShadow = true;
+  scene.add(creekMesh);
+
+  const bridgeGroup = new THREE.Group();
+  const bridgeCenterX = -11.5 + Math.sin(1.5 * 0.14) * 1.8;
+  bridgeGroup.position.set(bridgeCenterX, -0.02, 1.5);
+  const bridgeWoodMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: textures.woodAlbedo,
+    roughness: 0.8,
+  });
+  const bridgeDarkMat = new THREE.MeshStandardMaterial({ color: 0x523625, roughness: 0.85 });
+  disposableMats.push(bridgeWoodMat, bridgeDarkMat);
+
+  const plankGeo = new THREE.BoxGeometry(0.45, 0.08, 1.65);
+  disposableGeos.push(plankGeo);
+  for (let i = -4; i <= 4; i++) {
+    const arch = Math.cos((i / 4) * 1.1) * 0.2;
+    const plank = new THREE.Mesh(plankGeo, bridgeWoodMat);
+    plank.position.set(i * 0.48, arch, 0);
+    plank.rotation.z = -(i / 4) * 0.09;
+    plank.castShadow = true;
+    plank.receiveShadow = true;
+    bridgeGroup.add(plank);
+  }
+  const postGeo = new THREE.BoxGeometry(0.14, 0.82, 0.14);
+  disposableGeos.push(postGeo);
+  for (const bx of [-1.85, 1.85]) {
+    for (const bz of [-0.75, 0.75]) {
+      const p = new THREE.Mesh(postGeo, bridgeDarkMat);
+      p.position.set(bx, 0.34, bz);
+      p.castShadow = true;
+      bridgeGroup.add(p);
+    }
+  }
+  const railGeo = new THREE.BoxGeometry(3.85, 0.08, 0.08);
+  disposableGeos.push(railGeo);
+  for (const bz of [-0.75, 0.75]) {
+    const r = new THREE.Mesh(railGeo, bridgeDarkMat);
+    r.position.set(0, 0.7, bz);
+    bridgeGroup.add(r);
+  }
+  scene.add(bridgeGroup);
+
+  // Carved stone lanterns flanking the wooden footbridge
+  const stoneMat = new THREE.MeshStandardMaterial({
+    color: 0x8f887d,
+    bumpMap: textures.stoneBump,
+    bumpScale: 0.035,
+    roughness: 0.88,
+  });
+  const lanternGlowMat = new THREE.MeshStandardMaterial({
+    color: 0xffe09c,
+    emissive: 0xffa73d,
+    emissiveIntensity: 1.35,
+    roughness: 0.3,
+  });
+  const lanternBaseGeo = new THREE.CylinderGeometry(0.18, 0.24, 0.56, 8);
+  const lanternCoreGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22);
+  const lanternCapGeo = new THREE.ConeGeometry(0.28, 0.18, 6);
+  disposableGeos.push(lanternBaseGeo, lanternCoreGeo, lanternCapGeo);
+  disposableMats.push(stoneMat, lanternGlowMat);
+
+  const bridgeLanternSpots: [number, number][] = [
+    [bridgeCenterX + 2.2, 0.3],
+    [bridgeCenterX - 2.2, 2.7],
+  ];
+  for (const [lx, lz] of bridgeLanternSpots) {
+    const gy = groundHeightAt(lx, lz);
+    const lg = new THREE.Group();
+    lg.position.set(lx, gy, lz);
+    const lBase = new THREE.Mesh(lanternBaseGeo, stoneMat);
+    lBase.position.y = 0.28;
+    lBase.castShadow = true;
+    const lCore = new THREE.Mesh(lanternCoreGeo, lanternGlowMat);
+    lCore.position.y = 0.67;
+    const lCap = new THREE.Mesh(lanternCapGeo, stoneMat);
+    lCap.position.y = 0.86;
+    lg.add(lBase, lCore, lCap);
+    scene.add(lg);
+  }
+
+  // 3. Woodland Cabin, Campfire, Trading Stall, Wishing Well, Garden Bed & Signpost
+  const cabin = createCabinGroup(textures);
+  scene.add(cabin.group);
+
+  const campfire = createCampfireGroup(textures);
+  scene.add(campfire.group);
+
+  const tradingStall = createTradingStallGroup(textures);
+  scene.add(tradingStall.group);
+
+  const wishingWell = createWishingWellGroup(textures);
+  scene.add(wishingWell);
+
+  const gardenBed = createGardenBedGroup(textures);
+  scene.add(gardenBed);
+
+  const signpost = createSignpostGroup();
+  scene.add(signpost);
+
+  // 4. Instanced 3-Tier Pine Grove + Warm Autumn Birch Trees
+  const treeCoords: { x: number; z: number; scale: number; tint: number }[] = [];
+  const birchCoords: { x: number; z: number; scale: number; tint: number }[] = [];
+  for (let i = 0; i < 72; i++) {
+    const angle = (i / 72) * Math.PI * 2 + (i % 3) * 0.05;
+    const ringRadius = 21 + (i % 4) * 6.5 + Math.sin(i * 2.3) * 2.2;
+    const x = Math.cos(angle) * ringRadius;
+    const z = Math.sin(angle) * ringRadius;
+    if (x < -14 && z > 12 && z < 24) continue;
+
+    if (i % 4 === 1) {
+      birchCoords.push({
+        x,
+        z,
+        scale: 0.88 + ((i * 29) % 26) / 100,
+        tint: i % 8 === 1 ? 0xe6a84c : 0xd98448,
+      });
+    } else {
+      treeCoords.push({
+        x,
+        z,
+        scale: 0.86 + ((i * 37) % 30) / 100,
+        tint: i % 3 === 0 ? 0x456944 : i % 3 === 1 ? 0x54784a : 0x3b5c40,
+      });
+    }
+  }
+
+  const totalTreeCount = treeCoords.length;
+  const trunkGeo = new THREE.CylinderGeometry(0.22, 0.36, 2.3, 7);
+  trunkGeo.translate(0, 1.15, 0);
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5d402c, roughness: 0.92 });
+  const treeTrunks = new THREE.InstancedMesh(trunkGeo, trunkMat, totalTreeCount);
+  treeTrunks.castShadow = true;
+
+  const crownLowerGeo = new THREE.ConeGeometry(1.9, 2.8, 8);
+  crownLowerGeo.translate(0, 2.9, 0);
+  const crownMidGeo = new THREE.ConeGeometry(1.5, 2.4, 8);
+  crownMidGeo.translate(0, 4.35, 0);
+  const crownUpperGeo = new THREE.ConeGeometry(1.05, 2.1, 8);
+  crownUpperGeo.translate(0, 5.7, 0);
+  const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86 });
+
+  const treeCrownsLower = new THREE.InstancedMesh(crownLowerGeo, crownMat, totalTreeCount);
+  const treeCrownsMid = new THREE.InstancedMesh(crownMidGeo, crownMat, totalTreeCount);
+  const treeCrownsUpper = new THREE.InstancedMesh(crownUpperGeo, crownMat, totalTreeCount);
+  treeCrownsLower.castShadow = true;
+  treeCrownsMid.castShadow = true;
+  treeCrownsUpper.castShadow = true;
+
+  disposableGeos.push(trunkGeo, crownLowerGeo, crownMidGeo, crownUpperGeo);
+  disposableMats.push(trunkMat, crownMat);
+
+  const dummy = new THREE.Object3D();
+  const col = new THREE.Color();
+  treeCoords.forEach((t, idx) => {
+    const gy = groundHeightAt(t.x, t.z);
+    dummy.position.set(t.x, gy - 0.1, t.z);
+    dummy.rotation.set(0, idx * 0.7, 0);
+    dummy.scale.setScalar(t.scale);
+    dummy.updateMatrix();
+    treeTrunks.setMatrixAt(idx, dummy.matrix);
+    treeCrownsLower.setMatrixAt(idx, dummy.matrix);
+    treeCrownsMid.setMatrixAt(idx, dummy.matrix);
+    treeCrownsUpper.setMatrixAt(idx, dummy.matrix);
+    col.setHex(t.tint);
+    treeCrownsLower.setColorAt(idx, col);
+    treeCrownsMid.setColorAt(idx, col.clone().offsetHSL(0, 0, 0.03));
+    treeCrownsUpper.setColorAt(idx, col.clone().offsetHSL(0, 0, 0.06));
+  });
+  [treeTrunks, treeCrownsLower, treeCrownsMid, treeCrownsUpper].forEach((im) => {
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.computeBoundingSphere();
+  });
+  scene.add(treeTrunks, treeCrownsLower, treeCrownsMid, treeCrownsUpper);
+
+  const totalBirchCount = birchCoords.length;
+  const birchTrunkGeo = new THREE.CylinderGeometry(0.14, 0.22, 2.8, 7);
+  birchTrunkGeo.translate(0, 1.4, 0);
+  const birchTrunkMat = new THREE.MeshStandardMaterial({ color: 0xe6ddd0, roughness: 0.85 });
+  const birchCanopyGeo = new THREE.DodecahedronGeometry(1.55, 1);
+  birchCanopyGeo.translate(0, 3.65, 0);
+  const birchCanopyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.84 });
+
+  const birchTrunks = new THREE.InstancedMesh(birchTrunkGeo, birchTrunkMat, totalBirchCount);
+  const birchCanopies = new THREE.InstancedMesh(birchCanopyGeo, birchCanopyMat, totalBirchCount);
+  birchTrunks.castShadow = true;
+  birchCanopies.castShadow = true;
+  disposableGeos.push(birchTrunkGeo, birchCanopyGeo);
+  disposableMats.push(birchTrunkMat, birchCanopyMat);
+
+  birchCoords.forEach((b, idx) => {
+    const gy = groundHeightAt(b.x, b.z);
+    dummy.position.set(b.x, gy - 0.08, b.z);
+    dummy.rotation.set(0, idx * 1.1, 0);
+    dummy.scale.set(b.scale, b.scale * 1.08, b.scale);
+    dummy.updateMatrix();
+    birchTrunks.setMatrixAt(idx, dummy.matrix);
+    birchCanopies.setMatrixAt(idx, dummy.matrix);
+    birchCanopies.setColorAt(idx, col.setHex(b.tint));
+  });
+  birchTrunks.instanceMatrix.needsUpdate = true;
+  birchCanopies.instanceMatrix.needsUpdate = true;
+  if (birchCanopies.instanceColor) birchCanopies.instanceColor.needsUpdate = true;
+  birchTrunks.computeBoundingSphere();
+  birchCanopies.computeBoundingSphere();
+  scene.add(birchTrunks, birchCanopies);
+
+  // 5. Swaying Instanced Meadow Grass Tufts + Vibrant Wildflowers (2 instanced draw calls)
+  const grassCount = 240;
+  const grassGeo = new THREE.ConeGeometry(0.08, 0.34, 4);
+  grassGeo.translate(0, 0.17, 0);
+  const grassMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.9,
+    metalness: 0,
+  });
+  grassMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = creekUniforms.uTime;
+    shader.vertexShader = `uniform float uTime;\n${shader.vertexShader}`.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      float sway = sin(uTime * 1.8 + position.x * 2.0 + float(gl_InstanceID) * 0.7) * 0.06;
+      transformed.x += sway * position.y;`,
+    );
+  };
+  const grassInst = new THREE.InstancedMesh(grassGeo, grassMat, grassCount);
+  disposableGeos.push(grassGeo);
+  disposableMats.push(grassMat);
+
+  const foliageKeepOutZones: [number, number, number][] = [
+    [4.4, 2.8, 1.15],   // yard_garden plinth
+    [-7.2, 0.2, 1.15],  // yard_creek plinth
+    [4.6, 5.4, 1.15],   // yard_hearth plinth
+    [6.4, -4.2, 1.8],   // trading stall
+    [-6.4, -4.2, 1.6],  // wishing well
+    [6.2, 0.2, 1.5],    // garden bed
+    [7.4, 3.6, 1.8],    // campfire
+    [-2.4, 1.6, 0.9],   // signpost
+  ];
+  const isClearForFoliage = (fx: number, fz: number): boolean => {
+    if (fx > -5.5 && fx < 5.5 && fz > -12.5 && fz < -1.8) return false;
+    const creekCenter = -11.5 + Math.sin(fz * 0.14) * 1.8;
+    if (Math.abs(fx - creekCenter) < 2.4) return false;
+    for (const [kx, kz, kr] of foliageKeepOutZones) {
+      if (Math.hypot(fx - kx, fz - kz) < kr) return false;
+    }
+    return true;
+  };
+
+  let placedGrass = 0;
+  for (let i = 0; i < 420 && placedGrass < grassCount; i++) {
+    const a = (i * 2.39996) % (Math.PI * 2);
+    const r = 3.5 + ((i * 19.3) % 21);
+    const gx = Math.cos(a) * r;
+    const gz = Math.sin(a) * r;
+    if (!isClearForFoliage(gx, gz)) continue;
+
+    const gy = groundHeightAt(gx, gz);
+    dummy.position.set(gx, gy - 0.02, gz);
+    dummy.rotation.set(0, i * 0.9, 0);
+    dummy.scale.set(0.8 + (i % 5) * 0.12, 0.75 + (i % 4) * 0.2, 0.8 + (i % 5) * 0.12);
+    dummy.updateMatrix();
+    grassInst.setMatrixAt(placedGrass, dummy.matrix);
+    grassInst.setColorAt(
+      placedGrass,
+      col.setHex(i % 3 === 0 ? 0x6c8d4f : i % 3 === 1 ? 0x82a35c : 0x5f7d46),
+    );
+    placedGrass++;
+  }
+  grassInst.count = placedGrass;
+  grassInst.instanceMatrix.needsUpdate = true;
+  if (grassInst.instanceColor) grassInst.instanceColor.needsUpdate = true;
+  grassInst.computeBoundingSphere();
+  scene.add(grassInst);
+
+  // Wildflower blossoms dotted across meadow clearing
+  const flowerCount = 110;
+  const flowerGeo = new THREE.DodecahedronGeometry(0.085, 0);
+  flowerGeo.translate(0, 0.2, 0);
+  const flowerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65 });
+  const flowerInst = new THREE.InstancedMesh(flowerGeo, flowerMat, flowerCount);
+  disposableGeos.push(flowerGeo);
+  disposableMats.push(flowerMat);
+  const flowerPalette = [0xf7cf5c, 0xf08c65, 0xb59ae0, 0xfdf1d6];
+
+  let placedFlowers = 0;
+  for (let i = 0; i < 260 && placedFlowers < flowerCount; i++) {
+    const a = (i * 2.39996 + 0.8) % (Math.PI * 2);
+    const r = 4.2 + ((i * 13.7) % 18.5);
+    const fx = Math.cos(a) * r;
+    const fz = Math.sin(a) * r;
+    if (!isClearForFoliage(fx, fz)) continue;
+
+    const fy = groundHeightAt(fx, fz);
+    dummy.position.set(fx, fy, fz);
+    dummy.rotation.set(0, i * 1.3, 0);
+    dummy.scale.setScalar(0.85 + (i % 4) * 0.14);
+    dummy.updateMatrix();
+    flowerInst.setMatrixAt(placedFlowers, dummy.matrix);
+    flowerInst.setColorAt(placedFlowers, col.setHex(flowerPalette[i % flowerPalette.length]));
+    placedFlowers++;
+  }
+  flowerInst.count = placedFlowers;
+  flowerInst.instanceMatrix.needsUpdate = true;
+  if (flowerInst.instanceColor) flowerInst.instanceColor.needsUpdate = true;
+  flowerInst.computeBoundingSphere();
+  scene.add(flowerInst);
+
+  // Decorative perimeter boulders + mossy fallen logs + scarlet mushrooms
+  const rockGeo = new THREE.DodecahedronGeometry(1.05, 0);
+  const rockCoords: [number, number, number][] = [
+    [-9.5, -7.5, 1.15],
+    [11.2, -6.4, 1.3],
+    [12.6, 7.2, 1.1],
+    [-13.8, 6.4, 1.2],
+  ];
+  disposableGeos.push(rockGeo);
+  for (const [rx, rz, rs] of rockCoords) {
+    const rock = new THREE.Mesh(rockGeo, stoneMat);
+    rock.position.set(rx, groundHeightAt(rx, rz) + 0.4 * rs, rz);
+    rock.scale.set(rs, rs * 0.72, rs * 0.9);
+    rock.rotation.set(0.2, rx, 0.15);
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    scene.add(rock);
+  }
+
+  const fallenLogGeo = new THREE.CylinderGeometry(0.18, 0.22, 2.2, 8);
+  const shroomStemGeo = new THREE.CylinderGeometry(0.035, 0.045, 0.18, 6);
+  const shroomCapGeo = new THREE.SphereGeometry(0.11, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55);
+  const shroomStemMat = new THREE.MeshStandardMaterial({ color: 0xf4ead8, roughness: 0.85 });
+  const shroomCapMat = new THREE.MeshStandardMaterial({ color: 0xd95843, roughness: 0.65 });
+  disposableGeos.push(fallenLogGeo, shroomStemGeo, shroomCapGeo);
+  disposableMats.push(shroomStemMat, shroomCapMat);
+
+  const logSpots: [number, number, number][] = [
+    [-15.2, -3.5, 0.4],
+    [13.4, 3.2, -0.7],
+    [-4.2, 14.5, 1.1],
+  ];
+  for (const [lx, lz, rot] of logSpots) {
+    const gy = groundHeightAt(lx, lz);
+    const log = new THREE.Mesh(fallenLogGeo, trunkMat);
+    log.position.set(lx, gy + 0.15, lz);
+    log.rotation.z = Math.PI / 2;
+    log.rotation.y = rot;
+    log.castShadow = true;
+    scene.add(log);
+
+    for (let m = 0; m < 2; m++) {
+      const mx = lx + (m === 0 ? -0.35 : 0.35);
+      const mz = lz + (m === 0 ? 0.3 : -0.25);
+      const my = groundHeightAt(mx, mz);
+      const st = new THREE.Mesh(shroomStemGeo, shroomStemMat);
+      st.position.set(mx, my + 0.09, mz);
+      const cp = new THREE.Mesh(shroomCapGeo, shroomCapMat);
+      cp.position.set(mx, my + 0.18, mz);
+      scene.add(st, cp);
+    }
+  }
+
+  // 6. Gatherable Herb Nodes
+  const ringGeo = new THREE.RingGeometry(0.42, 0.52, 20);
+  ringGeo.rotateX(-Math.PI / 2);
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: 0xffdf8d,
+    transparent: true,
+    opacity: 0.0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  disposableGeos.push(ringGeo);
+  disposableMats.push(ringMat);
+
+  const herbNodes: HerbNode[] = HERB_SPAWNS.map((spawn) => {
+    const gy = groundHeightAt(spawn.x, spawn.z);
+    const mesh = createHerbCluster(spawn.herbId);
+    mesh.position.set(spawn.x, gy, spawn.z);
+    scene.add(mesh);
+
+    const ring = new THREE.Mesh(ringGeo, ringMat.clone());
+    ring.position.set(spawn.x, gy + 0.03, spawn.z);
+    scene.add(ring);
+
+    return {
+      id: spawn.id,
+      herbId: spawn.herbId,
+      mesh,
+      ring,
+      position: new THREE.Vector3(spawn.x, gy, spawn.z),
+      respawnTimer: 0,
+      collected: false,
+    };
+  });
+
+  // 7. 6 Artifact Placement Slots (3 Porch + 3 Yard Stone Plinths)
+  const yardPlinthGeo = new THREE.CylinderGeometry(0.55, 0.62, 0.1, 12);
+  disposableGeos.push(yardPlinthGeo);
+
+  const yardCoords: Record<'yard_garden' | 'yard_creek' | 'yard_hearth', [number, number]> = {
+    yard_garden: [4.4, 2.8],
+    yard_creek: [-7.2, 0.2],
+    yard_hearth: [4.6, 5.4],
+  };
+
+  const placementSlotPositions: Record<PlacementSlotId, THREE.Vector3> = {
+    porch_left: cabin.porchSlotPositions.porch_left.clone(),
+    porch_center: cabin.porchSlotPositions.porch_center.clone(),
+    porch_right: cabin.porchSlotPositions.porch_right.clone(),
+    yard_garden: new THREE.Vector3(
+      yardCoords.yard_garden[0],
+      groundHeightAt(yardCoords.yard_garden[0], yardCoords.yard_garden[1]) + 0.1,
+      yardCoords.yard_garden[1],
+    ),
+    yard_creek: new THREE.Vector3(
+      yardCoords.yard_creek[0],
+      groundHeightAt(yardCoords.yard_creek[0], yardCoords.yard_creek[1]) + 0.1,
+      yardCoords.yard_creek[1],
+    ),
+    yard_hearth: new THREE.Vector3(
+      yardCoords.yard_hearth[0],
+      groundHeightAt(yardCoords.yard_hearth[0], yardCoords.yard_hearth[1]) + 0.1,
+      yardCoords.yard_hearth[1],
+    ),
+  };
+
+  (['yard_garden', 'yard_creek', 'yard_hearth'] as const).forEach((yardKey) => {
+    const pos = placementSlotPositions[yardKey];
+    const plinth = new THREE.Mesh(yardPlinthGeo, stoneMat);
+    plinth.position.set(pos.x, pos.y - 0.05, pos.z);
+    plinth.receiveShadow = true;
+    plinth.castShadow = true;
+    scene.add(plinth);
+  });
+
+  const slotMarkerGeo = new THREE.RingGeometry(0.32, 0.4, 18);
+  slotMarkerGeo.rotateX(-Math.PI / 2);
+  disposableGeos.push(slotMarkerGeo);
+
+  const placementSlots = {} as Record<PlacementSlotId, THREE.Group>;
+  const placementMarkers = {} as Record<PlacementSlotId, THREE.Mesh>;
+
+  (Object.keys(placementSlotPositions) as PlacementSlotId[]).forEach((slotId) => {
+    const pos = placementSlotPositions[slotId];
+    const slotGroup = new THREE.Group();
+    slotGroup.position.copy(pos);
+    scene.add(slotGroup);
+    placementSlots[slotId] = slotGroup;
+
+    const markerMat = new THREE.MeshBasicMaterial({
+      color: 0xf4cc7a,
+      transparent: true,
+      opacity: 0.46,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    disposableMats.push(markerMat);
+
+    const marker = new THREE.Mesh(slotMarkerGeo, markerMat);
+    marker.position.set(pos.x, pos.y + 0.03, pos.z);
+    scene.add(marker);
+    placementMarkers[slotId] = marker;
+  });
+
+  return {
+    cabin,
+    campfire,
+    herbNodes,
+    placementSlots,
+    placementMarkers,
+    placementSlotPositions,
+    storeStallPos: tradingStall.position,
+    creekUniforms,
+    clouds,
+    treeTrunks,
+    treeCrownsLower,
+    treeCrownsMid,
+    treeCrownsUpper,
+    birchTrunks,
+    birchCanopies,
+    totalTreeCount,
+    totalBirchCount,
+    dispose: () => {
+      disposableGeos.forEach((g) => g.dispose());
+      disposableMats.forEach((m) => m.dispose());
+    },
+  };
+}
+
+function pointToSegmentDist(
+  px: number,
+  pz: number,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+): number {
+  const vx = bx - ax;
+  const vz = bz - az;
+  const wx = px - ax;
+  const wz = pz - az;
+  const lenSq = vx * vx + vz * vz;
+  const t = lenSq > 0 ? Math.max(0, Math.min(1, (wx * vx + wz * vz) / lenSq)) : 0;
+  const cx = ax + t * vx;
+  const cz = az + t * vz;
+  return Math.hypot(px - cx, pz - cz);
+}

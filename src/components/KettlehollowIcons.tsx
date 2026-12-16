@@ -1,0 +1,127 @@
+import type { HerbId } from '../game/types';
+
+export function KettlehollowTitleLockup() {
+  return (
+    <svg
+      viewBox="0 0 380 120"
+      className="h-auto w-[min(360px,82vw)] drop-shadow-[0_4px_16px_rgba(20,12,8,0.55)]"
+      role="img"
+      aria-label="Kettlehollow"
+    >
+      {/* Kettle silhouette emblem */}
+      <g transform="translate(8, 18)">
+        <path
+          d="M16 32 C16 20, 44 20, 44 32 L47 48 C47 56, 13 56, 13 48 Z"
+          fill="#d9824c"
+          stroke="#2b1b12"
+          strokeWidth="2.5"
+        />
+        <path
+          d="M21 23 C21 12, 39 12, 39 23"
+          fill="none"
+          stroke="#f5dec0"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M45 36 C53 33, 55 25, 57 22"
+          fill="none"
+          stroke="#d9824c"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+        />
+        <ellipse cx="30" cy="24" rx="10" ry="3" fill="#f0b67f" stroke="#2b1b12" strokeWidth="1.8" />
+        {/* Warm steam curls */}
+        <path
+          d="M27 10 C25 5, 31 3, 29 -2 M35 12 C33 7, 39 5, 37 0"
+          fill="none"
+          stroke="#fde8c8"
+          strokeWidth="2"
+          strokeLinecap="round"
+          opacity="0.85"
+        />
+      </g>
+
+      {/* Storybook display wordmark */}
+      <text
+        x="76"
+        y="62"
+        fill="#fff5e6"
+        stroke="#271911"
+        strokeWidth="5"
+        paintOrder="stroke fill"
+        style={{
+          fontFamily: '"Fraunces", Georgia, serif',
+          fontSize: '42px',
+          fontWeight: 700,
+          letterSpacing: '-0.02em',
+        }}
+      >
+        Kettlehollow
+      </text>
+      <text
+        x="78"
+        y="88"
+        fill="#f3dcc0"
+        stroke="#271911"
+        strokeWidth="3"
+        paintOrder="stroke fill"
+        style={{
+          fontFamily: '"Plus Jakarta Sans", sans-serif',
+          fontSize: '14px',
+          fontWeight: 500,
+          letterSpacing: '0.06em',
+        }}
+      >
+        WOODLAND CABIN · HERBAL HEARTH
+      </text>
+    </svg>
+  );
+}
+
+export function HerbIcon({ herbId, className = 'w-5 h-5' }: { herbId: HerbId; className?: string }) {
+  if (herbId === 'chamomile') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+        <path d="M12 20V11" stroke="#3c5e36" strokeWidth="2.2" strokeLinecap="round" />
+        <circle cx="12" cy="8" r="5" fill="#f7cf60" stroke="#2d1f14" strokeWidth="1.5" />
+        <circle cx="12" cy="8" r="2.1" fill="#d97b29" />
+      </svg>
+    );
+  }
+  if (herbId === 'mint') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+        <path d="M12 20V7" stroke="#2d4c32" strokeWidth="2" strokeLinecap="round" />
+        <path
+          d="M12 13 C6 13, 5 7, 11 6 C12 9, 12 11, 12 13 Z"
+          fill="#7fc991"
+          stroke="#213825"
+          strokeWidth="1.4"
+        />
+        <path
+          d="M12 11 C18 11, 19 5, 13 4 C12 7, 12 9, 12 11 Z"
+          fill="#98dfa8"
+          stroke="#213825"
+          strokeWidth="1.4"
+        />
+      </svg>
+    );
+  }
+  if (herbId === 'lavender') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+        <path d="M12 21V9" stroke="#3f5d39" strokeWidth="2" strokeLinecap="round" />
+        <ellipse cx="12" cy="7.5" rx="3.2" ry="4.8" fill="#a88cd9" stroke="#2b1e3d" strokeWidth="1.5" />
+        <circle cx="12" cy="5.5" r="1.4" fill="#d2c0f2" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path d="M12 20V11" stroke="#475c35" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="9.5" cy="9.5" r="3.4" fill="#dc6a50" stroke="#2f1712" strokeWidth="1.4" />
+      <circle cx="14.5" cy="8" r="3.2" fill="#e57f65" stroke="#2f1712" strokeWidth="1.4" />
+    </svg>
+  );
+}

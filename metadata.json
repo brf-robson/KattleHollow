@@ -1,0 +1,6 @@
+{
+  "name": "Kettlehollow",
+  "description": "Explore a sunlit woodland clearing, gather wild herbs, brew soothing teas, and decorate a cozy cabin porch.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

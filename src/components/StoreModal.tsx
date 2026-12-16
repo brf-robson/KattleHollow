@@ -1,0 +1,171 @@
+import { useState } from 'react';
+import { Coins } from 'lucide-react';
+import type { ArtifactId, CozyProgressState, HerbId } from '../game/types';
+import { ARTIFACT_ITEMS, HERB_DEFINITIONS } from '../game/cozyLoop';
+import { HerbIcon } from './KettlehollowIcons';
+
+interface StoreModalProps {
+  progress: CozyProgressState;
+  onBuyArtifact: (artifactId: ArtifactId) => void;
+  onSellHerb: (herbId: HerbId) => void;
+  onClose: () => void;
+}
+
+export function StoreModal({
+  progress,
+  onBuyArtifact,
+  onSellHerb,
+  onClose,
+}: StoreModalProps) {
+  const [tab, setTab] = useState<'buy' | 'sell'>('buy');
+
+  const storeItems = (Object.keys(ARTIFACT_ITEMS) as ArtifactId[]).filter(
+    (id) => ARTIFACT_ITEMS[id].storePrice !== null,
+  );
+
+  return (
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#18120e]/70 p-4 pointer-events-auto">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Woodland Market Store"
+        className="w-full max-w-xl rounded-xl border border-[#9e7756]/45 bg-[#241b15] text-[#f7efe4] shadow-2xl"
+      >
+        <div className="flex items-center justify-between gap-4 border-b border-[#8e6e53]/25 px-6 py-4">
+          <div>
+            <h2
+              className="text-xl font-semibold text-[#fff4e4]"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              Woodland Market
+            </h2>
+            <p className="text-xs text-[#cbb8a3]">
+              Trade herbs for Acorn Coins and buy new yard artifacts.
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 rounded-lg border border-[#e6a845]/45 bg-[#1b1410] px-3 py-1.5 text-xs font-semibold text-[#f4c95d]">
+              <Coins className="h-3.5 w-3.5" />
+              <span className="font-mono tabular-nums">{progress.coins}</span>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg border border-[#8e6e53]/35 px-3 py-1.5 text-xs font-medium text-[#d9c7b4] hover:bg-[#32261e]"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+
+        <div className="flex gap-2 border-b border-[#8e6e53]/20 px-6 py-2.5">
+          <button
+            type="button"
+            onClick={() => setTab('buy')}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              tab === 'buy'
+                ? 'bg-[#e6a845] text-[#1a110b]'
+                : 'text-[#d4c1ac] hover:bg-[#32251d]'
+            }`}
+          >
+            Buy Artifacts
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('sell')}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              tab === 'sell'
+                ? 'bg-[#e6a845] text-[#1a110b]'
+                : 'text-[#d4c1ac] hover:bg-[#32251d]'
+            }`}
+          >
+            Sell Herbs
+          </button>
+        </div>
+
+        {tab === 'buy' ? (
+          <div className="max-h-[58vh] space-y-2.5 overflow-y-auto px-6 py-4">
+            {storeItems.map((artifactId) => {
+              const item = ARTIFACT_ITEMS[artifactId];
+              const price = item.storePrice ?? 0;
+              const owned = progress.ownedArtifacts.includes(artifactId);
+              const affordable = progress.coins >= price;
+
+              return (
+                <div
+                  key={artifactId}
+                  className="flex items-center justify-between gap-4 rounded-lg border border-[#8e6e53]/30 bg-[#1b1410] p-3.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-[#fff2df]">{item.name}</span>
+                      {owned && (
+                        <span className="text-[11px] font-medium text-[#9ec78d]">· Owned</span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-xs text-[#bfa993]">{item.description}</p>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={owned || !affordable}
+                    onClick={() => onBuyArtifact(artifactId)}
+                    className={`shrink-0 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap tabular-nums ${
+                      owned
+                        ? 'cursor-default border border-[#8e6e53]/30 bg-[#241b15] text-[#9ec78d]'
+                        : affordable
+                          ? 'bg-[#e6a845] text-[#1a110b] hover:bg-[#f2ba5e]'
+                          : 'cursor-not-allowed bg-[#33271f] text-[#7a6857]'
+                    }`}
+                  >
+                    {owned ? 'Owned' : `Buy · ${price}`}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="space-y-2.5 px-6 py-4">
+            {(Object.keys(HERB_DEFINITIONS) as HerbId[]).map((herbId) => {
+              const def = HERB_DEFINITIONS[herbId];
+              const count = progress.herbs[herbId];
+
+              return (
+                <div
+                  key={herbId}
+                  className="flex items-center justify-between gap-4 rounded-lg border border-[#8e6e53]/30 bg-[#1b1410] p-3.5"
+                >
+                  <div className="flex items-center gap-3">
+                    <HerbIcon herbId={herbId} className="h-5 w-5 shrink-0" />
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-[#fff2df]">{def.name}</span>
+                        <span className="font-mono text-xs tabular-nums text-[#d6c2ac]">
+                          x{count}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#bfa993]">{def.note}</p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={count < 1}
+                    onClick={() => onSellHerb(herbId)}
+                    className={`shrink-0 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap tabular-nums ${
+                      count >= 1
+                        ? 'bg-[#e6a845] text-[#1a110b] hover:bg-[#f2ba5e]'
+                        : 'cursor-not-allowed bg-[#33271f] text-[#7a6857]'
+                    }`}
+                  >
+                    Sell 1 · +{def.sellPrice}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

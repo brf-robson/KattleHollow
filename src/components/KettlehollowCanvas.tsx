@@ -1,0 +1,891 @@
+import { useEffect, useRef } from 'react';
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import type {
+  ActivePrompt,
+  CozyProgressState,
+  GamePhase,
+  GraphicsSettings,
+  PlacementSlotId,
+  PlayerMotionState,
+} from '../game/types';
+import {
+  clampCameraDistanceFromBox,
+  floorHeightAt,
+  resolveGraphicsConfig,
+  resolvePlayerCollision,
+} from '../game/worldMath';
+import { HERB_DEFINITIONS, PLACEMENT_SLOT_LABELS } from '../game/cozyLoop';
+import { createProceduralTextures } from '../game/textures';
+import { createArtifactMesh, createPlayerRig } from '../game/models';
+import { CozyParticlePool } from '../game/particles';
+import { buildCozyWorld } from '../game/worldBuilder';
+import type { CozyAudioEngine } from '../game/audio';
+
+export interface CanvasBridgeCallbacks {
+  onPromptChange: (prompt: ActivePrompt | null) => void;
+  onGatherHerb: (herbId: ActivePrompt['herbId']) => void;
+  onOpenKettle: () => void;
+  onOpenPlacementSlot: (slotId: PlacementSlotId) => void;
+  onOpenStore: () => void;
+  onToggleRelax: (spot: 'campfire' | 'window') => void;
+}
+
+interface KettlehollowCanvasProps {
+  phase: GamePhase;
+  graphics: GraphicsSettings;
+  progress: CozyProgressState;
+  modalOpen: boolean;
+  relaxSpot: 'campfire' | 'window' | null;
+  audio: CozyAudioEngine;
+  callbacks: CanvasBridgeCallbacks;
+  resetSignal: number;
+  interactTriggerSignal: number;
+}
+
+const _camLookTarget = new THREE.Vector3();
+const _desiredCamPos = new THREE.Vector3();
+const _forwardVec = new THREE.Vector3();
+const _rightVec = new THREE.Vector3();
+
+function detectSoftwareWebGL(): boolean {
+  const probe = document.createElement('canvas');
+  const gl = probe.getContext('webgl2') || probe.getContext('webgl');
+  if (!gl) return true;
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+  const gpu = String(gl.getParameter(param) || '');
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+}
+
+export function KettlehollowCanvas({
+  phase,
+  graphics,
+  progress,
+  modalOpen,
+  relaxSpot,
+  audio,
+  callbacks,
+  resetSignal,
+  interactTriggerSignal,
+}: KettlehollowCanvasProps) {
+  const mountRef = useRef<HTMLDivElement | null>(null);
+
+  const phaseRef = useRef<GamePhase>(phase);
+  const graphicsRef = useRef<GraphicsSettings>(graphics);
+  const progressRef = useRef<CozyProgressState>(progress);
+  const modalOpenRef = useRef<boolean>(modalOpen);
+  const relaxSpotRef = useRef<'campfire' | 'window' | null>(relaxSpot);
+  const callbacksRef = useRef<CanvasBridgeCallbacks>(callbacks);
+  const audioRef = useRef<CozyAudioEngine>(audio);
+
+  phaseRef.current = phase;
+  graphicsRef.current = graphics;
+  progressRef.current = progress;
+  modalOpenRef.current = modalOpen;
+  relaxSpotRef.current = relaxSpot;
+  callbacksRef.current = callbacks;
+  audioRef.current = audio;
+
+  const syncArtifactsRef = useRef<(() => void) | null>(null);
+  const applyGraphicsRef = useRef<(() => void) | null>(null);
+  const resetPlayerRef = useRef<(() => void) | null>(null);
+  const triggerInteractRef = useRef<(() => void) | null>(null);
+
+  // Sync 3D artifact meshes whenever placedArtifacts updates
+  useEffect(() => {
+    syncArtifactsRef.current?.();
+  }, [progress.placedArtifacts]);
+
+  // Apply graphics settings live without tearing down WebGL context
+  useEffect(() => {
+    applyGraphicsRef.current?.();
+  }, [graphics]);
+
+  // Reset player position on New Afternoon / Restart
+  useEffect(() => {
+    if (resetSignal > 0) {
+      resetPlayerRef.current?.();
+    }
+  }, [resetSignal]);
+
+  // Allow HUD click on prompt button to trigger active world interaction
+  useEffect(() => {
+    if (interactTriggerSignal > 0) {
+      triggerInteractRef.current?.();
+    }
+  }, [interactTriggerSignal]);
+
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container) return;
+
+    const isSoftwareGl = detectSoftwareWebGL();
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !isSoftwareGl,
+      powerPreference: 'high-performance',
+    });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = !isSoftwareGl;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.domElement.setAttribute('data-testid', 'kettlehollow-canvas');
+
+    const initWidth = container.clientWidth || window.innerWidth;
+    const initHeight = container.clientHeight || window.innerHeight;
+    renderer.setSize(initWidth, initHeight);
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const horizonHex = 0xefc695;
+    scene.background = new THREE.Color(horizonHex);
+    const fog = new THREE.FogExp2(horizonHex, 0.0135);
+    scene.fog = fog;
+
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+    pmremGenerator.dispose();
+
+    const camera = new THREE.PerspectiveCamera(52, initWidth / initHeight, 0.2, 88);
+
+    const hemiLight = new THREE.HemisphereLight(0xa7c5df, 0x6a533b, 0.78);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xffcf8b, 2.25);
+    sunLight.position.set(-18, 22, 16);
+    sunLight.shadow.camera.left = -22;
+    sunLight.shadow.camera.right = 22;
+    sunLight.shadow.camera.top = 22;
+    sunLight.shadow.camera.bottom = -22;
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 64;
+    sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.normalBias = 0.025;
+    scene.add(sunLight);
+
+    const textures = createProceduralTextures(renderer.capabilities.getMaxAnisotropy());
+    const world = buildCozyWorld(scene, textures);
+    const particles = new CozyParticlePool();
+    scene.add(particles.mesh);
+
+    const playerRig = createPlayerRig(textures);
+    scene.add(playerRig.root);
+
+    const player: PlayerMotionState = {
+      x: 0.4,
+      y: floorHeightAt(0.4, 2.4),
+      z: 2.4,
+      vy: 0,
+      yaw: Math.PI,
+      grounded: true,
+      walkDistance: 0,
+      coyoteTimer: 0,
+      jumpBufferTimer: 0,
+      squashX: 1,
+      squashY: 1,
+    };
+    playerRig.root.position.set(player.x, player.y, player.z);
+    playerRig.root.rotation.y = player.yaw;
+
+    resetPlayerRef.current = () => {
+      player.x = 0.4;
+      player.z = 2.4;
+      player.y = floorHeightAt(player.x, player.z);
+      player.vy = 0;
+      player.yaw = Math.PI;
+      player.grounded = true;
+      player.walkDistance = 0;
+      player.squashX = 1;
+      player.squashY = 1;
+      camYaw = 0.38;
+      camPitch = 0.33;
+      camDist = 8.4;
+      for (const node of world.herbNodes) {
+        node.collected = false;
+        node.respawnTimer = 0;
+        node.mesh.visible = true;
+      }
+    };
+
+    // Sync placed porch & yard artifact meshes cleanly
+    const placedMeshes: Partial<Record<PlacementSlotId, THREE.Group>> = {};
+    const spinningRotors: THREE.Object3D[] = [];
+
+    syncArtifactsRef.current = () => {
+      spinningRotors.length = 0;
+      const slots = progressRef.current.placedArtifacts;
+      (Object.keys(slots) as PlacementSlotId[]).forEach((slotId) => {
+        const existing = placedMeshes[slotId];
+        if (existing) {
+          world.placementSlots[slotId].remove(existing);
+          delete placedMeshes[slotId];
+        }
+        const artifactId = slots[slotId];
+        if (artifactId) {
+          const mesh = createArtifactMesh(artifactId, textures);
+          world.placementSlots[slotId].add(mesh);
+          placedMeshes[slotId] = mesh;
+          world.placementMarkers[slotId].visible = false;
+          const rotor = mesh.getObjectByName('pinwheelRotor');
+          if (rotor) {
+            spinningRotors.push(rotor);
+          }
+        } else {
+          world.placementMarkers[slotId].visible = true;
+        }
+      });
+    };
+    syncArtifactsRef.current();
+
+    const composer = new EffectComposer(renderer);
+    const renderPass = new RenderPass(scene, camera);
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(Math.max(1, Math.floor(initWidth / 2)), Math.max(1, Math.floor(initHeight / 2))),
+      0.28,
+      0.45,
+      0.88,
+    );
+    const outputPass = new OutputPass();
+    composer.addPass(renderPass);
+    composer.addPass(bloomPass);
+    composer.addPass(outputPass);
+
+    let activeEffConfig = resolveGraphicsConfig(
+      graphicsRef.current,
+      isSoftwareGl,
+      window.devicePixelRatio || 1,
+    );
+
+    const applyGraphics = () => {
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
+      activeEffConfig = resolveGraphicsConfig(
+        graphicsRef.current,
+        isSoftwareGl,
+        window.devicePixelRatio || 1,
+      );
+
+      renderer.setPixelRatio(activeEffConfig.pixelRatio);
+      renderer.setSize(w, h);
+      composer.setPixelRatio(activeEffConfig.pixelRatio);
+      composer.setSize(w, h);
+      bloomPass.resolution.set(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
+
+      camera.far = activeEffConfig.farPlane;
+      camera.updateProjectionMatrix();
+      fog.density = activeEffConfig.fogDensity;
+
+      const visibleTrees = Math.max(18, Math.round(world.totalTreeCount * activeEffConfig.instancedFoliageRatio));
+      world.treeTrunks.count = visibleTrees;
+      world.treeCrownsLower.count = visibleTrees;
+      world.treeCrownsMid.count = visibleTrees;
+      world.treeCrownsUpper.count = visibleTrees;
+
+      const visibleBirch = Math.max(6, Math.round(world.totalBirchCount * activeEffConfig.instancedFoliageRatio));
+      world.birchTrunks.count = visibleBirch;
+      world.birchCanopies.count = visibleBirch;
+
+      renderer.shadowMap.enabled = activeEffConfig.shadowsEnabled;
+      sunLight.castShadow = activeEffConfig.shadowsEnabled;
+      if (activeEffConfig.shadowsEnabled) {
+        const size = activeEffConfig.shadowMapSize;
+        if (sunLight.shadow.mapSize.width !== size) {
+          sunLight.shadow.mapSize.set(size, size);
+          sunLight.shadow.map?.dispose();
+          sunLight.shadow.map = null;
+        }
+      }
+      renderer.shadowMap.needsUpdate = true;
+    };
+
+    applyGraphicsRef.current = applyGraphics;
+    applyGraphics();
+
+    if (!isSoftwareGl) {
+      renderer.compile(scene, camera);
+    }
+
+    let camYaw = 0.38;
+    let camPitch = 0.33;
+    let camDist = 8.4;
+    let isDragging = false;
+    let lastPointerX = 0;
+    let lastPointerY = 0;
+    let titleOrbitAngle = 0.55;
+
+    camera.position.set(12.8, 5.2, 7.6);
+    camera.lookAt(-2.6, 2.2, -5.8);
+
+    const keysHeld = new Set<string>();
+    let interactJustPressed = false;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      keysHeld.add(e.code);
+      if (e.code === 'KeyE' || e.code === 'KeyF') {
+        interactJustPressed = true;
+      }
+      if (e.code === 'Space') {
+        player.jumpBufferTimer = 0.12;
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      keysHeld.delete(e.code);
+      if (e.code === 'Space' && player.vy > 0) {
+        player.vy *= 0.45;
+      }
+    };
+
+    const clearHeldInputs = () => {
+      keysHeld.clear();
+      isDragging = false;
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (phaseRef.current !== 'playing' || modalOpenRef.current) return;
+      audioRef.current.unlockAndStartAmbience();
+      isDragging = true;
+      lastPointerX = e.clientX;
+      lastPointerY = e.clientY;
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!isDragging || phaseRef.current !== 'playing' || modalOpenRef.current) return;
+      const dx = e.clientX - lastPointerX;
+      const dy = e.clientY - lastPointerY;
+      lastPointerX = e.clientX;
+      lastPointerY = e.clientY;
+      camYaw -= dx * 0.0055;
+      camPitch = THREE.MathUtils.clamp(camPitch + dy * 0.0045, 0.14, 1.05);
+    };
+
+    const onPointerUp = () => {
+      isDragging = false;
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (phaseRef.current !== 'playing' || modalOpenRef.current) return;
+      camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.0045, 4.2, 11.5);
+    };
+
+    const onResize = () => {
+      if (!container) return;
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      applyGraphics();
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', clearHeldInputs);
+    document.addEventListener('visibilitychange', clearHeldInputs);
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    renderer.domElement.addEventListener('wheel', onWheel, { passive: true });
+    window.addEventListener('resize', onResize);
+
+    let currentPrompt: ActivePrompt | null = null;
+    let lastPromptId = '';
+
+    const executeActiveInteraction = () => {
+      if (!currentPrompt || phaseRef.current !== 'playing') return;
+      audioRef.current.unlockAndStartAmbience();
+
+      if (currentPrompt.kind === 'herb' && currentPrompt.herbId) {
+        const node = world.herbNodes.find((n) => n.id === currentPrompt!.id);
+        if (node && !node.collected) {
+          node.collected = true;
+          node.respawnTimer = 28;
+          node.mesh.visible = false;
+          node.ring.visible = false;
+          const herbDef = HERB_DEFINITIONS[node.herbId];
+          particles.spawnBurst(node.position.x, node.position.y + 0.4, node.position.z, herbDef.colorHex, 12);
+          audioRef.current.playGatherChime();
+          player.squashX = 1.18;
+          player.squashY = 0.84;
+          callbacksRef.current.onGatherHerb(node.herbId);
+        }
+      } else if (currentPrompt.kind === 'kettle') {
+        callbacksRef.current.onOpenKettle();
+      } else if (currentPrompt.kind === 'store_stall') {
+        callbacksRef.current.onOpenStore();
+      } else if (currentPrompt.kind === 'placement_slot' && currentPrompt.slotId) {
+        callbacksRef.current.onOpenPlacementSlot(currentPrompt.slotId);
+      } else if (currentPrompt.kind === 'campfire') {
+        audioRef.current.playRelaxSwell();
+        callbacksRef.current.onToggleRelax('campfire');
+      } else if (currentPrompt.kind === 'window_bench') {
+        audioRef.current.playRelaxSwell();
+        callbacksRef.current.onToggleRelax('window');
+      }
+    };
+
+    triggerInteractRef.current = executeActiveInteraction;
+
+    let frameId = 0;
+    let disposed = false;
+    let lastTime = performance.now();
+    let smokeTimer = 0;
+    let emberTimer = 0;
+    let fireflyTimer = 0;
+    let stepCycleAccum = 0;
+
+    for (let i = 0; i < 14; i++) {
+      particles.spawn(
+        'firefly',
+        (Math.random() - 0.5) * 18,
+        0.9 + Math.random() * 1.8,
+        (Math.random() - 0.5) * 16,
+        (Math.random() - 0.5) * 0.25,
+        0.04,
+        (Math.random() - 0.5) * 0.25,
+        5 + Math.random() * 4,
+        0.35,
+        0.1,
+        0xffe493,
+      );
+    }
+
+    function afterDraw(cb: () => void) {
+      const gl = renderer.getContext() as WebGL2RenderingContext;
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      const poll = () => {
+        if (disposed) {
+          if (sync) gl.deleteSync(sync);
+          return;
+        }
+        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+        if (state === gl.UNSIGNALED) {
+          frameId = window.setTimeout(poll, 5);
+        } else {
+          if (sync) gl.deleteSync(sync);
+          frameId = window.setTimeout(cb, 80);
+        }
+      };
+      frameId = window.setTimeout(poll, 5);
+    }
+
+    function updateAmbientScene(dt: number, elapsedSec: number) {
+      world.creekUniforms.uTime.value = elapsedSec;
+      world.clouds.rotation.y = elapsedSec * 0.008;
+
+      for (const rotor of spinningRotors) {
+        rotor.rotation.z -= dt * 2.4;
+      }
+
+      const flicker =
+        Math.sin(elapsedSec * 7.2) * 0.22 + Math.sin(elapsedSec * 12.6) * 0.14;
+      world.campfire.fireLight.intensity = 3.1 + flicker;
+      world.campfire.flameGroup.scale.set(
+        1 + flicker * 0.14,
+        1 + flicker * 0.24,
+        1 + flicker * 0.14,
+      );
+      world.cabin.porchLight.intensity = 2.35 + Math.sin(elapsedSec * 2.1) * 0.1;
+
+      for (let i = 0; i < world.herbNodes.length; i++) {
+        const node = world.herbNodes[i];
+        if (node.collected) {
+          node.respawnTimer -= dt;
+          if (node.respawnTimer <= 0) {
+            node.collected = false;
+            node.mesh.visible = true;
+          }
+        } else {
+          node.mesh.rotation.z = Math.sin(elapsedSec * 1.6 + i) * 0.05;
+        }
+      }
+
+      smokeTimer += dt;
+      if (smokeTimer >= 0.36) {
+        smokeTimer = 0;
+        const cTop = world.cabin.chimneyTop;
+        particles.spawn(
+          'smoke',
+          cTop.x + (Math.random() - 0.5) * 0.25,
+          cTop.y,
+          cTop.z + (Math.random() - 0.5) * 0.25,
+          0.18 + Math.random() * 0.12,
+          0.85 + Math.random() * 0.25,
+          -0.08,
+          3.4,
+          0.7,
+          2.2,
+          0xf2e4d5,
+        );
+      }
+
+      emberTimer += dt;
+      if (emberTimer >= 0.22) {
+        emberTimer = 0;
+        const fp = world.campfire.position;
+        particles.spawn(
+          'ember',
+          fp.x + (Math.random() - 0.5) * 0.45,
+          0.45,
+          fp.z + (Math.random() - 0.5) * 0.45,
+          (Math.random() - 0.5) * 0.35,
+          1.1 + Math.random() * 0.6,
+          (Math.random() - 0.5) * 0.35,
+          1.4,
+          0.32,
+          0.03,
+          0xffaa4c,
+        );
+      }
+
+      fireflyTimer += dt;
+      if (fireflyTimer >= 0.45) {
+        fireflyTimer = 0;
+        particles.spawn(
+          'firefly',
+          (Math.random() - 0.5) * 22,
+          0.7 + Math.random() * 1.9,
+          (Math.random() - 0.5) * 20,
+          (Math.random() - 0.5) * 0.28,
+          0.05,
+          (Math.random() - 0.5) * 0.28,
+          5.2,
+          0.32,
+          0.05,
+          0xffe597,
+        );
+      }
+
+      particles.update(dt);
+    }
+
+    function updateGameplay(dt: number, elapsedSec: number) {
+      const relaxMode = relaxSpotRef.current;
+
+      if (!modalOpenRef.current && !relaxMode) {
+        if (keysHeld.has('KeyQ')) camYaw += 1.65 * dt;
+      }
+
+      let inputX = 0;
+      let inputZ = 0;
+      if (!modalOpenRef.current && !relaxMode) {
+        if (keysHeld.has('KeyW') || keysHeld.has('ArrowUp')) inputZ += 1;
+        if (keysHeld.has('KeyS') || keysHeld.has('ArrowDown')) inputZ -= 1;
+        if (keysHeld.has('KeyA') || keysHeld.has('ArrowLeft')) inputX -= 1;
+        if (keysHeld.has('KeyD') || keysHeld.has('ArrowRight')) inputX += 1;
+      }
+
+      const len = Math.hypot(inputX, inputZ);
+      const isJog = keysHeld.has('ShiftLeft') || keysHeld.has('ShiftRight');
+      const moveSpeed = isJog ? 5.6 : 3.9;
+
+      if (len > 0.01) {
+        inputX /= len;
+        inputZ /= len;
+
+        _forwardVec.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));
+        _rightVec.set(Math.cos(camYaw), 0, -Math.sin(camYaw));
+
+        const worldMoveX = _forwardVec.x * inputZ + _rightVec.x * inputX;
+        const worldMoveZ = _forwardVec.z * inputZ + _rightVec.z * inputX;
+
+        const nextX = player.x + worldMoveX * moveSpeed * dt;
+        const nextZ = player.z + worldMoveZ * moveSpeed * dt;
+
+        const resolved = resolvePlayerCollision(nextX, nextZ, 0.42);
+        const movedDist = Math.hypot(resolved.x - player.x, resolved.z - player.z);
+        player.x = resolved.x;
+        player.z = resolved.z;
+        player.walkDistance += movedDist;
+
+        const targetYaw = Math.atan2(worldMoveX, worldMoveZ);
+        let yawDiff = targetYaw - player.yaw;
+        while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+        while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+        player.yaw += yawDiff * (1 - Math.exp(-12 * dt));
+
+        stepCycleAccum += movedDist;
+        if (stepCycleAccum >= 1.15 && player.grounded) {
+          stepCycleAccum = 0;
+          const onPorch = Math.abs(player.x) < 4.4 && player.z < -2.3 && player.z > -5.5;
+          audioRef.current.playFootstep(onPorch);
+        }
+      }
+
+      if (player.grounded) {
+        player.coyoteTimer = 0.1;
+      } else {
+        player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+      }
+      if (player.jumpBufferTimer > 0) {
+        player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - dt);
+      }
+
+      if (player.jumpBufferTimer > 0 && player.coyoteTimer > 0 && !modalOpenRef.current && !relaxMode) {
+        player.vy = 5.4;
+        player.grounded = false;
+        player.coyoteTimer = 0;
+        player.jumpBufferTimer = 0;
+        player.squashX = 0.86;
+        player.squashY = 1.16;
+        audioRef.current.playHop();
+      }
+
+      const groundY = floorHeightAt(player.x, player.z);
+      if (!player.grounded || player.y > groundY + 0.01) {
+        player.vy -= 16.5 * dt;
+        player.y += player.vy * dt;
+        if (player.y <= groundY) {
+          player.y = groundY;
+          player.vy = 0;
+          player.grounded = true;
+          player.squashX = 1.18;
+          player.squashY = 0.84;
+        }
+      } else {
+        player.y = THREE.MathUtils.damp(player.y, groundY, 16, dt);
+      }
+
+      player.squashX = THREE.MathUtils.damp(player.squashX, 1, 14, dt);
+      player.squashY = THREE.MathUtils.damp(player.squashY, 1, 14, dt);
+
+      const walkPhase = player.walkDistance * 3.4;
+      const activeMove = len > 0.01 && player.grounded ? 1 : 0;
+      const bootSwing = Math.sin(walkPhase) * 0.38 * activeMove;
+      playerRig.leftBoot.rotation.x = bootSwing;
+      playerRig.rightBoot.rotation.x = -bootSwing;
+      playerRig.bodyGroup.position.y = Math.abs(Math.sin(walkPhase)) * 0.055 * activeMove;
+      playerRig.bodyGroup.scale.set(player.squashX, player.squashY, player.squashX);
+      playerRig.lanternCharm.rotation.z = Math.sin(elapsedSec * 2.5 + player.walkDistance) * 0.1;
+
+      playerRig.root.position.set(player.x, player.y, player.z);
+      playerRig.root.rotation.y = player.yaw;
+
+      if (relaxMode === 'campfire') {
+        const fp = world.campfire.position;
+        _camLookTarget.set(fp.x - 0.5, 0.9, fp.z + 0.2);
+        _desiredCamPos.set(fp.x - 4.4, 2.35, fp.z + 4.8);
+      } else if (relaxMode === 'window') {
+        const wp = world.cabin.windowBenchPos;
+        _camLookTarget.set(wp.x - 1.2, 1.4, wp.z);
+        _desiredCamPos.set(wp.x + 4.4, 2.4, wp.z + 4.6);
+      } else {
+        _camLookTarget.set(player.x, player.y + 1.25, player.z);
+        const horizDist = Math.cos(camPitch) * camDist;
+        const rawCamX = _camLookTarget.x + Math.sin(camYaw) * horizDist;
+        const rawCamY = _camLookTarget.y + Math.sin(camPitch) * camDist;
+        const rawCamZ = _camLookTarget.z + Math.cos(camYaw) * horizDist;
+
+        const safeCam = clampCameraDistanceFromBox(
+          _camLookTarget.x,
+          _camLookTarget.y,
+          _camLookTarget.z,
+          rawCamX,
+          rawCamY,
+          rawCamZ,
+        );
+        const camGround = floorHeightAt(safeCam.x, safeCam.z) + 0.65;
+        _desiredCamPos.set(safeCam.x, Math.max(camGround, safeCam.y), safeCam.z);
+      }
+
+      const dampFactor = 1 - Math.exp(-8.5 * dt);
+      camera.position.lerp(_desiredCamPos, dampFactor);
+      camera.lookAt(_camLookTarget);
+
+      // Proximity evaluation for cozy interactions
+      let bestPrompt: ActivePrompt | null = null;
+      let bestDist = Infinity;
+
+      // 1. Nearby herbs
+      for (const node of world.herbNodes) {
+        if (node.collected) continue;
+        const d = Math.hypot(player.x - node.position.x, player.z - node.position.z);
+        const mat = node.ring.material as THREE.MeshBasicMaterial;
+        if (d < 2.2) {
+          node.ring.visible = true;
+          mat.opacity = 0.68;
+          if (d < bestDist) {
+            bestDist = d;
+            bestPrompt = {
+              id: node.id,
+              kind: 'herb',
+              herbId: node.herbId,
+              title: HERB_DEFINITIONS[node.herbId].name,
+              actionLabel: 'Gather Herb',
+            };
+          }
+        } else {
+          node.ring.visible = false;
+        }
+      }
+
+      // 2. Woodland Trading Stall
+      const dStore = Math.hypot(
+        player.x - world.storeStallPos.x,
+        player.z - world.storeStallPos.z,
+      );
+      if (dStore < 2.6 && dStore < bestDist) {
+        bestDist = dStore;
+        bestPrompt = {
+          id: 'store_stall',
+          kind: 'store_stall',
+          title: 'Woodland Market Stall',
+          actionLabel: 'Open Store',
+        };
+      }
+
+      // 3. Porch Kettle
+      const dKettle = Math.hypot(
+        player.x - world.cabin.kettlePos.x,
+        player.z - world.cabin.kettlePos.z,
+      );
+      if (dKettle < 2.0 && dKettle < bestDist) {
+        bestDist = dKettle;
+        bestPrompt = {
+          id: 'kettle',
+          kind: 'kettle',
+          title: 'Copper Tea Kettle',
+          actionLabel: 'Brew Herbal Tea',
+        };
+      }
+
+      // 4. 6 Artifact Placement Spots (Porch + Yard)
+      const placedMap = progressRef.current.placedArtifacts;
+      (Object.keys(world.placementSlotPositions) as PlacementSlotId[]).forEach((slotId) => {
+        const sp = world.placementSlotPositions[slotId];
+        const dSlot = Math.hypot(player.x - sp.x, player.z - sp.z);
+        if (dSlot < 1.85 && dSlot < bestDist) {
+          bestDist = dSlot;
+          bestPrompt = {
+            id: slotId,
+            kind: 'placement_slot',
+            slotId,
+            title: PLACEMENT_SLOT_LABELS[slotId],
+            actionLabel: placedMap[slotId] ? 'Replace / Swap Artifact' : 'Place Artifact',
+          };
+        }
+      });
+
+      // 5. Campfire Bench
+      const dFire = Math.hypot(
+        player.x - (world.campfire.position.x - 1.2),
+        player.z - (world.campfire.position.z + 1.3),
+      );
+      if (dFire < 2.35 && dFire < bestDist) {
+        bestDist = dFire;
+        bestPrompt = {
+          id: 'campfire_rest',
+          kind: 'campfire',
+          title: 'Hearth Campfire',
+          actionLabel: relaxMode === 'campfire' ? 'Stand Up' : 'Relax by Fire',
+        };
+      }
+
+      // 6. Window Bench
+      const dWin = Math.hypot(
+        player.x - world.cabin.windowBenchPos.x,
+        player.z - world.cabin.windowBenchPos.z,
+      );
+      if (dWin < 2.1 && dWin < bestDist) {
+        bestDist = dWin;
+        bestPrompt = {
+          id: 'window_rest',
+          kind: 'window_bench',
+          title: 'Sunlit Window Bench',
+          actionLabel: relaxMode === 'window' ? 'Stand Up' : 'Rest by Window',
+        };
+      }
+
+      currentPrompt = bestPrompt;
+      const nextPromptKey = bestPrompt ? `${bestPrompt.id}:${bestPrompt.actionLabel}` : '';
+      if (nextPromptKey !== lastPromptId) {
+        lastPromptId = nextPromptKey;
+        callbacksRef.current.onPromptChange(bestPrompt);
+      }
+
+      if (interactJustPressed && !modalOpenRef.current) {
+        executeActiveInteraction();
+      }
+      interactJustPressed = false;
+    }
+
+    function tick(now: number = performance.now()) {
+      if (disposed) return;
+
+      const rawDt = (now - lastTime) / 1000;
+      lastTime = now;
+      const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
+      const elapsedSec = now / 1000;
+
+      const activePhase = phaseRef.current;
+
+      if (activePhase === 'title') {
+        titleOrbitAngle += dt * 0.08;
+        const r = 16.5;
+        camera.position.set(
+          Math.sin(titleOrbitAngle) * r + 2.8,
+          5.3 + Math.sin(titleOrbitAngle * 0.6) * 0.45,
+          Math.cos(titleOrbitAngle) * r - 1.2,
+        );
+        camera.lookAt(-2.6, 2.2, -5.8);
+        updateAmbientScene(dt, elapsedSec);
+      } else if (activePhase === 'playing') {
+        updateAmbientScene(dt, elapsedSec);
+        updateGameplay(dt, elapsedSec);
+      }
+
+      if (activeEffConfig.postProcessingEnabled && !isSoftwareGl) {
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
+
+      if (isSoftwareGl) {
+        afterDraw(() => tick(performance.now()));
+      } else {
+        frameId = requestAnimationFrame(tick);
+      }
+    }
+
+    if (isSoftwareGl) {
+      tick(performance.now());
+    } else {
+      frameId = requestAnimationFrame(tick);
+    }
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frameId);
+      clearTimeout(frameId);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', clearHeldInputs);
+      document.removeEventListener('visibilitychange', clearHeldInputs);
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('wheel', onWheel);
+      window.removeEventListener('resize', onResize);
+
+      particles.dispose();
+      world.dispose();
+      textures.dispose();
+      envTex.dispose();
+      composer.dispose();
+      renderer.dispose();
+      if (renderer.domElement.parentNode === container) {
+        container.removeChild(renderer.domElement);
+      }
+    };
+  }, []);
+
+  return <div ref={mountRef} className="fixed inset-0 h-full w-full" />;
+}
