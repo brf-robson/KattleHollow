@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="70%">
+      <stop offset="0" stop-color="#6b452a"/><stop offset=".55" stop-color="#2f2119"/><stop offset="1" stop-color="#1f1712"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="58%" r="45%">
+      <stop offset="0" stop-color="#f2ba5e" stop-opacity=".55"/><stop offset="1" stop-color="#f2ba5e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="copper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f0a46a"/><stop offset=".5" stop-color="#d9824c"/><stop offset="1" stop-color="#9c4f2a"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c3e3a8"/><stop offset="1" stop-color="#6fa35e"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/><g transform="translate(256 270) scale(1.12) translate(-256 -270)">
+  <circle cx="256" cy="300" r="210" fill="url(#glow)"/>
+  <!-- steam -->
+  <path d="M416 166 C436 140 404 120 426 92 C440 72 430 56 420 46" fill="none" stroke="#fff4e4" stroke-opacity=".75" stroke-width="16" stroke-linecap="round"/>
+  <!-- spout -->
+  <path d="M352 300 C392 290 398 236 412 196" fill="none" stroke="#2b1b12" stroke-width="44" stroke-linecap="round"/>
+  <path d="M352 300 C392 290 398 236 412 196" fill="none" stroke="url(#copper)" stroke-width="28" stroke-linecap="round"/>
+  <!-- handle -->
+  <path d="M178 214 C178 120 334 120 334 214" fill="none" stroke="#2b1b12" stroke-width="30" stroke-linecap="round"/>
+  <path d="M178 214 C178 120 334 120 334 214" fill="none" stroke="#f5dec0" stroke-width="16" stroke-linecap="round"/>
+  <!-- body -->
+  <path d="M150 262 C150 196 362 196 362 262 L378 380 C382 432 130 432 134 380 Z" fill="url(#copper)" stroke="#2b1b12" stroke-width="14" stroke-linejoin="round"/>
+  <path d="M176 270 C182 236 214 224 236 222" fill="none" stroke="#ffe9c7" stroke-opacity=".7" stroke-width="12" stroke-linecap="round"/>
+  <!-- lid -->
+  <ellipse cx="256" cy="224" rx="78" ry="20" fill="#b9663a" stroke="#2b1b12" stroke-width="12"/>
+  <!-- sprout on lid -->
+  <path d="M256 214 C256 196 256 186 256 176" stroke="#4f7a43" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <path d="M256 182 C226 186 206 166 204 140 C232 138 254 154 256 182 Z" fill="url(#leaf)" stroke="#2b1b12" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M256 176 C282 176 302 156 306 128 C278 128 258 146 256 176 Z" fill="url(#leaf)" stroke="#2b1b12" stroke-width="8" stroke-linejoin="round"/>
+  <!-- band -->
+  <path d="M142 330 C200 350 312 350 370 330" fill="none" stroke="#2b1b12" stroke-opacity=".35" stroke-width="10" stroke-linecap="round"/>
+</g></svg>
