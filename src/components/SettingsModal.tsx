@@ -309,6 +309,16 @@ export function SettingsModal({
                 offLabel={t.settings.off}
                 onChange={(v) => updatePref('invertCameraY', v)}
               />
+              <div className="border-t border-[#8e6e53]/20 pt-5">
+                <SwitchRow
+                  label={t.settings.tips}
+                  hint={t.settings.tipsHint}
+                  checked={!preferences.tutorialHidden}
+                  onLabel={t.settings.on}
+                  offLabel={t.settings.off}
+                  onChange={(v) => updatePref('tutorialHidden', !v)}
+                />
+              </div>
             </div>
           ) : (
             <div className="space-y-4">

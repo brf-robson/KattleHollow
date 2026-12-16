@@ -178,6 +178,18 @@ export const ptBR: Dictionary = {
     },
   },
 
+  tutorial: {
+    label: 'Dica',
+    hide: 'Ocultar dicas',
+    steps: {
+      gather: 'Chegue perto de uma erva brilhando e aperte E para colher.',
+      brew: 'Colha algumas ervas e aperte E na chaleira de cobre do alpendre para preparar um chá.',
+      journal: 'Aperte J para abrir o diário e resgatar moedas pelas tarefas concluídas.',
+      place: 'Vá até um pedestal de pedra ou o alpendre e aperte E para colocar um artefato.',
+      store: 'Visite a barraca do mercado (ou aperte B) para vender ervas e comprar decorações.',
+    },
+  },
+
   kettle: {
     title: 'Chaleira de Cobre',
     subtitle: 'Use as ervas colhidas para preparar chás e desbloquear artefatos aconchegantes.',
@@ -235,6 +247,8 @@ export const ptBR: Dictionary = {
     invertX: 'Inverter horizontal',
     invertY: 'Inverter vertical',
     invertHint: 'Troca o sentido da câmera ao arrastar.',
+    tips: 'Dicas para iniciantes',
+    tipsHint: 'Dicas curtas no topo da tela enquanto você aprende a jogar.',
     on: 'Ligado',
     off: 'Desligado',
     language: 'Idioma',

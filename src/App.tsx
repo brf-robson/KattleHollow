@@ -35,6 +35,7 @@ import { MilestoneModal } from './components/MilestoneModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { useI18n } from './i18n';
 import { loadPreferences, savePreferences, type PlayerPreferences } from './game/preferences';
+import { getTutorialStep } from './game/tutorial';
 import { SettingsModal } from './components/SettingsModal';
 import { ArtifactPlacementModal, KettleModal } from './components/CraftModals';
 import { StoreModal } from './components/StoreModal';
@@ -388,6 +389,8 @@ export default function App() {
           modalOpen={modalOpen}
           relaxSpot={relaxSpot}
           activePrompt={activePrompt}
+          tutorialStep={preferences.tutorialHidden ? null : getTutorialStep(progress)}
+          onHideTutorial={() => setPreferences((p) => ({ ...p, tutorialHidden: true }))}
           onOpenJournal={() => {
             setStoreOpen(false);
             setJournalOpen(true);

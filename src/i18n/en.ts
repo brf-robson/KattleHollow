@@ -180,6 +180,18 @@ export const en = {
     },
   },
 
+  tutorial: {
+    label: 'Tip',
+    hide: 'Hide tips',
+    steps: {
+      gather: 'Walk up to a glowing herb and press E to gather it.',
+      brew: 'Gather a few herbs, then press E at the copper kettle on the cabin porch to brew tea.',
+      journal: 'Press J to open your journal and claim coins for finished tasks.',
+      place: 'Walk to a stone pedestal or the porch and press E to place an artifact.',
+      store: 'Visit the market stall (or press B) to sell herbs and buy new decorations.',
+    },
+  },
+
   kettle: {
     title: 'Copper Tea Kettle',
     subtitle: 'Steep gathered herbs to brew warm blends and unlock cozy artifacts.',
@@ -237,6 +249,8 @@ export const en = {
     invertX: 'Invert horizontal',
     invertY: 'Invert vertical',
     invertHint: 'Flip the drag direction for the camera.',
+    tips: 'Beginner tips',
+    tipsHint: 'Short hints at the top of the screen while you learn the ropes.',
     on: 'On',
     off: 'Off',
     language: 'Language',
