@@ -145,7 +145,21 @@ export const ptBR: Dictionary = {
     continue: 'Continuar',
     newGame: 'Novo Jogo',
     settings: 'Configurações',
-    controls: 'WASD Andar · Arrastar Olhar · Espaço Pular · E Interagir · B Loja · J Diário · Esc Pausar',
+    controls: {
+      move: 'Andar',
+      look: 'Olhar',
+      hop: 'Pular',
+      interact: 'Interagir',
+      store: 'Loja',
+      journal: 'Diário',
+      pause: 'Pausar',
+    },
+    controlsLabel: 'Controles',
+    drag: 'Arrastar',
+    space: 'Espaço',
+    saveSummary: (teas: number, spots: number, coins: number) =>
+      `${teas}/3 chás · ${spots}/6 lugares decorados · ${coins} moedas`,
+    languageLabel: 'Idioma',
   },
 
   hud: {
@@ -175,6 +189,18 @@ export const ptBR: Dictionary = {
       relax_fire: 'Relaxar na fogueira',
       rest_window: 'Descansar na janela',
       stand_up: 'Levantar',
+    },
+  },
+
+  tutorial: {
+    label: 'Dica',
+    hide: 'Ocultar dicas',
+    steps: {
+      gather: 'Chegue perto de uma erva brilhando e aperte E para colher.',
+      brew: 'Colha algumas ervas e aperte E na chaleira de cobre do alpendre para preparar um chá.',
+      journal: 'Aperte J para abrir o diário e resgatar moedas pelas tarefas concluídas.',
+      place: 'Vá até um pedestal de pedra ou o alpendre e aperte E para colocar um artefato.',
+      store: 'Visite a barraca do mercado (ou aperte B) para vender ervas e comprar decorações.',
     },
   },
 
@@ -235,6 +261,8 @@ export const ptBR: Dictionary = {
     invertX: 'Inverter horizontal',
     invertY: 'Inverter vertical',
     invertHint: 'Troca o sentido da câmera ao arrastar.',
+    tips: 'Dicas para iniciantes',
+    tipsHint: 'Dicas curtas no topo da tela enquanto você aprende a jogar.',
     on: 'Ligado',
     off: 'Desligado',
     language: 'Idioma',

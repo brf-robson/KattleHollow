@@ -10,6 +10,8 @@ export interface PlayerPreferences {
   cameraSensitivity: number;
   invertCameraX: boolean;
   invertCameraY: boolean;
+  /** Player chose to hide the beginner tips. */
+  tutorialHidden: boolean;
 }
 
 export const DEFAULT_PREFERENCES: PlayerPreferences = {
@@ -19,6 +21,7 @@ export const DEFAULT_PREFERENCES: PlayerPreferences = {
   cameraSensitivity: 1,
   invertCameraX: false,
   invertCameraY: false,
+  tutorialHidden: false,
 };
 
 export const SENSITIVITY_MIN = 0.25;
@@ -42,6 +45,7 @@ export function sanitizePreferences(raw: unknown): PlayerPreferences {
     cameraSensitivity: clamp(r.cameraSensitivity, SENSITIVITY_MIN, SENSITIVITY_MAX, d.cameraSensitivity),
     invertCameraX: bool(r.invertCameraX, d.invertCameraX),
     invertCameraY: bool(r.invertCameraY, d.invertCameraY),
+    tutorialHidden: bool(r.tutorialHidden, d.tutorialHidden),
   };
 }
 
