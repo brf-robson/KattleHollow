@@ -28,6 +28,22 @@ export default defineConfig(() => {
         },
       },
     ],
+    build: {
+      // The three chunk is ~600 KB by itself; warn only above that.
+      chunkSizeWarningLimit: 700,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              // Three.js is ~600 KB and rarely changes: keep it in its own
+              // chunk so the browser can cache it across game updates.
+              {name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 2},
+              {name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 1},
+            ],
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
