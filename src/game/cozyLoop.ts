@@ -10,171 +10,54 @@ import type {
   TeaId,
   TeaRecipe,
 } from './types';
+import { HERB_DATA } from '../data/herbs';
+import { TEA_DATA } from '../data/teas';
+import { DECOR_DATA } from '../data/decor';
+import { TASK_DATA, type TaskGoal } from '../data/tasks';
 
-export const HERB_DEFINITIONS: Record<HerbId, HerbDefinition> = {
-  chamomile: {
-    id: 'chamomile',
-    colorHex: 0xf4c95d,
-    accentCss: '#F4C95D',
-    sellPrice: 5,
-  },
-  mint: {
-    id: 'mint',
-    colorHex: 0x76b889,
-    accentCss: '#76B889',
-    sellPrice: 6,
-  },
-  lavender: {
-    id: 'lavender',
-    colorHex: 0xa48bd1,
-    accentCss: '#A48BD1',
-    sellPrice: 7,
-  },
-  rosehip: {
-    id: 'rosehip',
-    colorHex: 0xd96b52,
-    accentCss: '#D96B52',
-    sellPrice: 6,
-  },
-};
+// Content tables, built from the data files in src/data.
 
-export const TEA_RECIPES: TeaRecipe[] = [
-  {
-    id: 'golden_chamomile',
-    ingredients: { chamomile: 2, rosehip: 1 },
-    unlocksDecor: 'amber_lantern',
-    cupColorCss: '#E6A845',
-  },
-  {
-    id: 'woodland_mint',
-    ingredients: { mint: 2, chamomile: 1 },
-    unlocksDecor: 'clay_planter',
-    cupColorCss: '#7BB68D',
-  },
-  {
-    id: 'twilight_lavender',
-    ingredients: { lavender: 2, rosehip: 1 },
-    unlocksDecor: 'tea_cushion',
-    cupColorCss: '#9D84C9',
-  },
-];
+export const HERB_DEFINITIONS = Object.fromEntries(
+  Object.entries(HERB_DATA).map(([id, h]) => [
+    id,
+    { id: id as HerbId, colorHex: parseInt(h.color.slice(1), 16), accentCss: h.color, sellPrice: h.sellPrice },
+  ]),
+) as Record<HerbId, HerbDefinition>;
 
-export const ARTIFACT_ITEMS: Record<ArtifactId, ArtifactItem> = {
-  birch_stool: {
-    id: 'birch_stool',
-    unlockedByDefault: true,
-    storePrice: null,
-  },
-  amber_lantern: {
-    id: 'amber_lantern',
-    unlockedByDefault: false,
-    storePrice: null,
-  },
-  clay_planter: {
-    id: 'clay_planter',
-    unlockedByDefault: false,
-    storePrice: null,
-  },
-  tea_cushion: {
-    id: 'tea_cushion',
-    unlockedByDefault: false,
-    storePrice: null,
-  },
-  stone_birdbath: {
-    id: 'stone_birdbath',
-    unlockedByDefault: false,
-    storePrice: 25,
-  },
-  mushroom_totem: {
-    id: 'mushroom_totem',
-    unlockedByDefault: false,
-    storePrice: 30,
-  },
-  windmill_pinwheel: {
-    id: 'windmill_pinwheel',
-    unlockedByDefault: false,
-    storePrice: 35,
-  },
-  copper_sundial: {
-    id: 'copper_sundial',
-    unlockedByDefault: false,
-    storePrice: 45,
-  },
-  honeybee_hive: {
-    id: 'honeybee_hive',
-    unlockedByDefault: false,
-    storePrice: 55,
-  },
-};
+export const HERB_IDS = Object.keys(HERB_DATA) as HerbId[];
 
-export const JOURNAL_TASKS: JournalTaskDef[] = [
-  {
-    id: 'morning_harvest',
-    rewardCoins: 20,
-    target: 3,
-    repeatable: false,
-  },
-  {
-    id: 'creek_forager',
-    rewardCoins: 25,
-    target: 2,
-    repeatable: false,
-  },
-  {
-    id: 'first_steep',
-    rewardCoins: 30,
-    target: 1,
-    repeatable: false,
-  },
-  {
-    id: 'porch_maker',
-    rewardCoins: 35,
-    target: 2,
-    repeatable: false,
-  },
-  {
-    id: 'master_brewer',
-    rewardCoins: 50,
-    target: 3,
-    repeatable: false,
-  },
-  {
-    id: 'cozy_sanctuary',
-    rewardCoins: 65,
-    target: 5,
-    repeatable: false,
-  },
-  {
-    id: 'comm_herb_bundle',
-    rewardCoins: 18,
-    target: 2,
-    repeatable: true,
-  },
-  {
-    id: 'comm_campfire_rest',
-    rewardCoins: 15,
-    target: 1,
-    repeatable: true,
-  },
-];
+export const TEA_RECIPES: TeaRecipe[] = Object.entries(TEA_DATA).map(([id, t]) => ({
+  id: id as TeaId,
+  ingredients: t.ingredients,
+  unlocksDecor: t.unlocksDecor,
+  cupColorCss: t.cupColor,
+}));
+
+export const ARTIFACT_ITEMS = Object.fromEntries(
+  Object.entries(DECOR_DATA).map(([id, d]) => [
+    id,
+    { id: id as ArtifactId, unlockedByDefault: d.startsOwned, storePrice: d.storePrice },
+  ]),
+) as Record<ArtifactId, ArtifactItem>;
+
+export const JOURNAL_TASKS: JournalTaskDef[] = Object.entries(TASK_DATA).map(([id, t]) => ({
+  id: id as JournalTaskId,
+  goal: t.goal,
+  rewardCoins: t.rewardCoins,
+  target: t.target,
+  repeatable: t.repeatable,
+}));
+
+const zeroHerbs = (): Record<HerbId, number> =>
+  Object.fromEntries(HERB_IDS.map((h) => [h, 0])) as Record<HerbId, number>;
 
 export function createInitialProgress(): CozyProgressState {
   return {
     coins: 20,
-    herbs: {
-      chamomile: 0,
-      mint: 0,
-      lavender: 0,
-      rosehip: 0,
-    },
-    herbCountsById: {
-      chamomile: 0,
-      mint: 0,
-      lavender: 0,
-      rosehip: 0,
-    },
+    herbs: zeroHerbs(),
+    herbCountsById: zeroHerbs(),
     brewedTeas: [],
-    ownedArtifacts: ['birch_stool'],
+    ownedArtifacts: (Object.keys(ARTIFACT_ITEMS) as ArtifactId[]).filter((id) => ARTIFACT_ITEMS[id].unlockedByDefault),
     placedArtifacts: {
       porch_left: null,
       porch_center: null,
@@ -319,20 +202,19 @@ export function sellHerb(
 }
 
 export function getJournalTaskProgress(state: CozyProgressState, taskId: JournalTaskId): number {
-  switch (taskId) {
-    case 'morning_harvest':
+  const goal = TASK_DATA[taskId].goal as TaskGoal;
+  switch (goal.kind) {
+    case 'totalGathered':
       return state.totalGathered;
-    case 'creek_forager':
-      return state.herbCountsById.mint;
-    case 'first_steep':
-    case 'master_brewer':
+    case 'herbGathered':
+      return state.herbCountsById[goal.herb];
+    case 'teasBrewed':
       return state.brewedTeas.length;
-    case 'porch_maker':
-    case 'cozy_sanctuary':
+    case 'slotsFilled':
       return getFilledSlotCount(state);
-    case 'comm_herb_bundle':
+    case 'herbsInBasket':
       return Object.values(state.herbs).reduce((acc, n) => acc + n, 0);
-    case 'comm_campfire_rest':
+    case 'restReady':
       return state.restReady ? 1 : 0;
   }
 }
@@ -353,17 +235,16 @@ export function claimJournalTask(
     return { next: state, claimed: false, reward: 0 };
   }
 
-  let nextHerbs = state.herbs;
-  if (taskId === 'comm_herb_bundle') {
-    nextHerbs = deductFromLargestStacks(state.herbs, def.target);
-  }
+  // Basket and rest goals are spent when claimed.
+  const nextHerbs =
+    def.goal.kind === 'herbsInBasket' ? deductFromLargestStacks(state.herbs, def.target) : state.herbs;
 
   return {
     next: {
       ...state,
       coins: state.coins + def.rewardCoins,
       herbs: nextHerbs,
-      restReady: taskId === 'comm_campfire_rest' ? false : state.restReady,
+      restReady: def.goal.kind === 'restReady' ? false : state.restReady,
       claimedTasks: def.repeatable ? state.claimedTasks : [...state.claimedTasks, taskId],
       commissionsCompleted: def.repeatable
         ? state.commissionsCompleted + 1
@@ -404,7 +285,7 @@ export function deductFromLargestStacks(
   count: number,
 ): Record<HerbId, number> {
   const next = { ...herbs };
-  const order = Object.keys(HERB_DEFINITIONS) as HerbId[];
+  const order = HERB_IDS;
   for (let i = 0; i < count; i++) {
     let largest: HerbId | null = null;
     for (const h of order) {

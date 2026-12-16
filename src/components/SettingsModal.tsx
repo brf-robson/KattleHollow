@@ -6,7 +6,7 @@ import type {
   RenderScalePreset,
   ShadowQuality,
 } from '../game/types';
-import { QUALITY_PRESETS } from '../game/worldMath';
+import { QUALITY_PRESETS, autoGraphics, detectInitialTier, tierOf } from '../game/graphics';
 import { SENSITIVITY_MAX, SENSITIVITY_MIN, type PlayerPreferences } from '../game/preferences';
 import { HERB_DEFINITIONS, TEA_RECIPES } from '../game/cozyLoop';
 import { HerbIcon } from './GameIcons';
@@ -142,25 +142,41 @@ export function SettingsModal({
               </div>
 
               {/* Quality Presets */}
-              <div className="flex items-center justify-between gap-3 border-b border-[#8e6e53]/20 pb-4">
-                <span className="text-sm font-medium text-[#e7d6c3]">{t.settings.preset}</span>
-                <div className="flex items-center gap-2">
-                  {(['low', 'medium', 'high'] as const).map((tier) => (
-                    <button
-                      key={tier}
-                      type="button"
-                      aria-pressed={graphics.presetName === tier}
-                      onClick={() => onChangeGraphics(QUALITY_PRESETS[tier])}
-                      className={`rounded-lg border px-3.5 py-1.5 text-xs font-medium capitalize transition-colors ${
-                        graphics.presetName === tier
-                          ? 'border-[#e6a845] bg-[#e6a845]/20 text-[#ffdf9e]'
-                          : 'border-[#8e6e53]/35 bg-[#1b1410] text-[#cbb8a3] hover:border-[#c97448]'
-                      }`}
-                    >
-                      {t.settings.presets[tier]}
-                    </button>
-                  ))}
+              <div className="space-y-2 border-b border-[#8e6e53]/20 pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-sm font-medium text-[#e7d6c3]">{t.settings.preset}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(['auto', 'low', 'medium', 'high'] as const).map((tier) => (
+                      <button
+                        key={tier}
+                        type="button"
+                        data-testid={`preset-${tier}`}
+                        aria-pressed={graphics.presetName === tier}
+                        onClick={() =>
+                          onChangeGraphics(
+                            tier === 'auto'
+                              ? graphics.presetName === 'auto'
+                                ? graphics
+                                : autoGraphics(detectInitialTier())
+                              : QUALITY_PRESETS[tier],
+                          )
+                        }
+                        className={`rounded-lg border px-3.5 py-1.5 text-xs font-medium capitalize transition-colors ${
+                          graphics.presetName === tier
+                            ? 'border-[#e6a845] bg-[#e6a845]/20 text-[#ffdf9e]'
+                            : 'border-[#8e6e53]/35 bg-[#1b1410] text-[#cbb8a3] hover:border-[#c97448]'
+                        }`}
+                      >
+                        {t.settings.presets[tier]}
+                      </button>
+                    ))}
+                  </div>
                 </div>
+                {graphics.presetName === 'auto' && (
+                  <p className="text-xs text-[#b7a38f]" data-testid="auto-quality-hint">
+                    {t.settings.autoHint(t.settings.presets[tierOf(graphics)])}
+                  </p>
+                )}
               </div>
 
               {/* Shadow Quality */}
@@ -329,6 +345,14 @@ export function SettingsModal({
                   onChange={(v) => updatePref('tutorialHidden', !v)}
                 />
               </div>
+              <SwitchRow
+                label={t.settings.showFps}
+                hint={t.settings.showFpsHint}
+                checked={preferences.showFps}
+                onLabel={t.settings.on}
+                offLabel={t.settings.off}
+                onChange={(v) => updatePref('showFps', v)}
+              />
             </div>
           ) : (
             <div className="space-y-4">

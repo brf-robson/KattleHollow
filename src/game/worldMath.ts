@@ -1,9 +1,4 @@
-import type {
-  BoxCollider,
-  CircleCollider,
-  EffectiveGraphicsConfig,
-  GraphicsSettings,
-} from './types';
+import type { BoxCollider, CircleCollider } from './types';
 
 export const PLAYABLE_RADIUS = 26;
 
@@ -229,78 +224,6 @@ export function clampCameraDistanceFromBox(
   }
 
   return { x: camX, y: camY, z: camZ };
-}
-
-export const QUALITY_PRESETS: Record<'low' | 'medium' | 'high', GraphicsSettings> = {
-  low: {
-    presetName: 'low',
-    shadowQuality: 'off',
-    drawDistance: 'near',
-    postProcessing: false,
-    renderScale: 0.75,
-  },
-  medium: {
-    presetName: 'medium',
-    shadowQuality: 'medium',
-    drawDistance: 'medium',
-    postProcessing: true,
-    renderScale: 1,
-  },
-  high: {
-    presetName: 'high',
-    shadowQuality: 'high',
-    drawDistance: 'far',
-    postProcessing: true,
-    renderScale: 1,
-  },
-};
-
-/**
- * Translates user graphics settings and WebGL capability probe into engine parameters.
- */
-export function resolveGraphicsConfig(
-  settings: GraphicsSettings,
-  isSoftwareGl: boolean,
-  devicePixelRatio: number,
-): EffectiveGraphicsConfig {
-  const shadowSizeMap = {
-    off: 0,
-    low: 512,
-    medium: 1024,
-    high: 2048,
-  } as const;
-
-  const drawDistMap = {
-    near: { farPlane: 62, fogDensity: 0.021, foliageRatio: 0.7 },
-    medium: { farPlane: 88, fogDensity: 0.0155, foliageRatio: 0.88 },
-    far: { farPlane: 120, fogDensity: 0.0115, foliageRatio: 1.0 },
-  } as const;
-
-  const distCfg = drawDistMap[settings.drawDistance];
-  const baseDpr = Math.min(Math.max(devicePixelRatio, 1), 2);
-
-  if (isSoftwareGl) {
-    return {
-      shadowsEnabled: false,
-      shadowMapSize: 0,
-      farPlane: distCfg.farPlane,
-      fogDensity: distCfg.fogDensity,
-      postProcessingEnabled: false,
-      pixelRatio: 1,
-      instancedFoliageRatio: 1.0,
-    };
-  }
-
-  const shadowMapSize = shadowSizeMap[settings.shadowQuality];
-  return {
-    shadowsEnabled: shadowMapSize > 0,
-    shadowMapSize,
-    farPlane: distCfg.farPlane,
-    fogDensity: distCfg.fogDensity,
-    postProcessingEnabled: settings.postProcessing,
-    pixelRatio: Math.max(0.65, Math.min(2.0, baseDpr * settings.renderScale)),
-    instancedFoliageRatio: distCfg.foliageRatio,
-  };
 }
 
 /** Distance at which the player can gather a herb. */

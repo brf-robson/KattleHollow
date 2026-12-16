@@ -13,6 +13,8 @@ import {
   createWishingWellGroup,
 } from './models';
 import { groundHeightAt } from './worldMath';
+import { batchStaticMeshes } from './staticBatch';
+import { HERB_SPAWNS } from '../data/world';
 
 export interface HerbNode {
   id: string;
@@ -45,20 +47,6 @@ export interface WorldHandles {
   dispose: () => void;
 }
 
-const HERB_SPAWNS: { id: string; herbId: HerbId; x: number; z: number }[] = [
-  { id: 'cham_1', herbId: 'chamomile', x: 3.4, z: 2.2 },
-  { id: 'cham_2', herbId: 'chamomile', x: 4.8, z: -0.6 },
-  { id: 'cham_3', herbId: 'chamomile', x: -3.2, z: 5.4 },
-  { id: 'rose_1', herbId: 'rosehip', x: 10.1, z: -4.8 },
-  { id: 'rose_2', herbId: 'rosehip', x: -8.2, z: -6.1 },
-  { id: 'rose_3', herbId: 'rosehip', x: 11.4, z: 6.2 },
-  { id: 'mint_1', herbId: 'mint', x: -8.6, z: 2.5 },
-  { id: 'mint_2', herbId: 'mint', x: -9.4, z: -1.4 },
-  { id: 'mint_3', herbId: 'mint', x: -8.8, z: 7.4 },
-  { id: 'lav_1', herbId: 'lavender', x: 13.6, z: -0.5 },
-  { id: 'lav_2', herbId: 'lavender', x: 1.8, z: 10.6 },
-  { id: 'lav_3', herbId: 'lavender', x: -5.4, z: 11.8 },
-];
 
 export function buildCozyWorld(
   scene: THREE.Scene,
@@ -714,6 +702,24 @@ export function buildCozyWorld(
     scene.add(marker);
     placementMarkers[slotId] = marker;
   });
+
+  // Bake everything that never moves into one mesh per material.
+  // Clouds rotate as a whole, so their puffs are batched inside their own group.
+  const cloudBatch = batchStaticMeshes(clouds);
+  // Herb clusters sway and hide as a whole: batch each one inside its own group.
+  for (const node of herbNodes) {
+    disposableGeos.push(...batchStaticMeshes(node.mesh).geometries);
+  }
+  const sceneBatch = batchStaticMeshes(scene, {
+    exclude: [
+      clouds,
+      campfire.flameGroup,
+      ...herbNodes.flatMap((n) => [n.mesh, n.ring]),
+      ...Object.values(placementSlots),
+      ...Object.values(placementMarkers),
+    ],
+  });
+  disposableGeos.push(...cloudBatch.geometries, ...sceneBatch.geometries);
 
   return {
     cabin,
