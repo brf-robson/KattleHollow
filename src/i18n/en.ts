@@ -304,6 +304,8 @@ export const en = {
     unmute: 'Unmute audio (M)',
     settings: 'Graphics settings and scene guide',
     pause: 'Pause game (Esc)',
+    fullscreen: 'Full screen',
+    exitFullscreen: 'Leave full screen',
     relaxingFire: 'Relaxing by the Campfire · Press Esc or Click to Stand',
     restingWindow: 'Resting on Window Bench · Press Esc or Click to Stand',
     relaxingFireTouch: 'Relaxing by the Campfire · Tap to Stand',
@@ -498,6 +500,8 @@ export const en = {
   },
 
   toasts: {
+    fullscreenUnavailable:
+      'No full screen here. On iPhone: Share → Add to Home Screen.',
     gathered: (herb: string) => `Gathered ${herb}`,
     brewedUnlocked: (tea: string, artifact: string) => `Brewed ${tea} · Unlocked ${artifact}`,
     brewedAgain: (tea: string) => `Steeped a fresh cup of ${tea}`,

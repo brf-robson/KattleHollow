@@ -106,12 +106,12 @@ export default function App() {
     );
   }, [preferences]);
 
-  const showToast = useCallback((msg: string) => {
+  const showToast = useCallback((msg: string, durationMs = 3200) => {
     setToastText(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => {
       setToastText(null);
-    }, 3200);
+    }, durationMs);
   }, []);
 
   useEffect(() => {
@@ -525,6 +525,7 @@ export default function App() {
           onStandUp={() => setRelaxSpot(null)}
           onInteract={() => setInteractSignal((n) => n + 1)}
           touchMode={touchMode}
+          onFullscreenUnavailable={() => showToast(t.toasts.fullscreenUnavailable, 7000)}
         />
       )}
 

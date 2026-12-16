@@ -302,6 +302,8 @@ export const ptBR: Dictionary = {
     unmute: 'Ativar áudio (M)',
     settings: 'Configurações gráficas e guia',
     pause: 'Pausar jogo (Esc)',
+    fullscreen: 'Tela cheia',
+    exitFullscreen: 'Sair da tela cheia',
     relaxingFire: 'Relaxando na fogueira · Esc ou clique para levantar',
     restingWindow: 'Descansando no banco da janela · Esc ou clique para levantar',
     relaxingFireTouch: 'Relaxando na fogueira · Toque para levantar',
@@ -496,6 +498,8 @@ export const ptBR: Dictionary = {
   },
 
   toasts: {
+    fullscreenUnavailable:
+      'Sem tela cheia aqui. No iPhone: Compartilhar → Adicionar à Tela de Início.',
     gathered: (herb: string) => `Você colheu ${herb}`,
     brewedUnlocked: (tea: string, artifact: string) => `Você preparou ${tea} · Desbloqueou ${artifact}`,
     brewedAgain: (tea: string) => `Mais uma xícara de ${tea}`,
