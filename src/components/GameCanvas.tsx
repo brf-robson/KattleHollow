@@ -5,6 +5,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { CozyGradeShader, createExtraEffects } from '../game/postEffects';
 import type {
   ActivePrompt,
   CozyProgressState,
@@ -178,7 +180,7 @@ export function GameCanvas({
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.0;
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.domElement.setAttribute('data-testid', 'game-canvas');
@@ -192,22 +194,24 @@ export function GameCanvas({
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const horizonHex = 0xefc695;
+    const horizonHex = 0xeec59a;
     scene.background = new THREE.Color(horizonHex);
-    const fog = new THREE.FogExp2(horizonHex, 0.0135);
+    const fog = new THREE.FogExp2(horizonHex, 0.01);
     scene.fog = fog;
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
+    // The studio environment is a neutral grey fill: kept low so it does not wash out the warm light.
+    scene.environmentIntensity = 0.32;
     pmremGenerator.dispose();
 
     const camera = new THREE.PerspectiveCamera(52, initWidth / initHeight, 0.2, 88);
 
-    const hemiLight = new THREE.HemisphereLight(0xa7c5df, 0x6a533b, 0.78);
+    const hemiLight = new THREE.HemisphereLight(0xb9cde0, 0x7a5a3c, 0.72);
     scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight(0xffcf8b, 2.25);
+    const sunLight = new THREE.DirectionalLight(0xffcc88, 2.7);
     sunLight.position.set(-18, 22, 16);
     sunLight.shadow.camera.left = -22;
     sunLight.shadow.camera.right = 22;
@@ -217,6 +221,8 @@ export function GameCanvas({
     sunLight.shadow.camera.far = 64;
     sunLight.shadow.bias = -0.0005;
     sunLight.shadow.normalBias = 0.025;
+    sunLight.shadow.radius = 2.5;
+    sunLight.shadow.intensity = 0.85;
     scene.add(sunLight);
     // The shadow box follows the player, so shadows work across the wider meadow.
     const SUN_OFFSET = new THREE.Vector3(-18, 22, 16);
@@ -334,6 +340,33 @@ export function GameCanvas({
     };
     syncVisitorRef.current();
 
+    // Inside the room, the campfire and porch lights move to the fireplace and the
+    // hanging lamp (the clearing is out of sight), and daylight dims to a window glow.
+    let moodInside = false;
+    const fireLightHome = { parent: world.campfire.fireLight.parent!, pos: world.campfire.fireLight.position.clone() };
+    const porchLightHome = { parent: world.cabin.porchLight.parent!, pos: world.cabin.porchLight.position.clone() };
+    const sunHome = { intensity: sunLight.intensity, hemi: hemiLight.intensity };
+    const applyInteriorMood = (inside: boolean) => {
+      moodInside = inside;
+      const fire = world.campfire.fireLight;
+      const lamp = world.cabin.porchLight;
+      if (inside) {
+        world.interior.group.add(fire);
+        fire.position.copy(world.interior.fireLightLocal);
+        world.interior.group.add(lamp);
+        lamp.position.copy(world.interior.lampLightLocal);
+        sunLight.intensity = 0.9;
+        hemiLight.intensity = 0.38;
+      } else {
+        fireLightHome.parent.add(fire);
+        fire.position.copy(fireLightHome.pos);
+        porchLightHome.parent.add(lamp);
+        lamp.position.copy(porchLightHome.pos);
+        sunLight.intensity = sunHome.intensity;
+        hemiLight.intensity = sunHome.hemi;
+      }
+    };
+
     // Inside the cabin the player is moved to the room built above the clearing.
     let insideCabin = false;
     let snapCamera = false;
@@ -376,6 +409,7 @@ export function GameCanvas({
           snapCamera = true;
         },
         enterCabin: () => enterCabin(),
+        world,
         player,
       };
     }
@@ -384,14 +418,19 @@ export function GameCanvas({
     const renderPass = new RenderPass(scene, camera);
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(Math.max(1, Math.floor(initWidth / 2)), Math.max(1, Math.floor(initHeight / 2))),
-      0.28,
-      0.45,
-      0.88,
+      0.2,
+      0.4,
+      0.92,
     );
     const outputPass = new OutputPass();
+    const gradePass = new ShaderPass(CozyGradeShader);
+    const extraEffects = createExtraEffects(scene, camera, initWidth, initHeight);
     composer.addPass(renderPass);
+    composer.addPass(extraEffects.ao);
+    composer.addPass(extraEffects.outline);
     composer.addPass(bloomPass);
     composer.addPass(outputPass);
+    composer.addPass(gradePass);
 
     let activeEffConfig = resolveGraphicsConfig(
       graphicsRef.current,
@@ -421,9 +460,15 @@ export function GameCanvas({
       composer.setPixelRatio(activeEffConfig.pixelRatio);
       composer.setSize(w, h);
       bloomPass.resolution.set(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
+      extraEffects.setEnabled(activeEffConfig.extraEffectsEnabled);
+      extraEffects.setSize(w, h, activeEffConfig.pixelRatio);
 
       camera.far = activeEffConfig.farPlane;
       camera.updateProjectionMatrix();
+      extraEffects.outline.uniforms.cameraNear.value = camera.near;
+      extraEffects.outline.uniforms.cameraFar.value = camera.far;
+      world.setSkyRadius(activeEffConfig.farPlane * 0.9);
+      world.grass.count = Math.round(world.totalGrassCount * activeEffConfig.grassRatio);
       fog.density = activeEffConfig.fogDensity;
 
       const visibleTrees = Math.max(18, Math.round(world.totalTreeCount * activeEffConfig.instancedFoliageRatio));
@@ -664,13 +709,13 @@ export function GameCanvas({
 
       const flicker =
         Math.sin(elapsedSec * 7.2) * 0.22 + Math.sin(elapsedSec * 12.6) * 0.14;
-      world.campfire.fireLight.intensity = 3.1 + flicker;
+      world.campfire.fireLight.intensity = (3.1 + flicker) * (moodInside ? 0.75 : 1);
       world.campfire.flameGroup.scale.set(
         1 + flicker * 0.14,
         1 + flicker * 0.24,
         1 + flicker * 0.14,
       );
-      world.cabin.porchLight.intensity = 2.35 + Math.sin(elapsedSec * 2.1) * 0.1;
+      world.cabin.porchLight.intensity = (2.35 + Math.sin(elapsedSec * 2.1) * 0.1) * (moodInside ? 0.7 : 1);
 
       const groveOpen = isGroveOpen(progressRef.current);
       world.groveGate.visible = !groveOpen;
@@ -1144,6 +1189,9 @@ export function GameCanvas({
         updateGameplay(dt, elapsedSec);
       }
 
+      if (moodInside !== insideCabin) applyInteriorMood(insideCabin);
+      world.skyDome.position.copy(camera.position);
+
       renderer.info.reset();
       if (activeEffConfig.postProcessingEnabled && !isSoftwareGl) {
         composer.render();
@@ -1202,6 +1250,8 @@ export function GameCanvas({
       textures.dispose();
       envTex.dispose();
       composer.dispose();
+      extraEffects.dispose();
+      gradePass.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);

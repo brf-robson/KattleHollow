@@ -44,9 +44,9 @@ export function resolveGraphicsConfig(
   } as const;
 
   const drawDistMap = {
-    near: { farPlane: 62, fogDensity: 0.021, foliageRatio: 0.7 },
-    medium: { farPlane: 88, fogDensity: 0.0155, foliageRatio: 0.88 },
-    far: { farPlane: 120, fogDensity: 0.0115, foliageRatio: 1.0 },
+    near: { farPlane: 62, fogDensity: 0.0165, foliageRatio: 0.7, grassRatio: 0.45 },
+    medium: { farPlane: 88, fogDensity: 0.0112, foliageRatio: 0.88, grassRatio: 0.75 },
+    far: { farPlane: 120, fogDensity: 0.0082, foliageRatio: 1.0, grassRatio: 1.0 },
   } as const;
 
   const distCfg = drawDistMap[settings.drawDistance];
@@ -61,8 +61,10 @@ export function resolveGraphicsConfig(
       farPlane: distCfg.farPlane,
       fogDensity: distCfg.fogDensity,
       postProcessingEnabled: false,
+      extraEffectsEnabled: false,
       pixelRatio: 1,
       instancedFoliageRatio: 1.0,
+      grassRatio: 0.45,
     };
   }
 
@@ -73,8 +75,12 @@ export function resolveGraphicsConfig(
     farPlane: distCfg.farPlane,
     fogDensity: distCfg.fogDensity,
     postProcessingEnabled: settings.postProcessing,
+    // Soft corner shading and outlines cost a second scene pass: only with
+    // high shadows and effects on (the High preset, or a custom match).
+    extraEffectsEnabled: settings.postProcessing && settings.shadowQuality === 'high',
     pixelRatio: Math.max(0.65, Math.min(2.0, baseDpr * settings.renderScale)),
     instancedFoliageRatio: distCfg.foliageRatio,
+    grassRatio: distCfg.grassRatio,
   };
 }
 

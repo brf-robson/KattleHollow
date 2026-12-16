@@ -17,6 +17,7 @@ import { batchStaticMeshes } from './staticBatch';
 import { BUILD_PLOTS, COPSE_TREES, GROVE, HERB_SPAWNS, type WorldArea } from '../data/world';
 import { SLOT_DATA } from '../data/slots';
 import { buildCabinInterior, type InteriorHandles } from './interior';
+import { addGrassWind, createGrassTuftGeometry, fbm2, seededRandom } from './foliage';
 
 export interface HerbNode {
   id: string;
@@ -45,6 +46,11 @@ export interface WorldHandles {
   cabinDoorPos: THREE.Vector3;
   creekUniforms: { uTime: { value: number } };
   clouds: THREE.Group;
+  /** Sky dome: follows the camera and is sized to stay inside the far plane. */
+  skyDome: THREE.Mesh;
+  setSkyRadius: (radius: number) => void;
+  grass: THREE.InstancedMesh;
+  totalGrassCount: number;
   treeTrunks: THREE.InstancedMesh;
   treeCrownsLower: THREE.InstancedMesh;
   treeCrownsMid: THREE.InstancedMesh;
@@ -65,21 +71,23 @@ export function buildCozyWorld(
   const disposableMats: THREE.Material[] = [];
 
   // 0. Golden-hour Twilight Gradient Sky Dome + Glowing Sun Halo + Soft Drifting Clouds
-  const skyGeo = new THREE.SphereGeometry(118, 24, 16);
+  const skyGeo = new THREE.SphereGeometry(1, 32, 16);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
     uniforms: {
       uHorizon: { value: new THREE.Color(0xf0c997) },
-      uMid: { value: new THREE.Color(0xdca082) },
-      uZenith: { value: new THREE.Color(0x6c8bb5) },
+      uMid: { value: new THREE.Color(0xe3b38f) },
+      uZenith: { value: new THREE.Color(0x7b9cc4) },
+      uSunDir: { value: new THREE.Vector3(-55, 24, -46).normalize() },
+      uSunColor: { value: new THREE.Color(0xffe2a6) },
     },
     vertexShader: `
       varying vec3 vWorldPos;
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldPos = wp.xyz;
+        vWorldPos = position;
         gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,
@@ -87,16 +95,28 @@ export function buildCozyWorld(
       uniform vec3 uHorizon;
       uniform vec3 uMid;
       uniform vec3 uZenith;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
       varying vec3 vWorldPos;
       void main() {
-        float h = clamp(normalize(vWorldPos).y, 0.0, 1.0);
-        vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.24, h));
-        col = mix(col, uZenith, smoothstep(0.18, 0.78, h));
+        vec3 dir = normalize(vWorldPos);
+        float h = clamp(dir.y, 0.0, 1.0);
+        vec3 col = mix(uHorizon, uMid, smoothstep(0.02, 0.26, h));
+        col = mix(col, uZenith, smoothstep(0.2, 0.85, h));
+        // Warm glow around the low sun, wide and soft.
+        float sun = max(dot(dir, uSunDir), 0.0);
+        col += uSunColor * (pow(sun, 6.0) * 0.28 + pow(sun, 48.0) * 0.35);
+        // Below the horizon, fade into the fog colour.
+        col = mix(col, uHorizon, smoothstep(0.0, -0.08, dir.y));
         gl_FragColor = vec4(col, 1.0);
       }
     `,
   });
   const skyDome = new THREE.Mesh(skyGeo, skyMat);
+  skyDome.scale.setScalar(100);
+  skyDome.renderOrder = -1;
+  skyDome.frustumCulled = false;
+  skyDome.userData.noGBuffer = true;
   scene.add(skyDome);
   disposableGeos.push(skyGeo);
   disposableMats.push(skyMat);
@@ -122,8 +142,8 @@ export function buildCozyWorld(
   const clouds = new THREE.Group();
   const cloudMat = new THREE.MeshStandardMaterial({
     color: 0xfbe9d4,
-    emissive: 0xeeb98c,
-    emissiveIntensity: 0.22,
+    emissive: 0xf2c39a,
+    emissiveIntensity: 0.5,
     roughness: 0.95,
     metalness: 0,
     fog: false,
@@ -165,6 +185,7 @@ export function buildCozyWorld(
   const posAttr = terrainGeo.attributes.position;
   const colors = new Float32Array(posAttr.count * 3);
   const cTmp = new THREE.Color();
+  const tmpPath = new THREE.Color();
 
   for (let i = 0; i < posAttr.count; i++) {
     const x = posAttr.getX(i);
@@ -179,15 +200,24 @@ export function buildCozyWorld(
     const distPathYard = pointToSegmentDist(x, z, 0, -2.0, -8.5, 1.5);
     const onPath = Math.min(distPathCabinToFire, distPathCabinToStore, distPathYard);
 
-    if (creekDist < 2.3) {
-      cTmp.setHex(0x9a896e);
-    } else if (onPath < 1.38) {
-      cTmp.setHex(0xb4946a);
-    } else if (y > 1.0) {
-      cTmp.setHex(0x526e45);
-    } else {
-      const patch = Math.sin(x * 0.32) * Math.cos(z * 0.32);
-      cTmp.setHex(patch > 0.15 ? 0x7e9a58 : 0x6c884d);
+    // Painted meadow: broad patches of deep and sunny green, warm straw tones,
+    // darker clover, then worn dirt paths and a sandy creek bank blended in softly.
+    const broad = fbm2(x * 0.045 + 3.1, z * 0.045 - 1.7);
+    const fine = fbm2(x * 0.19 - 7.3, z * 0.19 + 2.2);
+    cTmp.copy(GRASS_DEEP).lerp(GRASS_SUNNY, smoothstep01(0.3, 0.7, broad));
+    cTmp.lerp(GRASS_STRAW, smoothstep01(0.58, 0.8, fine) * 0.55);
+    cTmp.lerp(GRASS_CLOVER, smoothstep01(0.45, 0.2, fine) * 0.45);
+    if (y > 1.0) cTmp.lerp(GRASS_CLOVER, Math.min(1, (y - 1.0) * 0.5) * 0.6);
+    const pathEdge = 1.05 + (fine - 0.5) * 0.7;
+    const pathMix = smoothstep01(pathEdge + 0.55, pathEdge - 0.15, onPath);
+    if (pathMix > 0) {
+      tmpPath.copy(PATH_DIRT).lerp(PATH_DIRT_DARK, fine);
+      cTmp.lerp(tmpPath, pathMix);
+    }
+    const bankMix = smoothstep01(2.9, 2.0, creekDist);
+    if (bankMix > 0) {
+      tmpPath.copy(CREEK_BANK).lerp(GRASS_CLOVER, (1 - fine) * 0.25);
+      cTmp.lerp(tmpPath, bankMix);
     }
     colors[i * 3] = cTmp.r;
     colors[i * 3 + 1] = cTmp.g;
@@ -229,19 +259,47 @@ export function buildCozyWorld(
 
   const creekUniforms = { uTime: { value: 0 } };
   const creekMat = new THREE.MeshStandardMaterial({
-    color: 0x62a4ad,
-    roughness: 0.14,
-    metalness: 0.18,
+    color: 0x4f9aa6,
+    roughness: 0.18,
+    metalness: 0.1,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.88,
   });
   creekMat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = creekUniforms.uTime;
-    shader.vertexShader = `uniform float uTime;\n${shader.vertexShader}`.replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>
+    shader.vertexShader = `uniform float uTime;\nvarying vec3 vWaterPos;\n${shader.vertexShader}`
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
       transformed.y += sin(transformed.z * 1.4 + uTime * 2.2) * 0.026;`,
-    );
+      )
+      .replace(
+        '#include <worldpos_vertex>',
+        `#include <worldpos_vertex>
+      vWaterPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+      );
+    shader.fragmentShader = `uniform float uTime;\nvarying vec3 vWaterPos;\n${shader.fragmentShader}`
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+      // Lighter, greener shallows at the banks; deeper teal mid-stream.
+      float across = abs(vWaterPos.x - (-11.5 + sin(vWaterPos.z * 0.14) * 1.8));
+      float shallow = smoothstep(0.6, 1.6, across);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.78, 0.7), shallow * 0.55);
+      // Soft ripple bands drifting downstream.
+      float ripple = sin(vWaterPos.z * 3.2 - uTime * 1.6 + sin(vWaterPos.x * 2.3) * 1.5);
+      diffuseColor.rgb += smoothstep(0.75, 1.0, ripple) * 0.07;`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+      // Little sun glints that twinkle as the water moves.
+      float glint = sin(vWaterPos.x * 9.1 + uTime * 2.3) * sin(vWaterPos.z * 7.3 - uTime * 3.1);
+      totalEmissiveRadiance += vec3(1.0, 0.93, 0.78) * smoothstep(0.95, 1.0, glint) * 0.3;
+      // Foam line where water meets the bank.
+      float bank = abs(vWaterPos.x - (-11.5 + sin(vWaterPos.z * 0.14) * 1.8));
+      totalEmissiveRadiance += vec3(0.95, 0.92, 0.85) * smoothstep(1.35, 1.6, bank) * 0.12;`,
+      );
   };
   disposableMats.push(creekMat);
 
@@ -292,11 +350,36 @@ export function buildCozyWorld(
 
   // Carved stone lanterns flanking the wooden footbridge
   const stoneMat = new THREE.MeshStandardMaterial({
-    color: 0x8f887d,
+    color: 0x978a7a,
     bumpMap: textures.stoneBump,
     bumpScale: 0.035,
     roughness: 0.88,
   });
+  // Boulders and standing stones: warm grey with moss on the faces that look up.
+  const mossyStoneMat = new THREE.MeshStandardMaterial({
+    color: 0x9a8b78,
+    bumpMap: textures.stoneBump,
+    bumpScale: 0.035,
+    roughness: 0.9,
+  });
+  mossyStoneMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = `varying vec3 vMossNormal;\nvarying vec3 vMossPos;\n${shader.vertexShader}`.replace(
+      '#include <worldpos_vertex>',
+      `#include <worldpos_vertex>
+      vMossNormal = normalize(mat3(modelMatrix) * objectNormal);
+      vMossPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+    );
+    shader.fragmentShader = `varying vec3 vMossNormal;\nvarying vec3 vMossPos;\n${shader.fragmentShader}`.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      float mossNoise = sin(vMossPos.x * 3.1) * sin(vMossPos.z * 2.7) * 0.18;
+      float moss = smoothstep(0.35, 0.75, vMossNormal.y + mossNoise);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.25, 0.37, 0.17), moss * 0.8);`,
+    );
+  };
+  disposableMats.push(mossyStoneMat);
+  const pondMat = new THREE.MeshStandardMaterial({ color: 0x4f97a0, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.9 });
+  disposableMats.push(pondMat);
   const lanternGlowMat = new THREE.MeshStandardMaterial({
     color: 0xffe09c,
     emissive: 0xffa73d,
@@ -467,24 +550,20 @@ export function buildCozyWorld(
   scene.add(birchTrunks, birchCanopies);
 
   // 5. Swaying Instanced Meadow Grass Tufts + Vibrant Wildflowers (2 instanced draw calls)
-  const grassCount = 520;
-  const grassGeo = new THREE.ConeGeometry(0.08, 0.34, 4);
-  grassGeo.translate(0, 0.17, 0);
+  const grassCount = 2600;
+  const grassGeo = createGrassTuftGeometry();
   const grassMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.9,
+    vertexColors: true,
+    roughness: 0.88,
     metalness: 0,
+    side: THREE.DoubleSide,
   });
-  grassMat.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = creekUniforms.uTime;
-    shader.vertexShader = `uniform float uTime;\n${shader.vertexShader}`.replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>
-      float sway = sin(uTime * 1.8 + position.x * 2.0 + float(gl_InstanceID) * 0.7) * 0.06;
-      transformed.x += sway * position.y;`,
-    );
-  };
+  addGrassWind(grassMat, creekUniforms.uTime);
   const grassInst = new THREE.InstancedMesh(grassGeo, grassMat, grassCount);
+  grassInst.receiveShadow = true;
+  // No corner shading or outlines on grass blades: they would read as dark scribbles.
+  grassInst.userData.noGBuffer = true;
   disposableGeos.push(grassGeo);
   disposableMats.push(grassMat);
 
@@ -512,27 +591,44 @@ export function buildCozyWorld(
     return true;
   };
 
+  // Tufts gather in drifts (noise), thin out on paths, and take the ground's own
+  // tint so they melt into it. Placement order is random, so drawing fewer on
+  // lower quality thins them evenly.
+  const grassRand = seededRandom(1337);
+  const grassTint = new THREE.Color();
   let placedGrass = 0;
-  for (let i = 0; i < 1100 && placedGrass < grassCount; i++) {
-    const a = (i * 2.39996) % (Math.PI * 2);
-    const r = 3.5 + ((i * 19.3) % 40);
+  for (let i = 0; i < 16000 && placedGrass < grassCount; i++) {
+    const a = grassRand() * Math.PI * 2;
+    const r = 2.6 + Math.sqrt(grassRand()) * 41;
     const gx = Math.cos(a) * r;
     const gz = Math.sin(a) * r;
+    const drift = fbm2(gx * 0.16 + 11.0, gz * 0.16 - 4.0);
+    if (grassRand() > smoothstep01(0.25, 0.62, drift)) continue;
     if (!isClearForFoliage(gx, gz)) continue;
+    const onPath = Math.min(
+      pointToSegmentDist(gx, gz, 0, -2.0, 7.2, 3.4),
+      pointToSegmentDist(gx, gz, 0, -2.0, 6.2, -3.5),
+      pointToSegmentDist(gx, gz, 0, -2.0, -8.5, 1.5),
+    );
+    if (onPath < 1.2) continue;
+    // Keep herbs clear so they stay easy to spot.
+    if (HERB_SPAWNS.some((h) => Math.hypot(gx - h.x, gz - h.z) < 0.9)) continue;
 
     const gy = groundHeightAt(gx, gz);
-    dummy.position.set(gx, gy - 0.02, gz);
-    dummy.rotation.set(0, i * 0.9, 0);
-    dummy.scale.set(0.8 + (i % 5) * 0.12, 0.75 + (i % 4) * 0.2, 0.8 + (i % 5) * 0.12);
+    dummy.position.set(gx, gy - 0.03, gz);
+    dummy.rotation.set(0, grassRand() * Math.PI * 2, 0);
+    const sz = 0.7 + grassRand() * 0.45;
+    dummy.scale.set(sz, sz * (0.75 + drift * 0.55), sz);
     dummy.updateMatrix();
     grassInst.setMatrixAt(placedGrass, dummy.matrix);
-    grassInst.setColorAt(
-      placedGrass,
-      col.setHex(i % 3 === 0 ? 0x6c8d4f : i % 3 === 1 ? 0x82a35c : 0x5f7d46),
-    );
+    const tone = fbm2(gx * 0.19 - 7.3, gz * 0.19 + 2.2);
+    grassTint.copy(GRASS_DEEP).lerp(GRASS_SUNNY, 0.35 + drift * 0.5).lerp(GRASS_STRAW, smoothstep01(0.6, 0.85, tone) * 0.5);
+    grassTint.offsetHSL(0, 0.04, 0.05);
+    grassInst.setColorAt(placedGrass, grassTint);
     placedGrass++;
   }
   grassInst.count = placedGrass;
+  const totalGrassCount = placedGrass;
   grassInst.instanceMatrix.needsUpdate = true;
   if (grassInst.instanceColor) grassInst.instanceColor.needsUpdate = true;
   grassInst.computeBoundingSphere();
@@ -581,7 +677,7 @@ export function buildCozyWorld(
   ];
   disposableGeos.push(rockGeo);
   for (const [rx, rz, rs] of rockCoords) {
-    const rock = new THREE.Mesh(rockGeo, stoneMat);
+    const rock = new THREE.Mesh(rockGeo, mossyStoneMat);
     rock.position.set(rx, groundHeightAt(rx, rz) + 0.4 * rs, rz);
     rock.scale.set(rs, rs * 0.72, rs * 0.9);
     rock.rotation.set(0.2, rx, 0.15);
@@ -692,7 +788,7 @@ export function buildCozyWorld(
   disposableGeos.push(grovePondGeo);
   const pondX = GROVE.x - 1.0;
   const pondZ = GROVE.z + 2.6;
-  const pond = new THREE.Mesh(grovePondGeo, creekMat);
+  const pond = new THREE.Mesh(grovePondGeo, pondMat);
   pond.position.set(pondX, groundHeightAt(pondX, pondZ) + 0.03, pondZ);
   scene.add(pond);
   const standingStoneGeo = new THREE.BoxGeometry(0.5, 1.6, 0.36);
@@ -702,7 +798,7 @@ export function buildCozyWorld(
     const sx = GROVE.x + Math.cos(a) * (GROVE.radius + 0.6);
     const sz = GROVE.z + Math.sin(a) * (GROVE.radius + 0.6);
     if (Math.abs(sz - BRIDGE_Z) < 1.8 && sx > GROVE.x) continue; // leave the path from the bridge open
-    const stone = new THREE.Mesh(standingStoneGeo, stoneMat);
+    const stone = new THREE.Mesh(standingStoneGeo, mossyStoneMat);
     stone.position.set(sx, groundHeightAt(sx, sz) + 0.7, sz);
     stone.rotation.set(0.05, -a, 0.04 * (i % 3));
     stone.scale.y = 0.75 + (i % 3) * 0.2;
@@ -811,6 +907,10 @@ export function buildCozyWorld(
     cabinDoorPos: new THREE.Vector3(0, 0.34, -4.7),
     creekUniforms,
     clouds,
+    skyDome,
+    setSkyRadius: (radius: number) => skyDome.scale.setScalar(radius),
+    grass: grassInst,
+    totalGrassCount,
     treeTrunks,
     treeCrownsLower,
     treeCrownsMid,
@@ -843,4 +943,18 @@ function pointToSegmentDist(
   const cx = ax + t * vx;
   const cz = az + t * vz;
   return Math.hypot(px - cx, pz - cz);
+}
+
+const GRASS_DEEP = new THREE.Color(0x58823f);
+const GRASS_SUNNY = new THREE.Color(0x8fb257);
+const GRASS_STRAW = new THREE.Color(0xb5b065);
+const GRASS_CLOVER = new THREE.Color(0x4a7038);
+const PATH_DIRT = new THREE.Color(0xb88f62);
+const PATH_DIRT_DARK = new THREE.Color(0x9a7450);
+const CREEK_BANK = new THREE.Color(0xa99272);
+
+/** smoothstep that also works with edge0 > edge1 (falling edge). */
+function smoothstep01(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
 }
