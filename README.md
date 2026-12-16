@@ -1,8 +1,10 @@
 # KattleHollow
 
 A short, cozy 3D game that runs in the browser. Gather wild herbs in a sunlit
-clearing, brew teas at the porch kettle, trade at the market stall and
-decorate your cabin. No timers, no losing: just one more cup.
+clearing, brew teas at the porch kettle (and find secret blends by
+experimenting), serve tea to animal visitors, trade at the market stall and
+decorate your cabin inside and out. Finish the cabin to open the old grove
+across the creek. No timers, no losing: just one more cup.
 
 Built with React 19, Three.js, Tailwind 4 and Vite. All models, textures and
 sounds are generated in code, so there are no asset files to download.
@@ -55,10 +57,15 @@ src/
     en.ts              All player-facing text (reference language)
     pt-BR.ts           Portuguese translation, same keys as en.ts
     index.tsx          LanguageProvider and useI18n() hook
+  data/                Content: herbs, teas, decor, spots, visitors, tasks,
+                       milestones and world layout (tests check they fit)
   game/
-    cozyLoop.ts        Rules: herbs, teas, coins, journal, save/load
-    worldBuilder.ts    Scene assembly
-    models.ts          Procedural 3D models
+    cozyLoop.ts        Rules: herbs, teas, visitors, milestones, coins, journal, save/load
+    worldBuilder.ts    Scene assembly (meadow, grove, decor spots)
+    interior.ts        The room inside the cabin
+    models.ts          Procedural 3D models (cabin, herbs, stall, player)
+    artifactModels.ts  Decor pieces, painted in the chosen colour
+    visitorModels.ts   Animal visitors
     textures.ts        Procedural textures
     audio.ts           Synthesized sounds and ambience
     worldMath.ts       Collision, camera, graphics presets

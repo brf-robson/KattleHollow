@@ -2,6 +2,8 @@ import type { HERB_DATA } from '../data/herbs';
 import type { TEA_DATA } from '../data/teas';
 import type { DECOR_DATA } from '../data/decor';
 import type { TASK_DATA, TaskGoal } from '../data/tasks';
+import type { SLOT_DATA } from '../data/slots';
+import type { VISITOR_DATA } from '../data/visitors';
 
 export type GamePhase = 'title' | 'playing' | 'paused' | 'gameover';
 
@@ -11,14 +13,8 @@ export type HerbId = keyof typeof HERB_DATA;
 export type TeaId = keyof typeof TEA_DATA;
 export type ArtifactId = keyof typeof DECOR_DATA;
 export type JournalTaskId = keyof typeof TASK_DATA;
-
-export type PlacementSlotId =
-  | 'porch_left'
-  | 'porch_center'
-  | 'porch_right'
-  | 'yard_garden'
-  | 'yard_creek'
-  | 'yard_hearth';
+export type PlacementSlotId = keyof typeof SLOT_DATA;
+export type VisitorId = keyof typeof VISITOR_DATA;
 
 export type ShadowQuality = 'off' | 'low' | 'medium' | 'high';
 export type DrawDistancePreset = 'near' | 'medium' | 'far';
@@ -55,12 +51,15 @@ export interface TeaRecipe {
   ingredients: Partial<Record<HerbId, number>>;
   unlocksDecor: ArtifactId;
   cupColorCss: string;
+  secret: boolean;
 }
 
 export interface ArtifactItem {
   id: ArtifactId;
   unlockedByDefault: boolean;
   storePrice: number | null;
+  /** Colour choices, #RRGGBB; the first is the default. */
+  variants: readonly string[];
 }
 
 export interface JournalTaskDef {
@@ -68,7 +67,12 @@ export interface JournalTaskDef {
   goal: TaskGoal;
   rewardCoins: number;
   target: number;
-  repeatable: boolean;
+}
+
+/** A visitor waiting by the path for a cup of `tea`. */
+export interface VisitorRequest {
+  id: VisitorId;
+  tea: TeaId;
 }
 
 export interface CozyProgressState {
@@ -79,11 +83,21 @@ export interface CozyProgressState {
   ownedArtifacts: ArtifactId[];
   placedArtifacts: Record<PlacementSlotId, ArtifactId | null>;
   claimedTasks: JournalTaskId[];
+  /** Kept from v0.3 saves (repeatable commissions); no longer grows. */
   commissionsCompleted: number;
   serenityMoments: number;
   totalGathered: number;
+  /** First milestone reached; this also opens the grove. */
   milestoneShown: boolean;
-  restReady: boolean;
+  /** Second milestone ("Hollow in Bloom") reached. */
+  bloomShown: boolean;
+  /** Chosen colour per artifact (index into its variants); missing means 0. */
+  artifactVariants: Partial<Record<ArtifactId, number>>;
+  /** Who is waiting for tea right now, if anyone. */
+  visitor: VisitorRequest | null;
+  /** Cups served per visitor. */
+  visitorVisits: Record<VisitorId, number>;
+  visitorsServed: number;
 }
 
 export type InteractableKind =
@@ -92,7 +106,10 @@ export type InteractableKind =
   | 'placement_slot'
   | 'store_stall'
   | 'campfire'
-  | 'window_bench';
+  | 'window_bench'
+  | 'cabin_door'
+  | 'visitor'
+  | 'grove_gate';
 
 export type PromptAction =
   | 'gather'
@@ -102,7 +119,11 @@ export type PromptAction =
   | 'swap'
   | 'relax_fire'
   | 'rest_window'
-  | 'stand_up';
+  | 'stand_up'
+  | 'enter_cabin'
+  | 'leave_cabin'
+  | 'greet_visitor'
+  | 'inspect';
 
 /** What the player can do right now. Text is looked up from the dictionary when shown. */
 export interface ActivePrompt {
@@ -111,6 +132,7 @@ export interface ActivePrompt {
   action: PromptAction;
   herbId?: HerbId;
   slotId?: PlacementSlotId;
+  visitorId?: VisitorId;
 }
 
 export interface CircleCollider {

@@ -383,7 +383,7 @@ export function SettingsModal({
                   {t.settings.guideTeas}
                 </h3>
                 <div className="mt-2 space-y-2">
-                  {TEA_RECIPES.map((tea) => (
+                  {TEA_RECIPES.filter((tea) => !tea.secret).map((tea) => (
                     <div
                       key={tea.id}
                       className="flex items-center justify-between gap-3 rounded-lg border border-[#8e6e53]/25 bg-[#1b1410] px-3 py-2 text-xs"

@@ -9,19 +9,24 @@ import type {
   JournalTaskId,
   PlacementSlotId,
   TeaId,
+  VisitorId,
 } from './game/types';
 import { autoGraphics, loadGraphics, saveGraphics } from './game/graphics';
 import type { QualityTier } from './game/autoQuality';
 import {
   TEA_RECIPES,
+  brewExperiment,
   brewTea,
   buyArtifact,
+  checkMilestones,
+  pickVisitor,
+  serveVisitor,
+  setArtifactVariant,
   claimJournalTask,
   createInitialProgress,
   gatherHerb,
   getClaimableTaskCount,
   getFilledSlotCount,
-  isCozyMilestoneComplete,
   isFreshProgress,
   loadProgress,
   saveProgress,
@@ -39,7 +44,9 @@ import { useI18n } from './i18n';
 import { loadPreferences, savePreferences, type PlayerPreferences } from './game/preferences';
 import { getTutorialStep } from './game/tutorial';
 import { SettingsModal } from './components/SettingsModal';
-import { ArtifactPlacementModal, KettleModal } from './components/CraftModals';
+import { ArtifactPlacementModal, KettleModal, VisitorModal } from './components/CraftModals';
+import { VISITOR_DELAY_SECONDS, VISITOR_FIRST_DELAY_SECONDS } from './data/visitors';
+import type { MILESTONES } from './data/milestones';
 import { StoreModal } from './components/StoreModal';
 import { JournalModal } from './components/JournalModal';
 import { FpsCounter } from './components/FpsCounter';
@@ -69,6 +76,10 @@ export default function App() {
   const [interactSignal, setInteractSignal] = useState(0);
   const [confirmNewGame, setConfirmNewGame] = useState(false);
   const [drink, setDrink] = useState({ signal: 0, colorCss: '#d8a14a' });
+  const [visitorOpen, setVisitorOpen] = useState(false);
+  const [milestoneKind, setMilestoneKind] = useState<keyof typeof MILESTONES>('cabin');
+  const lastVisitorRef = useRef<VisitorId | null>(null);
+  const visitorsSeenRef = useRef(0);
 
   // Handlers read text through a ref so that switching language does not
   // recreate the callbacks handed to the 3D canvas.
@@ -118,6 +129,7 @@ export default function App() {
     }
     setTitleSettingsOpen(false);
     setKettleOpen(false);
+    setVisitorOpen(false);
     setPlacementSlotModal(null);
     setStoreOpen(false);
     setJournalOpen(false);
@@ -134,6 +146,7 @@ export default function App() {
     setProgress(createInitialProgress());
     setActivePrompt(null);
     setKettleOpen(false);
+    setVisitorOpen(false);
     setPlacementSlotModal(null);
     setStoreOpen(false);
     setJournalOpen(false);
@@ -176,7 +189,7 @@ export default function App() {
         return;
       }
 
-      if (phase === 'playing' && !kettleOpen && !placementSlotModal) {
+      if (phase === 'playing' && !kettleOpen && !placementSlotModal && !visitorOpen) {
         if (e.code === 'KeyB') {
           setJournalOpen(false);
           setStoreOpen((open) => !open);
@@ -192,6 +205,10 @@ export default function App() {
       if (e.code === 'Escape' || e.code === 'KeyP') {
         if (kettleOpen) {
           setKettleOpen(false);
+          return;
+        }
+        if (visitorOpen) {
+          setVisitorOpen(false);
           return;
         }
         if (placementSlotModal) {
@@ -226,12 +243,93 @@ export default function App() {
     phase,
     titleSettingsOpen,
     kettleOpen,
+    visitorOpen,
     placementSlotModal,
     storeOpen,
     journalOpen,
     relaxSpot,
     startGame,
   ]);
+
+  /** Sets the milestone flag and opens its screen, if this change reached one. */
+  const withMilestone = useCallback((state: CozyProgressState): CozyProgressState => {
+    const res = checkMilestones(state);
+    if (res.reached) {
+      const kind = res.reached;
+      setKettleOpen(false);
+      setVisitorOpen(false);
+      window.setTimeout(() => {
+        setMilestoneKind(kind);
+        setPhase('gameover');
+      }, 450);
+    }
+    return res.next;
+  }, []);
+
+  // A visitor shows up a while after the last one left (only during play, once a tea is known).
+  useEffect(() => {
+    if (phase !== 'playing' || progress.visitor || progress.brewedTeas.length === 0) return;
+    const delay = visitorsSeenRef.current === 0 && progress.visitorsServed === 0 ? VISITOR_FIRST_DELAY_SECONDS : VISITOR_DELAY_SECONDS;
+    const timer = window.setTimeout(() => {
+      setProgress((prev) => {
+        if (prev.visitor) return prev;
+        const request = pickVisitor(prev, Math.random, lastVisitorRef.current);
+        if (!request) return prev;
+        lastVisitorRef.current = request.id;
+        visitorsSeenRef.current += 1;
+        showToast(tRef.current.toasts.visitorArrived(tRef.current.visitors[request.id].name));
+        audioRef.current?.playCoinChime();
+        return { ...prev, visitor: request };
+      });
+    }, delay * 1000);
+    return () => window.clearTimeout(timer);
+  }, [phase, progress.visitor, progress.brewedTeas.length, progress.visitorsServed, showToast]);
+
+  const handleServeVisitor = useCallback(() => {
+    setProgress((prev) => {
+      const res = serveVisitor(prev);
+      if (!res.served || !prev.visitor) return prev;
+      audioRef.current?.playBrewTeaChord();
+      const tx = tRef.current;
+      const name = tx.visitors[prev.visitor.id].name;
+      showToast(
+        res.gift ? tx.toasts.visitorGift(name, tx.artifacts[res.gift].name) : tx.toasts.served(name, res.reward),
+      );
+      setVisitorOpen(false);
+      return withMilestone(res.next);
+    });
+  }, [showToast, withMilestone]);
+
+  const handleSetVariant = useCallback((artifactId: ArtifactId, variant: number) => {
+    setProgress((prev) => setArtifactVariant(prev, artifactId, variant));
+  }, []);
+
+  const handleBrewMix = useCallback(
+    (mix: HerbId[]) => {
+      setProgress((prev) => {
+        const res = brewExperiment(prev, mix);
+        if (!res.brewed || !res.teaId) {
+          showToast(tRef.current.toasts.noMatch);
+          return prev;
+        }
+        audioRef.current?.playBrewTeaChord();
+        const cupColor = TEA_RECIPES.find((r) => r.id === res.teaId)?.cupColorCss ?? '#d8a14a';
+        setKettleOpen(false);
+        setDrink((d) => ({ signal: d.signal + 1, colorCss: cupColor }));
+        const tx = tRef.current;
+        const teaName = tx.teas[res.teaId].name;
+        if (res.discovered && res.newlyUnlockedArtifact) {
+          showToast(tx.toasts.discovered(teaName, tx.artifacts[res.newlyUnlockedArtifact].name));
+        } else if (res.newlyUnlockedArtifact) {
+          showToast(tx.toasts.brewedUnlocked(teaName, tx.artifacts[res.newlyUnlockedArtifact].name));
+        } else {
+          showToast(tx.toasts.brewedAgain(teaName));
+        }
+        return withMilestone(res.next);
+      });
+    },
+    [showToast, withMilestone],
+  );
 
   const handleGatherHerb = useCallback(
     (herbId?: HerbId) => {
@@ -259,15 +357,10 @@ export default function App() {
         } else {
           showToast(tx.toasts.brewedAgain(teaName));
         }
-        if (isCozyMilestoneComplete(res.next) && !res.next.milestoneShown) {
-          res.next = { ...res.next, milestoneShown: true };
-          setKettleOpen(false);
-          window.setTimeout(() => setPhase('gameover'), 450);
-        }
-        return res.next;
+        return withMilestone(res.next);
       });
     },
-    [showToast],
+    [showToast, withMilestone],
   );
 
   const handleSelectArtifact = useCallback(
@@ -281,15 +374,10 @@ export default function App() {
         } else {
           showToast(tRef.current.toasts.cleared(tRef.current.slots[slotId]));
         }
-        if (isCozyMilestoneComplete(next) && !next.milestoneShown) {
-          const flagged = { ...next, milestoneShown: true };
-          window.setTimeout(() => setPhase('gameover'), 450);
-          return flagged;
-        }
-        return next;
+        return withMilestone(next);
       });
     },
-    [showToast],
+    [showToast, withMilestone],
   );
 
   const handleBuyArtifact = useCallback(
@@ -355,15 +443,18 @@ export default function App() {
       onOpenPlacementSlot: (slotId: PlacementSlotId) => setPlacementSlotModal(slotId),
       onOpenStore: () => setStoreOpen(true),
       onToggleRelax: handleToggleRelax,
+      onOpenVisitor: () => setVisitorOpen(true),
+      onBrambles: () => showToast(tRef.current.toasts.brambles),
       // Ignore a late change if the player picked a fixed preset meanwhile.
       onAutoQualityChange: (tier: QualityTier) =>
         setGraphics((current) => (current.presetName === 'auto' ? autoGraphics(tier) : current)),
     }),
-    [handleGatherHerb, handleToggleRelax],
+    [handleGatherHerb, handleToggleRelax, showToast],
   );
 
   const modalOpen =
     kettleOpen ||
+    visitorOpen ||
     placementSlotModal !== null ||
     storeOpen ||
     journalOpen ||
@@ -435,8 +526,13 @@ export default function App() {
         <KettleModal
           progress={progress}
           onBrew={handleBrewTea}
+          onBrewMix={handleBrewMix}
           onClose={() => setKettleOpen(false)}
         />
+      )}
+
+      {phase === 'playing' && visitorOpen && progress.visitor && (
+        <VisitorModal progress={progress} onServe={handleServeVisitor} onClose={() => setVisitorOpen(false)} />
       )}
 
       {/* ARTIFACT PLACEMENT MODAL (PORCH & YARD SLOTS) */}
@@ -445,6 +541,7 @@ export default function App() {
           slotId={placementSlotModal}
           progress={progress}
           onSelectArtifact={handleSelectArtifact}
+          onSetVariant={handleSetVariant}
           onOpenStore={() => setStoreOpen(true)}
           onClose={() => setPlacementSlotModal(null)}
         />
@@ -485,6 +582,7 @@ export default function App() {
           onReturnTitle={() => {
             setRelaxSpot(null);
             setKettleOpen(false);
+            setVisitorOpen(false);
             setPlacementSlotModal(null);
             setStoreOpen(false);
             setJournalOpen(false);
@@ -495,6 +593,7 @@ export default function App() {
 
       {phase === 'gameover' && (
         <MilestoneModal
+          kind={milestoneKind}
           progress={progress}
           filledSpots={filledSpots}
           onKeepWandering={() => setPhase('playing')}

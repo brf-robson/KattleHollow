@@ -1,6 +1,44 @@
 import type { BoxCollider, CircleCollider } from './types';
+import { COPSE_TREES, GROVE } from '../data/world';
 
-export const PLAYABLE_RADIUS = 26;
+/**
+ * How far from the cabin the player can walk. Phase 2 widened it from 26 m
+ * so there is open, flat meadow for future buildings and characters.
+ */
+export const PLAYABLE_RADIUS = 44;
+
+/** The creek's centre line (x) at a given z. */
+export function creekCenterX(z: number): number {
+  return -11.5 + Math.sin(z * 0.14) * 1.8;
+}
+
+/** Beyond this x (west) the far bank starts; it opens with the first milestone. */
+export function westBankX(z: number): number {
+  return creekCenterX(z) - 2.0;
+}
+
+/** Where the footbridge crosses the creek. */
+export const BRIDGE_Z = 1.5;
+
+/**
+ * Stops the player from walking onto the far bank while it is closed. They
+ * can still wade into the creek. Moving along the bank still works: each axis
+ * is tried on its own.
+ */
+export function clampToOpenWorld(
+  prevX: number,
+  prevZ: number,
+  x: number,
+  z: number,
+  westOpen: boolean,
+): { x: number; z: number } {
+  if (westOpen) return { x, z };
+  const blocked = (px: number, pz: number) => px < westBankX(pz);
+  if (!blocked(x, z)) return { x, z };
+  if (!blocked(x, prevZ)) return { x, z: prevZ };
+  if (!blocked(prevX, z)) return { x: prevX, z };
+  return blocked(prevX, prevZ) ? { x: westBankX(prevZ), z: prevZ } : { x: prevX, z: prevZ };
+}
 
 export const CABIN_BOX: BoxCollider = {
   minX: -4.2,
@@ -35,6 +73,8 @@ export const WORLD_CIRCLE_COLLIDERS: CircleCollider[] = [
   { x: 11.2, z: -6.4, radius: 1.35 },
   { x: 12.6, z: 7.2, radius: 1.15 },
   { x: -13.8, z: 6.4, radius: 1.2 },
+  // Trees in the meadow copses
+  ...COPSE_TREES.map(([x, z]) => ({ x, z, radius: 0.4 })),
 ];
 
 /**
@@ -44,11 +84,13 @@ export const WORLD_CIRCLE_COLLIDERS: CircleCollider[] = [
 export function groundHeightAt(x: number, z: number): number {
   const distFromCenter = Math.hypot(x, z);
 
-  // Keep the central cabin yard, porch approach, and campfire clearing gently level.
-  const clearingMask = smoothstep(7.5, 22.0, distFromCenter);
+  // Keep the wide meadow around the cabin gently level (room to build later).
+  const clearingMask = smoothstep(16.0, 40.0, distFromCenter);
+  // The grove across the creek is a flat glade.
+  const groveMask = 1 - smoothstep(GROVE.radius, GROVE.radius + 3.5, Math.hypot(x - GROVE.x, z - GROVE.z));
 
   // Creek channel running along x ≈ -11.5 with a soft curve
-  const creekCenter = -11.5 + Math.sin(z * 0.14) * 1.8;
+  const creekCenter = creekCenterX(z);
   const creekDist = Math.abs(x - creekCenter);
   const creekDip = (1 - smoothstep(1.2, 4.2, creekDist)) * -0.58;
 
@@ -59,9 +101,10 @@ export function groundHeightAt(x: number, z: number): number {
   // Outer rolling woodland hills beyond playable radius
   const outerHills =
     clearingMask *
+    (1 - groveMask) *
     (Math.sin(x * 0.085) * Math.cos(z * 0.085) * 1.45 +
       Math.sin((x + z) * 0.055) * 0.9 +
-      smoothstep(22, 46, distFromCenter) * 2.8);
+      smoothstep(40, 64, distFromCenter) * 2.8);
 
   return outerHills + adjustedCreekDip;
 }

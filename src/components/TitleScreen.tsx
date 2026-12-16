@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { TitleLockup } from './GameIcons';
 import { DICTIONARIES, LANGUAGES, useI18n } from '../i18n';
 import type { CozyProgressState } from '../game/types';
+import { SLOT_IDS, TEA_RECIPES } from '../game/cozyLoop';
 
 interface TitleScreenProps {
   /** True when a saved game exists: the main button continues it. */
@@ -117,7 +118,7 @@ export function TitleScreen({
             </span>
             {hasProgress && (
               <span className="mt-0.5 block text-[11px] font-medium text-[#3b2716]">
-                {t.title.saveSummary(progress.brewedTeas.length, filledSpots, progress.coins)}
+                {t.title.saveSummary(progress.brewedTeas.length, TEA_RECIPES.length, filledSpots, SLOT_IDS.length, progress.coins)}
               </span>
             )}
           </button>

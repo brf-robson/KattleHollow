@@ -2,7 +2,8 @@ import { BookOpen, Coins, Pause, ShoppingBag, SlidersHorizontal, Volume2, Volume
 import type { ActivePrompt, CozyProgressState, HerbId } from '../game/types';
 import type { Dictionary } from '../i18n/en';
 import type { TutorialStep } from '../game/tutorial';
-import { HERB_DEFINITIONS } from '../game/cozyLoop';
+import { HERB_DEFINITIONS, currentMilestone } from '../game/cozyLoop';
+import { MILESTONES } from '../data/milestones';
 import { HerbIcon } from './GameIcons';
 import { useI18n } from '../i18n';
 
@@ -46,6 +47,7 @@ export function GameHud({
 }: GameHudProps) {
   const { t } = useI18n();
   const promptTitle = activePrompt ? describePromptTarget(activePrompt, t) : '';
+  const goal = MILESTONES[currentMilestone(progress)];
   return (
     <div className="fixed inset-0 z-10 pointer-events-none">
       {/* Top-Left Satchel, Coins & Milestone Progress */}
@@ -81,9 +83,16 @@ export function GameHud({
             </div>
           </div>
           <div className="mt-1.5 flex items-center gap-2 text-[11px] font-medium text-[#d4bfa9]">
-            <span className="tabular-nums">{t.hud.teas(progress.brewedTeas.length, 3)}</span>
+            <span>{t.hud.goal}:</span>
+            <span className="tabular-nums">{t.hud.teas(progress.brewedTeas.length, goal.teas)}</span>
             <span aria-hidden="true">·</span>
-            <span className="tabular-nums">{t.hud.artifacts(filledSpots, 6)}</span>
+            <span className="tabular-nums">{t.hud.artifacts(filledSpots, goal.spots)}</span>
+            {goal.visitors > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">{t.hud.visitors(progress.visitorsServed, goal.visitors)}</span>
+              </>
+            )}
           </div>
         </div>
 
@@ -243,5 +252,11 @@ export function describePromptTarget(prompt: ActivePrompt, t: Dictionary): strin
       return t.prompts.campfire;
     case 'window_bench':
       return t.prompts.window;
+    case 'cabin_door':
+      return t.prompts.cabinDoor;
+    case 'visitor':
+      return prompt.visitorId ? t.visitors[prompt.visitorId].name : '';
+    case 'grove_gate':
+      return t.prompts.brambles;
   }
 }
