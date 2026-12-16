@@ -11,6 +11,8 @@ import {
   resolvePlayerCollision,
   HERB_HINT_RADIUS,
   herbRingOpacity,
+  drinkPose,
+  DRINK_DURATION,
 } from './worldMath';
 
 test('groundHeightAt is smooth, finite, and dips along creek channel', () => {
@@ -82,4 +84,14 @@ test('herb ring: full when gatherable, soft hint nearby, hidden far away', () =>
   assert.ok(near < 0.68);
   assert.equal(herbRingOpacity(HERB_HINT_RADIUS, 0), 0);
   assert.equal(herbRingOpacity(20, 0), 0);
+});
+
+test('drink pose raises the cup, holds it, then hides it', () => {
+  assert.equal(drinkPose(-1).visible, false);
+  assert.equal(drinkPose(0).visible, true);
+  assert.equal(drinkPose(0).lift, 0);
+  assert.equal(drinkPose(DRINK_DURATION / 2).lift, 1);
+  assert.ok(drinkPose(DRINK_DURATION / 2).lean > 0);
+  assert.ok(drinkPose(DRINK_DURATION - 0.1).lift < 0.5);
+  assert.equal(drinkPose(DRINK_DURATION).visible, false);
 });
