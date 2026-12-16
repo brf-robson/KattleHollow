@@ -1,0 +1,80 @@
+/** Player preferences that are not part of the game save: audio and camera. */
+export interface PlayerPreferences {
+  /** 0..1 */
+  masterVolume: number;
+  /** 0..1, the woodland breeze bed */
+  ambienceVolume: number;
+  /** 0..1, footsteps, chimes, brewing, coins */
+  effectsVolume: number;
+  /** Multiplier on mouse-drag camera speed, 0.25..2 */
+  cameraSensitivity: number;
+  invertCameraX: boolean;
+  invertCameraY: boolean;
+  /** Player chose to hide the beginner tips. */
+  tutorialHidden: boolean;
+}
+
+export const DEFAULT_PREFERENCES: PlayerPreferences = {
+  masterVolume: 0.8,
+  ambienceVolume: 0.8,
+  effectsVolume: 0.8,
+  cameraSensitivity: 1,
+  invertCameraX: false,
+  invertCameraY: false,
+  tutorialHidden: false,
+};
+
+export const SENSITIVITY_MIN = 0.25;
+export const SENSITIVITY_MAX = 2;
+
+const PREFS_KEY = 'kattlehollow-preferences';
+
+const clamp = (v: unknown, min: number, max: number, fallback: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
+const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
+
+/** Accepts anything (old or hand-edited storage) and returns valid preferences. */
+export function sanitizePreferences(raw: unknown): PlayerPreferences {
+  const d = DEFAULT_PREFERENCES;
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { ...d };
+  const r = raw as Record<string, unknown>;
+  return {
+    masterVolume: clamp(r.masterVolume, 0, 1, d.masterVolume),
+    ambienceVolume: clamp(r.ambienceVolume, 0, 1, d.ambienceVolume),
+    effectsVolume: clamp(r.effectsVolume, 0, 1, d.effectsVolume),
+    cameraSensitivity: clamp(r.cameraSensitivity, SENSITIVITY_MIN, SENSITIVITY_MAX, d.cameraSensitivity),
+    invertCameraX: bool(r.invertCameraX, d.invertCameraX),
+    invertCameraY: bool(r.invertCameraY, d.invertCameraY),
+    tutorialHidden: bool(r.tutorialHidden, d.tutorialHidden),
+  };
+}
+
+export function loadPreferences(): PlayerPreferences {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    return raw ? sanitizePreferences(JSON.parse(raw)) : { ...DEFAULT_PREFERENCES };
+  } catch {
+    return { ...DEFAULT_PREFERENCES };
+  }
+}
+
+export function savePreferences(prefs: PlayerPreferences): void {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // storage unavailable
+  }
+}
+
+/** Camera change for a mouse drag of (dx, dy) pixels. */
+export function dragToCameraDelta(
+  dx: number,
+  dy: number,
+  prefs: Pick<PlayerPreferences, 'cameraSensitivity' | 'invertCameraX' | 'invertCameraY'>,
+): { yaw: number; pitch: number } {
+  const s = prefs.cameraSensitivity;
+  return {
+    yaw: -dx * 0.0055 * s * (prefs.invertCameraX ? -1 : 1),
+    pitch: dy * 0.0045 * s * (prefs.invertCameraY ? -1 : 1),
+  };
+}

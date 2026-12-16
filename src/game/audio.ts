@@ -2,6 +2,10 @@ export class CozyAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private ambientGain: GainNode | null = null;
+  /** Player volume buses: everything ambient goes through one, every effect through the other. */
+  private ambienceBus: GainNode | null = null;
+  private effectsBus: GainNode | null = null;
+  private volumes = { master: 0.8, ambience: 0.8, effects: 0.8 };
   private ambientStarted = false;
   private muted = false;
 
@@ -9,11 +13,27 @@ export class CozyAudioEngine {
     return this.muted;
   }
 
+  private masterLevel(): number {
+    return this.muted ? 0 : 0.45 * this.volumes.master;
+  }
+
   public setMuted(muted: boolean): void {
     this.muted = muted;
-    if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.45, this.ctx.currentTime, 0.06);
-    }
+    this.applyVolumes();
+  }
+
+  /** Each value 0..1. Safe to call before audio is unlocked. */
+  public setVolumes(master: number, ambience: number, effects: number): void {
+    this.volumes = { master, ambience, effects };
+    this.applyVolumes();
+  }
+
+  private applyVolumes(): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.masterGain?.gain.setTargetAtTime(this.masterLevel(), now, 0.06);
+    this.ambienceBus?.gain.setTargetAtTime(this.volumes.ambience, now, 0.06);
+    this.effectsBus?.gain.setTargetAtTime(this.volumes.effects, now, 0.06);
   }
 
   public toggleMute(): boolean {
@@ -28,8 +48,14 @@ export class CozyAudioEngine {
       if (!AudioCtx) return;
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.muted ? 0 : 0.45;
+      this.masterGain.gain.value = this.masterLevel();
       this.masterGain.connect(this.ctx.destination);
+      this.ambienceBus = this.ctx.createGain();
+      this.ambienceBus.gain.value = this.volumes.ambience;
+      this.ambienceBus.connect(this.masterGain);
+      this.effectsBus = this.ctx.createGain();
+      this.effectsBus.gain.value = this.volumes.effects;
+      this.effectsBus.connect(this.masterGain);
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
@@ -72,7 +98,7 @@ export class CozyAudioEngine {
 
     noise.connect(filter);
     filter.connect(this.ambientGain);
-    this.ambientGain.connect(this.masterGain);
+    this.ambientGain.connect(this.ambienceBus ?? this.masterGain);
     noise.start();
   }
 
@@ -91,7 +117,7 @@ export class CozyAudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
 
     osc.connect(gain);
-    gain.connect(this.masterGain);
+    gain.connect(this.effectsBus ?? this.masterGain);
     osc.start(now);
     osc.stop(now + 0.075);
   }
@@ -107,7 +133,7 @@ export class CozyAudioEngine {
     gain.gain.setValueAtTime(0.07, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
     osc.connect(gain);
-    gain.connect(this.masterGain);
+    gain.connect(this.effectsBus ?? this.masterGain);
     osc.start(now);
     osc.stop(now + 0.13);
   }
@@ -139,7 +165,7 @@ export class CozyAudioEngine {
     gain.gain.setValueAtTime(0.14, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
     osc.connect(gain);
-    gain.connect(this.masterGain);
+    gain.connect(this.effectsBus ?? this.masterGain);
     osc.start(now);
     osc.stop(now + 0.11);
     this.playBellNote(587.33, 0.1, 0.4, 0.04);
@@ -173,7 +199,7 @@ export class CozyAudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
 
     osc.connect(gain);
-    gain.connect(this.masterGain);
+    gain.connect(this.effectsBus ?? this.masterGain);
     osc.start(start);
     osc.stop(start + duration + 0.05);
   }

@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>KattleHollow — a cozy woodland tea game</title>
+    <meta
+      name="description"
+      content="A short, cozy 3D game in your browser. Gather wild herbs, brew teas at the porch kettle and decorate your cabin. No timers, no losing."
+    />
+    <meta property="og:title" content="KattleHollow — a cozy woodland tea game" />
+    <meta
+      property="og:description"
+      content="Gather wild herbs, brew teas and decorate your cabin. Plays in the browser."
+    />
+    <meta property="og:image" content="images/hero.jpg" />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bark: #1f1712;
+        --bark-2: #2a1f18;
+        --bark-3: #3a2b20;
+        --cream: #fff4e4;
+        --cream-2: #e9d8c3;
+        --muted: #bfa993;
+        --honey: #e6a845;
+        --honey-2: #f2ba5e;
+        --sage: #9ec78d;
+        --ember: #d9824c;
+        --display: 'Fraunces', Georgia, serif;
+        --sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bark);
+        color: var(--cream);
+        font-family: var(--sans);
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: inherit;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--cream);
+        outline-offset: 3px;
+      }
+
+      .wrap {
+        width: min(1080px, 100% - 48px);
+        margin-inline: auto;
+      }
+
+      /* Header */
+      header.top {
+        position: absolute;
+        inset: 0 0 auto 0;
+        z-index: 2;
+      }
+
+      header.top .wrap {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-block: 22px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-family: var(--display);
+        font-weight: 700;
+        font-size: 22px;
+        text-decoration: none;
+        text-shadow: 0 2px 8px rgba(20, 12, 8, 0.6);
+      }
+
+      .lang {
+        display: flex;
+        gap: 4px;
+        padding: 4px;
+        border-radius: 10px;
+        background: rgba(25, 18, 14, 0.7);
+        border: 1px solid rgba(245, 223, 192, 0.2);
+      }
+
+      .lang button {
+        border: 0;
+        border-radius: 7px;
+        padding: 5px 10px;
+        font: 700 11px/1 var(--sans);
+        letter-spacing: 0.05em;
+        color: var(--muted);
+        background: transparent;
+        cursor: pointer;
+      }
+
+      .lang button[aria-pressed='true'] {
+        background: var(--honey);
+        color: var(--bark);
+      }
+
+      /* Hero */
+      .hero {
+        position: relative;
+        min-height: min(88vh, 760px);
+        display: flex;
+        align-items: center;
+        background: url('images/hero.jpg') center 40% / cover no-repeat;
+      }
+
+      .hero::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background:
+          linear-gradient(90deg, rgba(24, 17, 12, 0.88) 0%, rgba(24, 17, 12, 0.55) 40%, rgba(24, 17, 12, 0.05) 72%),
+          linear-gradient(0deg, var(--bark) 0%, rgba(31, 23, 18, 0) 30%);
+      }
+
+      .hero .wrap {
+        position: relative;
+        padding-block: 120px 80px;
+      }
+
+      .eyebrow {
+        margin: 0 0 12px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--honey-2);
+      }
+
+      h1 {
+        margin: 0;
+        max-width: 12ch;
+        font-family: var(--display);
+        font-size: clamp(44px, 7vw, 76px);
+        line-height: 1.02;
+        letter-spacing: -0.02em;
+        text-shadow: 0 4px 18px rgba(20, 12, 8, 0.5);
+      }
+
+      .lede {
+        max-width: 44ch;
+        margin: 20px 0 32px;
+        font-size: 18px;
+        color: var(--cream-2);
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 26px;
+        border-radius: 12px;
+        font-weight: 700;
+        font-size: 16px;
+        text-decoration: none;
+        transition: background 0.15s, transform 0.15s;
+      }
+
+      .btn-primary {
+        background: var(--honey);
+        color: var(--bark);
+        box-shadow: 0 10px 30px rgba(230, 168, 69, 0.25);
+      }
+
+      .btn-primary:hover {
+        background: var(--honey-2);
+        transform: translateY(-1px);
+      }
+
+      .btn-ghost {
+        border: 1px solid rgba(245, 223, 192, 0.35);
+        background: rgba(36, 27, 21, 0.7);
+      }
+
+      .btn-ghost:hover {
+        background: var(--bark-3);
+      }
+
+      .note {
+        margin-top: 14px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      /* Sections */
+      section {
+        padding-block: 72px;
+      }
+
+      h2 {
+        margin: 0 0 12px;
+        font-family: var(--display);
+        font-size: clamp(28px, 4vw, 38px);
+        line-height: 1.15;
+      }
+
+      .section-lede {
+        max-width: 56ch;
+        margin: 0 0 40px;
+        color: var(--muted);
+      }
+
+      .pillars {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 18px;
+      }
+
+      .card {
+        padding: 26px;
+        border-radius: 16px;
+        background: var(--bark-2);
+        border: 1px solid rgba(142, 110, 83, 0.3);
+      }
+
+      .card .icon {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        margin-bottom: 16px;
+        border-radius: 12px;
+        font-size: 22px;
+        background: rgba(230, 168, 69, 0.14);
+      }
+
+      .card h3 {
+        margin: 0 0 6px;
+        font-size: 18px;
+      }
+
+      .card p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 15px;
+      }
+
+      /* Loop */
+      .loop {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 14px;
+        counter-reset: step;
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+
+      .loop li {
+        position: relative;
+        padding: 20px 20px 20px 58px;
+        border-radius: 14px;
+        background: var(--bark-2);
+        border: 1px solid rgba(142, 110, 83, 0.25);
+        color: var(--cream-2);
+        font-size: 15px;
+      }
+
+      .loop li::before {
+        counter-increment: step;
+        content: counter(step);
+        position: absolute;
+        left: 18px;
+        top: 18px;
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: var(--honey);
+        color: var(--bark);
+        font-weight: 700;
+        font-size: 13px;
+      }
+
+      .loop strong {
+        display: block;
+        color: var(--cream);
+      }
+
+      /* Gallery */
+      .gallery {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 16px;
+      }
+
+      .gallery figure {
+        margin: 0;
+      }
+
+      .gallery img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+        border-radius: 14px;
+        border: 1px solid rgba(142, 110, 83, 0.3);
+      }
+
+      .gallery figcaption {
+        margin-top: 8px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      /* Controls */
+      .controls {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 10px 24px;
+        padding: 0;
+        margin: 0;
+        list-style: none;
+      }
+
+      .controls li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 0;
+        border-bottom: 1px solid rgba(142, 110, 83, 0.2);
+      }
+
+      kbd {
+        display: inline-flex;
+        min-width: 30px;
+        justify-content: center;
+        padding: 4px 8px;
+        border-radius: 6px;
+        border: 1px solid rgba(245, 223, 192, 0.3);
+        background: var(--bark-3);
+        font: 600 12px/1.2 ui-monospace, 'JetBrains Mono', monospace;
+        color: #ffe9c7;
+      }
+
+      .play-band {
+        text-align: center;
+        background: radial-gradient(ellipse at center, rgba(230, 168, 69, 0.14), transparent 70%);
+      }
+
+      .play-band .actions {
+        justify-content: center;
+      }
+
+      footer {
+        padding-block: 36px;
+        border-top: 1px solid rgba(142, 110, 83, 0.2);
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      footer .wrap {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        justify-content: space-between;
+      }
+
+      /* Bilingual: show only the active language. */
+      html[lang='en'] [lang='pt-BR'],
+      html[lang='pt-BR'] [lang='en'] {
+        display: none !important;
+      }
+
+      .lang button[lang] {
+        display: inline-block !important;
+      }
+
+      /* Narrow screens: the text sits over the bright scene, so darken it evenly. */
+      @media (max-width: 720px) {
+        .hero::before {
+          background:
+            linear-gradient(180deg, rgba(24, 17, 12, 0.55) 0%, rgba(24, 17, 12, 0.82) 45%, var(--bark) 100%);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        .btn {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <a class="brand" href="#">
+          <svg width="30" height="30" viewBox="0 0 60 60" aria-hidden="true">
+            <path d="M16 32 C16 20, 44 20, 44 32 L47 48 C47 56, 13 56, 13 48 Z" fill="#d9824c" stroke="#2b1b12" stroke-width="2.5" />
+            <path d="M21 23 C21 12, 39 12, 39 23" fill="none" stroke="#f5dec0" stroke-width="2.5" stroke-linecap="round" />
+            <path d="M45 36 C53 33, 55 25, 57 22" fill="none" stroke="#d9824c" stroke-width="3.5" stroke-linecap="round" />
+          </svg>
+          KattleHollow
+        </a>
+        <div class="lang" role="group" aria-label="Language / Idioma">
+          <button type="button" lang="en" data-set-lang="en" aria-pressed="true">EN</button>
+          <button type="button" lang="pt-BR" data-set-lang="pt-BR" aria-pressed="false">PT</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="wrap">
+          <p class="eyebrow">
+            <span lang="en">A cozy browser game</span><span lang="pt-BR">Um jogo aconchegante no navegador</span>
+          </p>
+          <h1 id="hero-title">
+            <span lang="en">Just one more cup.</span><span lang="pt-BR">Só mais uma xícara.</span>
+          </h1>
+          <p class="lede">
+            <span lang="en"
+              >Wander a sunlit clearing, gather wild herbs, brew teas at the porch kettle and turn a little
+              cabin into your own. No timers, no losing.</span
+            ><span lang="pt-BR"
+              >Passeie por uma clareira ensolarada, colha ervas silvestres, prepare chás na chaleira do
+              alpendre e transforme uma pequena cabana no seu cantinho. Sem pressa, sem derrota.</span
+            >
+          </p>
+          <div class="actions">
+            <a class="btn btn-primary" href="play/">
+              <span lang="en">Play in your browser</span><span lang="pt-BR">Jogar no navegador</span>
+              <span aria-hidden="true">→</span>
+            </a>
+            <a class="btn btn-ghost" href="#how">
+              <span lang="en">How it plays</span><span lang="pt-BR">Como funciona</span>
+            </a>
+          </div>
+          <p class="note">
+            <span lang="en">Free · 10–30 minute sessions · Progress saves automatically · English and Português</span
+            ><span lang="pt-BR">Grátis · Sessões de 10 a 30 minutos · Progresso salvo sozinho · Inglês e português</span>
+          </p>
+        </div>
+      </section>
+
+      <section aria-labelledby="pillars-title">
+        <div class="wrap">
+          <h2 id="pillars-title">
+            <span lang="en">Made to unwind</span><span lang="pt-BR">Feito para relaxar</span>
+          </h2>
+          <p class="section-lede">
+            <span lang="en">A small game you can finish in an afternoon and come back to whenever you need a quiet moment.</span
+            ><span lang="pt-BR">Um jogo pequeno para terminar numa tarde e voltar sempre que precisar de um momento tranquilo.</span>
+          </p>
+          <div class="pillars">
+            <article class="card">
+              <div class="icon" aria-hidden="true">🍃</div>
+              <h3><span lang="en">Calm</span><span lang="pt-BR">Calma</span></h3>
+              <p>
+                <span lang="en">Nothing punishes you. There is no clock and no way to lose.</span
+                ><span lang="pt-BR">Nada pune você. Não há relógio nem como perder.</span>
+              </p>
+            </article>
+            <article class="card">
+              <div class="icon" aria-hidden="true">✨</div>
+              <h3><span lang="en">Small, frequent rewards</span><span lang="pt-BR">Pequenas recompensas</span></h3>
+              <p>
+                <span lang="en">Every action rings a chime, sparks a particle or fills a bit of your journal.</span
+                ><span lang="pt-BR">Cada ação toca um sininho, solta uma faísca ou avança um pouco no seu diário.</span>
+              </p>
+            </article>
+            <article class="card">
+              <div class="icon" aria-hidden="true">🏡</div>
+              <h3><span lang="en">The place is the star</span><span lang="pt-BR">O lugar é o protagonista</span></h3>
+              <p>
+                <span lang="en">Lanterns, planters and birdbaths change the cabin as you decorate.</span
+                ><span lang="pt-BR">Lanternas, vasos e bebedouros mudam a cabana conforme você decora.</span>
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="how" aria-labelledby="how-title">
+        <div class="wrap">
+          <h2 id="how-title"><span lang="en">How it plays</span><span lang="pt-BR">Como funciona</span></h2>
+          <p class="section-lede">
+            <span lang="en">Four herbs, three teas, nine decorations and a journal full of gentle tasks.</span
+            ><span lang="pt-BR">Quatro ervas, três chás, nove decorações e um diário cheio de tarefas tranquilas.</span>
+          </p>
+          <ol class="loop">
+            <li>
+              <strong><span lang="en">Gather</span><span lang="pt-BR">Colha</span></strong>
+              <span lang="en">Chamomile, mint, lavender and rosehip grow around the clearing.</span
+              ><span lang="pt-BR">Camomila, hortelã, lavanda e rosa-mosqueta crescem pela clareira.</span>
+            </li>
+            <li>
+              <strong><span lang="en">Brew</span><span lang="pt-BR">Prepare</span></strong>
+              <span lang="en">Each new tea at the copper kettle unlocks a decoration.</span
+              ><span lang="pt-BR">Cada chá novo na chaleira de cobre desbloqueia uma decoração.</span>
+            </li>
+            <li>
+              <strong><span lang="en">Trade</span><span lang="pt-BR">Negocie</span></strong>
+              <span lang="en">Sell spare herbs at the market stall and buy something nice.</span
+              ><span lang="pt-BR">Venda as ervas que sobrarem na barraca e compre algo bonito.</span>
+            </li>
+            <li>
+              <strong><span lang="en">Decorate</span><span lang="pt-BR">Decore</span></strong>
+              <span lang="en">Place your finds on the porch and around the yard.</span
+              ><span lang="pt-BR">Coloque seus achados no alpendre e pelo quintal.</span>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section aria-labelledby="gallery-title">
+        <div class="wrap">
+          <h2 id="gallery-title"><span lang="en">A look around</span><span lang="pt-BR">Dê uma olhada</span></h2>
+          <div class="gallery" style="margin-top: 28px">
+            <figure>
+              <img src="images/title.jpg" alt="KattleHollow title screen with the cabin at golden hour" loading="lazy" />
+              <figcaption>
+                <span lang="en">Pick up right where you left off.</span
+                ><span lang="pt-BR">Continue de onde parou.</span>
+              </figcaption>
+            </figure>
+            <figure>
+              <img src="images/hud.jpg" alt="The player in the clearing with a beginner tip at the top" loading="lazy" />
+              <figcaption>
+                <span lang="en">Gentle tips help in the first few minutes.</span
+                ><span lang="pt-BR">Dicas leves ajudam nos primeiros minutos.</span>
+              </figcaption>
+            </figure>
+            <figure>
+              <img src="images/settings.jpg" alt="Audio and camera settings" loading="lazy" />
+              <figcaption>
+                <span lang="en">Separate volumes, camera options and graphics presets.</span
+                ><span lang="pt-BR">Volumes separados, opções de câmera e de gráficos.</span>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="controls-title">
+        <div class="wrap">
+          <h2 id="controls-title"><span lang="en">Controls</span><span lang="pt-BR">Controles</span></h2>
+          <ul class="controls" style="margin-top: 24px">
+            <li><kbd>W A S D</kbd> <span lang="en">Move</span><span lang="pt-BR">Andar</span></li>
+            <li>
+              <kbd><span lang="en">Drag</span><span lang="pt-BR">Arrastar</span></kbd>
+              <span lang="en">Look around</span><span lang="pt-BR">Olhar em volta</span>
+            </li>
+            <li>
+              <kbd><span lang="en">Space</span><span lang="pt-BR">Espaço</span></kbd>
+              <span lang="en">Hop</span><span lang="pt-BR">Pular</span>
+            </li>
+            <li><kbd>E</kbd> <span lang="en">Interact</span><span lang="pt-BR">Interagir</span></li>
+            <li><kbd>B</kbd> <span lang="en">Store</span><span lang="pt-BR">Loja</span></li>
+            <li><kbd>J</kbd> <span lang="en">Journal</span><span lang="pt-BR">Diário</span></li>
+            <li><kbd>M</kbd> <span lang="en">Mute</span><span lang="pt-BR">Silenciar</span></li>
+            <li><kbd>Esc</kbd> <span lang="en">Pause</span><span lang="pt-BR">Pausar</span></li>
+          </ul>
+          <p class="note" style="margin-top: 18px">
+            <span lang="en">Works best on a computer in Chrome or Firefox. Touch controls are on the way.</span
+            ><span lang="pt-BR">Funciona melhor no computador, no Chrome ou no Firefox. Controles de toque estão a caminho.</span>
+          </p>
+        </div>
+      </section>
+
+      <section class="play-band" aria-labelledby="play-title">
+        <div class="wrap">
+          <h2 id="play-title">
+            <span lang="en">The kettle is warm.</span><span lang="pt-BR">A chaleira está quentinha.</span>
+          </h2>
+          <p class="section-lede" style="margin-inline: auto">
+            <span lang="en">No download, no account. It runs right here.</span
+            ><span lang="pt-BR">Sem download e sem cadastro. Roda aqui mesmo.</span>
+          </p>
+          <div class="actions">
+            <a class="btn btn-primary" href="play/">
+              <span lang="en">Play KattleHollow</span><span lang="pt-BR">Jogar KattleHollow</span>
+              <span aria-hidden="true">→</span>
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <span>KattleHollow</span>
+        <span>
+          <span lang="en">Made with React and Three.js. All art and sound are generated in code.</span
+          ><span lang="pt-BR">Feito com React e Three.js. Toda a arte e o som são gerados por código.</span>
+        </span>
+      </div>
+    </footer>
+
+    <script>
+      // Same choice as the game: saved language first, then the browser's.
+      (function () {
+        var KEY = 'kattlehollow-language';
+        var saved = null;
+        try {
+          saved = localStorage.getItem(KEY);
+        } catch (e) {}
+        var browser = (navigator.languages || [navigator.language || 'en']).join(',').toLowerCase();
+        var lang = saved === 'en' || saved === 'pt-BR' ? saved : /(^|,)pt/.test(browser) ? 'pt-BR' : 'en';
+
+        function apply(next) {
+          lang = next;
+          document.documentElement.lang = next;
+          document.querySelectorAll('[data-set-lang]').forEach(function (b) {
+            b.setAttribute('aria-pressed', String(b.getAttribute('data-set-lang') === next));
+          });
+          document.title =
+            next === 'pt-BR' ? 'KattleHollow — um jogo aconchegante de chá na mata' : 'KattleHollow — a cozy woodland tea game';
+        }
+
+        document.querySelectorAll('[data-set-lang]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var next = b.getAttribute('data-set-lang');
+            try {
+              localStorage.setItem(KEY, next);
+            } catch (e) {}
+            apply(next);
+          });
+        });
+
+        apply(lang);
+      })();
+    </script>
+  </body>
+</html>

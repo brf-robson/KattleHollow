@@ -302,3 +302,41 @@ export function resolveGraphicsConfig(
     instancedFoliageRatio: distCfg.foliageRatio,
   };
 }
+
+/** Distance at which the player can gather a herb. */
+export const HERB_GATHER_RADIUS = 2.2;
+/** Herbs start to glow faintly from this far away, so players can spot them. */
+export const HERB_HINT_RADIUS = 7;
+
+/**
+ * Opacity of the golden ring under a herb. Full when it can be gathered,
+ * a soft pulsing hint when nearby, hidden when far.
+ */
+export function herbRingOpacity(distance: number, elapsedSec: number): number {
+  if (distance < HERB_GATHER_RADIUS) return 0.68;
+  if (distance >= HERB_HINT_RADIUS) return 0;
+  const fade = 1 - (distance - HERB_GATHER_RADIUS) / (HERB_HINT_RADIUS - HERB_GATHER_RADIUS);
+  const pulse = 0.75 + 0.25 * Math.sin(elapsedSec * 3);
+  return 0.38 * fade * pulse;
+}
+
+/** Length of the "sip a fresh cup" animation after brewing, in seconds. */
+export const DRINK_DURATION = 2.6;
+
+/**
+ * Pose of the teacup and body during the drink animation, `t` seconds in.
+ * lift: 0 (cup at chest) .. 1 (cup at mouth). lean: backward tilt of the
+ * body in radians. visible: whether the cup is shown at all.
+ */
+export function drinkPose(t: number): { visible: boolean; lift: number; lean: number } {
+  if (t < 0 || t >= DRINK_DURATION) return { visible: false, lift: 0, lean: 0 };
+  const raiseEnd = 0.45;
+  const lowerStart = DRINK_DURATION - 0.55;
+  let lift: number;
+  if (t < raiseEnd) lift = smoothstep(0, raiseEnd, t);
+  else if (t > lowerStart) lift = 1 - smoothstep(lowerStart, DRINK_DURATION, t);
+  else lift = 1;
+  // Two small sips while the cup is up.
+  const sip = t > raiseEnd && t < lowerStart ? Math.max(0, Math.sin(((t - raiseEnd) / (lowerStart - raiseEnd)) * Math.PI * 2)) : 0;
+  return { visible: true, lift, lean: 0.12 * lift + 0.05 * sip };
+}
