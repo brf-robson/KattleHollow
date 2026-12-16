@@ -1,12 +1,12 @@
 import type { HerbId } from '../game/types';
 
-export function KettlehollowTitleLockup() {
+export function TitleLockup() {
   return (
     <svg
       viewBox="0 0 380 120"
       className="h-auto w-[min(360px,82vw)] drop-shadow-[0_4px_16px_rgba(20,12,8,0.55)]"
       role="img"
-      aria-label="Kettlehollow"
+      aria-label="KattleHollow"
     >
       {/* Kettle silhouette emblem */}
       <g transform="translate(8, 18)">
@@ -57,7 +57,7 @@ export function KettlehollowTitleLockup() {
           letterSpacing: '-0.02em',
         }}
       >
-        Kettlehollow
+        KattleHollow
       </text>
       <text
         x="78"

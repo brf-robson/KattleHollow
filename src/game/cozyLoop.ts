@@ -412,15 +412,7 @@ export function claimJournalTask(
 
   let nextHerbs = state.herbs;
   if (taskId === 'comm_herb_bundle') {
-    // Deduct 2 herbs from highest stacks cleanly
-    nextHerbs = { ...state.herbs };
-    let remaining = 2;
-    for (const h of ['chamomile', 'mint', 'lavender', 'rosehip'] as HerbId[]) {
-      while (nextHerbs[h] > 0 && remaining > 0) {
-        nextHerbs[h] -= 1;
-        remaining -= 1;
-      }
-    }
+    nextHerbs = deductFromLargestStacks(state.herbs, def.target);
   }
 
   return {
@@ -459,22 +451,156 @@ export function isCozyMilestoneComplete(state: CozyProgressState): boolean {
   return state.brewedTeas.length >= 3 && getFilledSlotCount(state) >= 5;
 }
 
-const SAVE_KEY = 'kettlehollow-save-v1';
+/**
+ * Takes `count` herbs one at a time, always from the currently largest stack,
+ * so the merchant never empties a herb the player has little of.
+ * Ties go to the herb listed first in HERB_DEFINITIONS.
+ */
+export function deductFromLargestStacks(
+  herbs: Record<HerbId, number>,
+  count: number,
+): Record<HerbId, number> {
+  const next = { ...herbs };
+  const order = Object.keys(HERB_DEFINITIONS) as HerbId[];
+  for (let i = 0; i < count; i++) {
+    let largest: HerbId | null = null;
+    for (const h of order) {
+      if (next[h] > 0 && (largest === null || next[h] > next[largest])) largest = h;
+    }
+    if (largest === null) break;
+    next[largest] -= 1;
+  }
+  return next;
+}
+
+// ---------------------------------------------------------------------------
+// Save / load
+// ---------------------------------------------------------------------------
+
+/**
+ * localStorage key. Kept from v0.2 so existing saves keep loading; the format
+ * version now lives inside the stored object.
+ */
+export const SAVE_KEY = 'kettlehollow-save-v1';
+
+/** Bump when CozyProgressState changes shape, and handle the old shape in migrateSave. */
+export const SAVE_VERSION = 1;
+
+export interface SaveFile {
+  version: number;
+  state: CozyProgressState;
+}
+
+type Json = Record<string, unknown>;
+
+const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
+const num = (v: unknown, fallback: number): number =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fallback;
+const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
+
+function knownList<T extends string>(v: unknown, known: readonly string[], fallback: T[]): T[] {
+  if (!Array.isArray(v)) return fallback;
+  const out: T[] = [];
+  for (const item of v) {
+    if (typeof item === 'string' && known.includes(item) && !out.includes(item as T)) out.push(item as T);
+  }
+  return out;
+}
+
+function herbRecord(v: unknown, fallback: Record<HerbId, number>): Record<HerbId, number> {
+  const out = { ...fallback };
+  if (!isObject(v)) return out;
+  for (const h of Object.keys(fallback) as HerbId[]) out[h] = num(v[h], fallback[h]);
+  return out;
+}
+
+/**
+ * Turns whatever was stored (any past format, or garbage) into a valid,
+ * current CozyProgressState. Fields that are missing or invalid take their
+ * starting value, so adding herbs, slots or tasks never breaks an old save.
+ *
+ * Formats:
+ * - v0 (v0.2): the bare CozyProgressState object, no wrapper.
+ * - v1: { version: 1, state: CozyProgressState }.
+ */
+export function migrateSave(raw: unknown): CozyProgressState {
+  const fresh = createInitialProgress();
+  if (!isObject(raw)) return fresh;
+
+  const s: Json = typeof raw.version === 'number' && isObject(raw.state) ? raw.state : raw;
+
+  const artifactIds = Object.keys(ARTIFACT_ITEMS);
+  const ownedArtifacts = knownList<ArtifactId>(s.ownedArtifacts, artifactIds, fresh.ownedArtifacts);
+  for (const a of fresh.ownedArtifacts) if (!ownedArtifacts.includes(a)) ownedArtifacts.unshift(a);
+
+  // Each artifact may sit in one slot only (the v0.2 duplicate fix); keep the first.
+  const placedArtifacts = { ...fresh.placedArtifacts };
+  const placed = new Set<ArtifactId>();
+  if (isObject(s.placedArtifacts)) {
+    for (const slot of Object.keys(placedArtifacts) as PlacementSlotId[]) {
+      const a = s.placedArtifacts[slot];
+      if (typeof a === 'string' && ownedArtifacts.includes(a as ArtifactId) && !placed.has(a as ArtifactId)) {
+        placedArtifacts[slot] = a as ArtifactId;
+        placed.add(a as ArtifactId);
+      }
+    }
+  }
+
+  return {
+    coins: num(s.coins, fresh.coins),
+    herbs: herbRecord(s.herbs, fresh.herbs),
+    herbCountsById: herbRecord(s.herbCountsById, fresh.herbCountsById),
+    brewedTeas: knownList<TeaId>(s.brewedTeas, TEA_RECIPES.map((t) => t.id), fresh.brewedTeas),
+    ownedArtifacts,
+    placedArtifacts,
+    claimedTasks: knownList<JournalTaskId>(s.claimedTasks, JOURNAL_TASKS.map((t) => t.id), fresh.claimedTasks),
+    commissionsCompleted: num(s.commissionsCompleted, fresh.commissionsCompleted),
+    serenityMoments: num(s.serenityMoments, fresh.serenityMoments),
+    totalGathered: num(s.totalGathered, fresh.totalGathered),
+    milestoneShown: bool(s.milestoneShown, fresh.milestoneShown),
+    restReady: bool(s.restReady, fresh.restReady),
+  };
+}
+
+export function serializeSave(state: CozyProgressState): string {
+  const file: SaveFile = { version: SAVE_VERSION, state };
+  return JSON.stringify(file);
+}
+
+export function hasSavedProgress(): boolean {
+  try {
+    return localStorage.getItem(SAVE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
 
 export function loadProgress(): CozyProgressState {
-  const fresh = createInitialProgress();
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    return raw ? { ...fresh, ...JSON.parse(raw) } : fresh;
+    return raw ? migrateSave(JSON.parse(raw)) : createInitialProgress();
   } catch {
-    return fresh;
+    return createInitialProgress();
   }
 }
 
 export function saveProgress(state: CozyProgressState): void {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    localStorage.setItem(SAVE_KEY, serializeSave(state));
   } catch {
-    // armazenamento indisponível: o jogo segue sem salvar
+    // storage unavailable: the game keeps running without saving
   }
+}
+
+export function clearProgress(): void {
+  try {
+    localStorage.removeItem(SAVE_KEY);
+  } catch {
+    // storage unavailable: nothing to clear
+  }
+}
+
+/** True when nothing has happened yet, so starting over would lose nothing. */
+export function isFreshProgress(state: CozyProgressState): boolean {
+  return JSON.stringify(state) === JSON.stringify(createInitialProgress());
 }

@@ -35,7 +35,7 @@ export interface CanvasBridgeCallbacks {
   onToggleRelax: (spot: 'campfire' | 'window') => void;
 }
 
-interface KettlehollowCanvasProps {
+interface GameCanvasProps {
   phase: GamePhase;
   graphics: GraphicsSettings;
   progress: CozyProgressState;
@@ -63,7 +63,7 @@ function detectSoftwareWebGL(): boolean {
   return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
 }
 
-export function KettlehollowCanvas({
+export function GameCanvas({
   phase,
   graphics,
   progress,
@@ -73,7 +73,7 @@ export function KettlehollowCanvas({
   callbacks,
   resetSignal,
   interactTriggerSignal,
-}: KettlehollowCanvasProps) {
+}: GameCanvasProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
 
   const phaseRef = useRef<GamePhase>(phase);
@@ -135,7 +135,7 @@ export function KettlehollowCanvas({
     renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.domElement.setAttribute('data-testid', 'kettlehollow-canvas');
+    renderer.domElement.setAttribute('data-testid', 'game-canvas');
 
     const initWidth = container.clientWidth || window.innerWidth;
     const initHeight = container.clientHeight || window.innerHeight;

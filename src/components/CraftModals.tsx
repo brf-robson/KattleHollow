@@ -12,7 +12,7 @@ import {
   TEA_RECIPES,
   canBrewTea,
 } from '../game/cozyLoop';
-import { HerbIcon } from './KettlehollowIcons';
+import { HerbIcon } from './GameIcons';
 
 interface KettleModalProps {
   progress: CozyProgressState;
