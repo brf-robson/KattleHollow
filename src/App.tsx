@@ -34,6 +34,7 @@ import { TitleScreen } from './components/TitleScreen';
 import { MilestoneModal } from './components/MilestoneModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { useI18n } from './i18n';
+import { loadPreferences, savePreferences, type PlayerPreferences } from './game/preferences';
 import { SettingsModal } from './components/SettingsModal';
 import { ArtifactPlacementModal, KettleModal } from './components/CraftModals';
 import { StoreModal } from './components/StoreModal';
@@ -47,6 +48,7 @@ export default function App() {
 
   const [phase, setPhase] = useState<GamePhase>(initialAutostart ? 'playing' : 'title');
   const [graphics, setGraphics] = useState<GraphicsSettings>(QUALITY_PRESETS.medium);
+  const [preferences, setPreferences] = useState<PlayerPreferences>(loadPreferences);
   const [progress, setProgress] = useState<CozyProgressState>(loadProgress);
   useEffect(() => saveProgress(progress), [progress]);
   const [activePrompt, setActivePrompt] = useState<ActivePrompt | null>(null);
@@ -73,6 +75,15 @@ export default function App() {
     audioRef.current = new CozyAudioEngine();
   }
   const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    savePreferences(preferences);
+    audioRef.current?.setVolumes(
+      preferences.masterVolume,
+      preferences.ambienceVolume,
+      preferences.effectsVolume,
+    );
+  }, [preferences]);
 
   const showToast = useCallback((msg: string) => {
     setToastText(msg);
@@ -348,6 +359,7 @@ export default function App() {
       <GameCanvas
         phase={phase}
         graphics={graphics}
+        preferences={preferences}
         progress={progress}
         modalOpen={modalOpen}
         relaxSpot={relaxSpot}
@@ -436,6 +448,8 @@ export default function App() {
           mode={phase === 'paused' ? 'pause' : 'title_settings'}
           graphics={graphics}
           onChangeGraphics={setGraphics}
+          preferences={preferences}
+          onChangePreferences={setPreferences}
           onResume={() => {
             if (phase === 'paused') setPhase('playing');
             else setTitleSettingsOpen(false);

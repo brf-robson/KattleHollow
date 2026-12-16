@@ -20,6 +20,7 @@ import {
   resolvePlayerCollision,
 } from '../game/worldMath';
 import { HERB_DEFINITIONS } from '../game/cozyLoop';
+import { dragToCameraDelta, type PlayerPreferences } from '../game/preferences';
 import { createProceduralTextures } from '../game/textures';
 import { createArtifactMesh, createPlayerRig } from '../game/models';
 import { CozyParticlePool } from '../game/particles';
@@ -37,6 +38,7 @@ export interface CanvasBridgeCallbacks {
 
 interface GameCanvasProps {
   phase: GamePhase;
+  preferences: PlayerPreferences;
   graphics: GraphicsSettings;
   progress: CozyProgressState;
   modalOpen: boolean;
@@ -65,6 +67,7 @@ function detectSoftwareWebGL(): boolean {
 
 export function GameCanvas({
   phase,
+  preferences,
   graphics,
   progress,
   modalOpen,
@@ -83,6 +86,8 @@ export function GameCanvas({
   const relaxSpotRef = useRef<'campfire' | 'window' | null>(relaxSpot);
   const callbacksRef = useRef<CanvasBridgeCallbacks>(callbacks);
   const audioRef = useRef<CozyAudioEngine>(audio);
+  const preferencesRef = useRef<PlayerPreferences>(preferences);
+  preferencesRef.current = preferences;
 
   phaseRef.current = phase;
   graphicsRef.current = graphics;
@@ -363,8 +368,9 @@ export function GameCanvas({
       const dy = e.clientY - lastPointerY;
       lastPointerX = e.clientX;
       lastPointerY = e.clientY;
-      camYaw -= dx * 0.0055;
-      camPitch = THREE.MathUtils.clamp(camPitch + dy * 0.0045, 0.14, 1.05);
+      const delta = dragToCameraDelta(dx, dy, preferencesRef.current);
+      camYaw += delta.yaw;
+      camPitch = THREE.MathUtils.clamp(camPitch + delta.pitch, 0.14, 1.05);
     };
 
     const onPointerUp = () => {

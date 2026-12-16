@@ -7,6 +7,7 @@ import type {
   ShadowQuality,
 } from '../game/types';
 import { QUALITY_PRESETS } from '../game/worldMath';
+import { SENSITIVITY_MAX, SENSITIVITY_MIN, type PlayerPreferences } from '../game/preferences';
 import { HERB_DEFINITIONS, TEA_RECIPES } from '../game/cozyLoop';
 import { HerbIcon } from './GameIcons';
 import { DICTIONARIES, LANGUAGES, useI18n } from '../i18n';
@@ -15,6 +16,8 @@ interface SettingsModalProps {
   mode: 'pause' | 'title_settings';
   graphics: GraphicsSettings;
   onChangeGraphics: (next: GraphicsSettings) => void;
+  preferences: PlayerPreferences;
+  onChangePreferences: (next: PlayerPreferences) => void;
   onResume: () => void;
   onRestart: () => void;
   onReturnTitle: () => void;
@@ -24,12 +27,18 @@ export function SettingsModal({
   mode,
   graphics,
   onChangeGraphics,
+  preferences,
+  onChangePreferences,
   onResume,
   onRestart,
   onReturnTitle,
 }: SettingsModalProps) {
   const { t, lang, setLang } = useI18n();
-  const [tab, setTab] = useState<'graphics' | 'guide'>('graphics');
+  const [tab, setTab] = useState<'graphics' | 'controls' | 'guide'>('graphics');
+
+  const updatePref = <K extends keyof PlayerPreferences>(key: K, value: PlayerPreferences[K]) => {
+    onChangePreferences({ ...preferences, [key]: value });
+  };
 
   const updateField = <K extends keyof GraphicsSettings>(key: K, value: GraphicsSettings[K]) => {
     onChangeGraphics({
@@ -71,6 +80,17 @@ export function SettingsModal({
               }`}
             >
               {t.settings.optionsTab}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('controls')}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                tab === 'controls'
+                  ? 'bg-[#c97448] text-[#1a110b]'
+                  : 'text-[#d4c2ae] hover:text-[#fff5e6]'
+              }`}
+            >
+              {t.settings.audioTab}
             </button>
             <button
               type="button"
@@ -237,6 +257,59 @@ export function SettingsModal({
                 </button>
               </div>
             </div>
+          ) : tab === 'controls' ? (
+            <div className="space-y-5">
+              <VolumeRow
+                id="volume-master"
+                label={t.settings.masterVolume}
+                value={preferences.masterVolume}
+                onChange={(v) => updatePref('masterVolume', v)}
+              />
+              <VolumeRow
+                id="volume-ambience"
+                label={t.settings.ambienceVolume}
+                hint={t.settings.ambienceHint}
+                value={preferences.ambienceVolume}
+                onChange={(v) => updatePref('ambienceVolume', v)}
+              />
+              <VolumeRow
+                id="volume-effects"
+                label={t.settings.effectsVolume}
+                hint={t.settings.effectsHint}
+                value={preferences.effectsVolume}
+                onChange={(v) => updatePref('effectsVolume', v)}
+              />
+
+              <div className="border-t border-[#8e6e53]/20 pt-5">
+                <SliderRow
+                  id="camera-sensitivity"
+                  label={t.settings.cameraSensitivity}
+                  hint={t.settings.cameraSensitivityHint}
+                  min={SENSITIVITY_MIN}
+                  max={SENSITIVITY_MAX}
+                  step={0.05}
+                  value={preferences.cameraSensitivity}
+                  display={`${preferences.cameraSensitivity.toFixed(2)}x`}
+                  onChange={(v) => updatePref('cameraSensitivity', v)}
+                />
+              </div>
+              <SwitchRow
+                label={t.settings.invertX}
+                hint={t.settings.invertHint}
+                checked={preferences.invertCameraX}
+                onLabel={t.settings.on}
+                offLabel={t.settings.off}
+                onChange={(v) => updatePref('invertCameraX', v)}
+              />
+              <SwitchRow
+                label={t.settings.invertY}
+                hint={t.settings.invertHint}
+                checked={preferences.invertCameraY}
+                onLabel={t.settings.on}
+                offLabel={t.settings.off}
+                onChange={(v) => updatePref('invertCameraY', v)}
+              />
+            </div>
           ) : (
             <div className="space-y-4">
               <div>
@@ -310,6 +383,84 @@ export function SettingsModal({
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+interface SliderRowProps {
+  id: string;
+  label: string;
+  hint?: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  display: string;
+  onChange: (value: number) => void;
+}
+
+function SliderRow({ id, label, hint, min, max, step, value, display, onChange }: SliderRowProps) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <label htmlFor={id} className="text-sm font-medium text-[#f7efe4]">
+          {label}
+        </label>
+        {hint && <div className="text-xs text-[#b7a38f]">{hint}</div>}
+      </div>
+      <div className="flex shrink-0 items-center gap-3">
+        <input
+          id={id}
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className="w-40 accent-[#e6a845] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#fff2df]"
+        />
+        <span className="w-12 text-right font-mono text-xs tabular-nums text-[#ffdf9e]">{display}</span>
+      </div>
+    </div>
+  );
+}
+
+function VolumeRow(props: Omit<SliderRowProps, 'min' | 'max' | 'step' | 'display'>) {
+  return (
+    <SliderRow {...props} min={0} max={1} step={0.05} display={`${Math.round(props.value * 100)}%`} />
+  );
+}
+
+interface SwitchRowProps {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onLabel: string;
+  offLabel: string;
+  onChange: (checked: boolean) => void;
+}
+
+function SwitchRow({ label, hint, checked, onLabel, offLabel, onChange }: SwitchRowProps) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <div className="text-sm font-medium text-[#f7efe4]">{label}</div>
+        {hint && <div className="text-xs text-[#b7a38f]">{hint}</div>}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onChange(!checked)}
+        className={`shrink-0 rounded-lg border px-4 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fff2df] ${
+          checked
+            ? 'border-[#e6a845] bg-[#e6a845] text-[#1a110b]'
+            : 'border-[#8e6e53]/40 bg-[#19120e] text-[#cbb8a3] hover:text-white'
+        }`}
+      >
+        {checked ? onLabel : offLabel}
+      </button>
     </div>
   );
 }
