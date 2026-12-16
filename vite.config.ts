@@ -6,6 +6,14 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // Relative base when building for the website, where the game lives under /play/.
+    base: process.env.KATTLEHOLLOW_BASE ?? '/',
+    define: {
+      // Shown on the title screen.
+      __APP_VERSION__: JSON.stringify(
+        JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, 'package.json'), 'utf8')).version,
+      ),
+    },
     plugins: [
       react(),
       tailwindcss(),

@@ -145,7 +145,21 @@ export const ptBR: Dictionary = {
     continue: 'Continuar',
     newGame: 'Novo Jogo',
     settings: 'Configurações',
-    controls: 'WASD Andar · Arrastar Olhar · Espaço Pular · E Interagir · B Loja · J Diário · Esc Pausar',
+    controls: {
+      move: 'Andar',
+      look: 'Olhar',
+      hop: 'Pular',
+      interact: 'Interagir',
+      store: 'Loja',
+      journal: 'Diário',
+      pause: 'Pausar',
+    },
+    controlsLabel: 'Controles',
+    drag: 'Arrastar',
+    space: 'Espaço',
+    saveSummary: (teas: number, spots: number, coins: number) =>
+      `${teas}/3 chás · ${spots}/6 lugares decorados · ${coins} moedas`,
+    languageLabel: 'Idioma',
   },
 
   hud: {

@@ -85,3 +85,16 @@ missing in either language.
 
 To add another language, create `src/i18n/<code>.ts` typed as `Dictionary`
 and register it in `DICTIONARIES` in `src/i18n/index.tsx`.
+
+## Website
+
+`site/index.html` is the presentation page (English and Portuguese, no build
+step). `npm run build:site` builds the game with relative paths into
+`site-dist/play/` and copies the page next to it, so the page's "Play"
+button opens `play/`.
+
+`.github/workflows/pages.yml` publishes `site-dist/` to GitHub Pages on every
+push to `main`. To turn it on: **Settings → Pages → Source: GitHub Actions**.
+Pages on a private repository needs a paid GitHub plan; otherwise make the
+repository public or upload `site-dist/` somewhere else (itch.io accepts it as
+an HTML game).
