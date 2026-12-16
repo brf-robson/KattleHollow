@@ -3,6 +3,7 @@ import { Coins } from 'lucide-react';
 import type { ArtifactId, CozyProgressState, HerbId } from '../game/types';
 import { ARTIFACT_ITEMS, HERB_DEFINITIONS } from '../game/cozyLoop';
 import { HerbIcon } from './GameIcons';
+import { useI18n } from '../i18n';
 
 interface StoreModalProps {
   progress: CozyProgressState;
@@ -17,6 +18,7 @@ export function StoreModal({
   onSellHerb,
   onClose,
 }: StoreModalProps) {
+  const { t } = useI18n();
   const [tab, setTab] = useState<'buy' | 'sell'>('buy');
 
   const storeItems = (Object.keys(ARTIFACT_ITEMS) as ArtifactId[]).filter(
@@ -28,7 +30,7 @@ export function StoreModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Woodland Market Store"
+        aria-label={t.store.dialogLabel}
         className="w-full max-w-xl rounded-xl border border-[#9e7756]/45 bg-[#241b15] text-[#f7efe4] shadow-2xl"
       >
         <div className="flex items-center justify-between gap-4 border-b border-[#8e6e53]/25 px-6 py-4">
@@ -37,10 +39,10 @@ export function StoreModal({
               className="text-xl font-semibold text-[#fff4e4]"
               style={{ fontFamily: 'var(--font-display)' }}
             >
-              Woodland Market
+              {t.store.title}
             </h2>
             <p className="text-xs text-[#cbb8a3]">
-              Trade herbs for Acorn Coins and buy new yard artifacts.
+              {t.store.subtitle}
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -53,7 +55,7 @@ export function StoreModal({
               onClick={onClose}
               className="rounded-lg border border-[#8e6e53]/35 px-3 py-1.5 text-xs font-medium text-[#d9c7b4] hover:bg-[#32261e]"
             >
-              Close
+              {t.common.close}
             </button>
           </div>
         </div>
@@ -68,7 +70,7 @@ export function StoreModal({
                 : 'text-[#d4c1ac] hover:bg-[#32251d]'
             }`}
           >
-            Buy Artifacts
+            {t.store.buyTab}
           </button>
           <button
             type="button"
@@ -79,7 +81,7 @@ export function StoreModal({
                 : 'text-[#d4c1ac] hover:bg-[#32251d]'
             }`}
           >
-            Sell Herbs
+            {t.store.sellTab}
           </button>
         </div>
 
@@ -98,12 +100,12 @@ export function StoreModal({
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-[#fff2df]">{item.name}</span>
+                      <span className="text-sm font-semibold text-[#fff2df]">{t.artifacts[artifactId].name}</span>
                       {owned && (
-                        <span className="text-[11px] font-medium text-[#9ec78d]">· Owned</span>
+                        <span className="text-[11px] font-medium text-[#9ec78d]">· {t.common.owned}</span>
                       )}
                     </div>
-                    <p className="mt-0.5 text-xs text-[#bfa993]">{item.description}</p>
+                    <p className="mt-0.5 text-xs text-[#bfa993]">{t.artifacts[artifactId].description}</p>
                   </div>
 
                   <button
@@ -118,7 +120,7 @@ export function StoreModal({
                           : 'cursor-not-allowed bg-[#33271f] text-[#7a6857]'
                     }`}
                   >
-                    {owned ? 'Owned' : `Buy · ${price}`}
+                    {owned ? t.common.owned : t.common.buyFor(price)}
                   </button>
                 </div>
               );
@@ -139,12 +141,12 @@ export function StoreModal({
                     <HerbIcon herbId={herbId} className="h-5 w-5 shrink-0" />
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-[#fff2df]">{def.name}</span>
+                        <span className="text-sm font-semibold text-[#fff2df]">{t.herbs[herbId].name}</span>
                         <span className="font-mono text-xs tabular-nums text-[#d6c2ac]">
                           x{count}
                         </span>
                       </div>
-                      <p className="text-xs text-[#bfa993]">{def.note}</p>
+                      <p className="text-xs text-[#bfa993]">{t.herbs[herbId].note}</p>
                     </div>
                   </div>
 
@@ -158,7 +160,7 @@ export function StoreModal({
                         : 'cursor-not-allowed bg-[#33271f] text-[#7a6857]'
                     }`}
                   >
-                    Sell 1 · +{def.sellPrice}
+                    {t.store.sellOne(def.sellPrice)}
                   </button>
                 </div>
               );

@@ -47,17 +47,13 @@ export interface EffectiveGraphicsConfig {
 
 export interface HerbDefinition {
   id: HerbId;
-  name: string;
   colorHex: number;
   accentCss: string;
   sellPrice: number;
-  note: string;
 }
 
 export interface TeaRecipe {
   id: TeaId;
-  name: string;
-  description: string;
   ingredients: Partial<Record<HerbId, number>>;
   unlocksDecor: ArtifactId;
   cupColorCss: string;
@@ -65,8 +61,6 @@ export interface TeaRecipe {
 
 export interface ArtifactItem {
   id: ArtifactId;
-  name: string;
-  description: string;
   unlockedByDefault: boolean;
   storePrice: number | null;
 }
@@ -83,8 +77,6 @@ export type JournalTaskId =
 
 export interface JournalTaskDef {
   id: JournalTaskId;
-  title: string;
-  description: string;
   rewardCoins: number;
   target: number;
   repeatable: boolean;
@@ -113,11 +105,21 @@ export type InteractableKind =
   | 'campfire'
   | 'window_bench';
 
+export type PromptAction =
+  | 'gather'
+  | 'open_store'
+  | 'brew'
+  | 'place'
+  | 'swap'
+  | 'relax_fire'
+  | 'rest_window'
+  | 'stand_up';
+
+/** What the player can do right now. Text is looked up from the dictionary when shown. */
 export interface ActivePrompt {
   id: string;
   kind: InteractableKind;
-  title: string;
-  actionLabel: string;
+  action: PromptAction;
   herbId?: HerbId;
   slotId?: PlacementSlotId;
 }

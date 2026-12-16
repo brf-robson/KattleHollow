@@ -1,6 +1,8 @@
+import { useI18n } from '../i18n';
 import type { HerbId } from '../game/types';
 
 export function TitleLockup() {
+  const { t } = useI18n();
   return (
     <svg
       viewBox="0 0 380 120"
@@ -73,7 +75,7 @@ export function TitleLockup() {
           letterSpacing: '0.06em',
         }}
       >
-        WOODLAND CABIN · HERBAL HEARTH
+        {t.title.subtitle}
       </text>
     </svg>
   );

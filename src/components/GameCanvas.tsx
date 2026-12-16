@@ -19,7 +19,7 @@ import {
   resolveGraphicsConfig,
   resolvePlayerCollision,
 } from '../game/worldMath';
-import { HERB_DEFINITIONS, PLACEMENT_SLOT_LABELS } from '../game/cozyLoop';
+import { HERB_DEFINITIONS } from '../game/cozyLoop';
 import { createProceduralTextures } from '../game/textures';
 import { createArtifactMesh, createPlayerRig } from '../game/models';
 import { CozyParticlePool } from '../game/particles';
@@ -718,8 +718,7 @@ export function GameCanvas({
               id: node.id,
               kind: 'herb',
               herbId: node.herbId,
-              title: HERB_DEFINITIONS[node.herbId].name,
-              actionLabel: 'Gather Herb',
+              action: 'gather',
             };
           }
         } else {
@@ -737,8 +736,7 @@ export function GameCanvas({
         bestPrompt = {
           id: 'store_stall',
           kind: 'store_stall',
-          title: 'Woodland Market Stall',
-          actionLabel: 'Open Store',
+          action: 'open_store',
         };
       }
 
@@ -752,8 +750,7 @@ export function GameCanvas({
         bestPrompt = {
           id: 'kettle',
           kind: 'kettle',
-          title: 'Copper Tea Kettle',
-          actionLabel: 'Brew Herbal Tea',
+          action: 'brew',
         };
       }
 
@@ -768,8 +765,7 @@ export function GameCanvas({
             id: slotId,
             kind: 'placement_slot',
             slotId,
-            title: PLACEMENT_SLOT_LABELS[slotId],
-            actionLabel: placedMap[slotId] ? 'Replace / Swap Artifact' : 'Place Artifact',
+            action: placedMap[slotId] ? 'swap' : 'place',
           };
         }
       });
@@ -784,8 +780,7 @@ export function GameCanvas({
         bestPrompt = {
           id: 'campfire_rest',
           kind: 'campfire',
-          title: 'Hearth Campfire',
-          actionLabel: relaxMode === 'campfire' ? 'Stand Up' : 'Relax by Fire',
+          action: relaxMode === 'campfire' ? 'stand_up' : 'relax_fire',
         };
       }
 
@@ -799,13 +794,12 @@ export function GameCanvas({
         bestPrompt = {
           id: 'window_rest',
           kind: 'window_bench',
-          title: 'Sunlit Window Bench',
-          actionLabel: relaxMode === 'window' ? 'Stand Up' : 'Rest by Window',
+          action: relaxMode === 'window' ? 'stand_up' : 'rest_window',
         };
       }
 
       currentPrompt = bestPrompt;
-      const nextPromptKey = bestPrompt ? `${bestPrompt.id}:${bestPrompt.actionLabel}` : '';
+      const nextPromptKey = bestPrompt ? `${bestPrompt.id}:${bestPrompt.action}` : '';
       if (nextPromptKey !== lastPromptId) {
         lastPromptId = nextPromptKey;
         callbacksRef.current.onPromptChange(bestPrompt);
