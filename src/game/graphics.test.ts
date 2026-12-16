@@ -23,3 +23,11 @@ test('pixel ratio is capped on sharp screens unless render scale is raised', () 
   assert.equal(resolveGraphicsConfig(QUALITY_PRESETS.high, false, 3).pixelRatio, 1.5);
   assert.equal(resolveGraphicsConfig({ ...QUALITY_PRESETS.high, renderScale: 1.25 }, false, 3).pixelRatio, 1.875);
 });
+
+test('ambient occlusion and outlines only on high', () => {
+  assert.equal(resolveGraphicsConfig(QUALITY_PRESETS.high, false, 1).extraEffectsEnabled, true);
+  assert.equal(resolveGraphicsConfig(QUALITY_PRESETS.medium, false, 1).extraEffectsEnabled, false);
+  assert.equal(resolveGraphicsConfig(QUALITY_PRESETS.low, false, 1).extraEffectsEnabled, false);
+  assert.equal(resolveGraphicsConfig(QUALITY_PRESETS.high, true, 1).extraEffectsEnabled, false);
+  assert.ok(resolveGraphicsConfig(QUALITY_PRESETS.low, false, 1).grassRatio < resolveGraphicsConfig(QUALITY_PRESETS.high, false, 1).grassRatio);
+});

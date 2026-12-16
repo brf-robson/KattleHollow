@@ -35,8 +35,12 @@ export interface EffectiveGraphicsConfig {
   farPlane: number;
   fogDensity: number;
   postProcessingEnabled: boolean;
+  /** Ambient occlusion and soft outlines (High only). */
+  extraEffectsEnabled: boolean;
   pixelRatio: number;
   instancedFoliageRatio: number;
+  /** Share of the meadow grass tufts drawn. */
+  grassRatio: number;
 }
 
 export interface HerbDefinition {
