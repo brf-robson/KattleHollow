@@ -147,7 +147,21 @@ export const en = {
     continue: 'Continue',
     newGame: 'New Game',
     settings: 'Settings',
-    controls: 'WASD Move · Drag Look · Space Hop · E Interact · B Store · J Journal · Esc Pause',
+    controls: {
+      move: 'Move',
+      look: 'Look',
+      hop: 'Hop',
+      interact: 'Interact',
+      store: 'Store',
+      journal: 'Journal',
+      pause: 'Pause',
+    },
+    controlsLabel: 'Controls',
+    drag: 'Drag',
+    space: 'Space',
+    saveSummary: (teas: number, spots: number, coins: number) =>
+      `${teas}/3 teas · ${spots}/6 spots decorated · ${coins} coins`,
+    languageLabel: 'Language',
   },
 
   hud: {

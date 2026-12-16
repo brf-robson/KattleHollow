@@ -373,6 +373,9 @@ export default function App() {
       {phase === 'title' && (
         <TitleScreen
           hasProgress={hasProgress}
+          progress={progress}
+          filledSpots={filledSpots}
+          covered={titleSettingsOpen || confirmNewGame}
           onStart={startGame}
           onNewGame={requestNewGame}
           onOpenSettings={() => setTitleSettingsOpen(true)}
