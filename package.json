@@ -10,7 +10,7 @@
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
     "test": "tsx --test src/**/*.test.ts",
-    "build:site": "KATTLEHOLLOW_BASE=./ vite build --outDir site-dist/play --emptyOutDir && cp -r site/. site-dist/"
+    "build:site": "KATTLEHOLLOW_BASE=./ vite build --outDir site-dist/play --emptyOutDir && cp -r site/. site-dist/ && cp public/favicon.ico public/icon.svg public/apple-touch-icon.png site-dist/"
   },
   "dependencies": {
     "lucide-react": "^0.546.0",

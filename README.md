@@ -1,4 +1,8 @@
-# KattleHollow
+<p align="center">
+  <img src="public/icon-512.png" alt="KattleHollow icon: a copper kettle with a little sprout on its lid" width="160" />
+</p>
+
+<h1 align="center">KattleHollow</h1>
 
 A short, cozy 3D game that runs in the browser. Gather wild herbs in a sunlit
 clearing, brew teas at the porch kettle (and find secret blends by
