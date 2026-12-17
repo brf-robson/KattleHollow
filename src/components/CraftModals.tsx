@@ -1,3 +1,5 @@
+import { HERB_DATA } from '../data/herbs';
+import { isHerbInSeason, seasonOfDay } from '../game/worldTime';
 import type {
   ArtifactId,
   CozyProgressState,
@@ -168,7 +170,11 @@ function RecipeRow({
         {missing.length > 0 && (
           <ul className="mt-1.5 space-y-0.5 text-[11px] text-[#c9a58f]" data-testid={`kettle-hint-${recipe.id}`}>
             {missing.map((herbId) => (
-              <li key={herbId}>{t.kettle.findHerb(t.herbs[herbId].name, t.herbs[herbId].where)}</li>
+              <li key={herbId}>
+                {t.kettle.findHerb(t.herbs[herbId].name, t.herbs[herbId].where)}
+                {HERB_DATA[herbId].night && ` ${t.kettle.nightOnly}`}
+                {!isHerbInSeason(herbId, seasonOfDay(progress.clock.day)) && ` ${t.kettle.outOfSeason}`}
+              </li>
             ))}
           </ul>
         )}
@@ -512,7 +518,11 @@ export function VisitorModal({ progress, onServe, onClose }: VisitorModalProps) 
             {(Object.entries(recipe.ingredients) as [HerbId, number][])
               .filter(([h, n]) => progress.herbs[h] < n)
               .map(([h]) => (
-                <li key={h}>{t.kettle.findHerb(t.herbs[h].name, t.herbs[h].where)}</li>
+                <li key={h}>
+                  {t.kettle.findHerb(t.herbs[h].name, t.herbs[h].where)}
+                  {HERB_DATA[h].night && ` ${t.kettle.nightOnly}`}
+                  {!isHerbInSeason(h, seasonOfDay(progress.clock.day)) && ` ${t.kettle.outOfSeason}`}
+                </li>
               ))}
           </ul>
         )}
