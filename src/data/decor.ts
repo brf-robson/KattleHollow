@@ -34,6 +34,7 @@ export const DECOR_DATA = {
   potted_fern: { startsOwned: false, storePrice: 40, variants: ['#C26C4B', '#2F5D6E', '#E9DCC4'] },
   stone_lantern: { startsOwned: false, storePrice: 60, variants: ['#9A948A', '#B9B1A0', '#6F7A72'] },
   rocking_chair: { startsOwned: false, storePrice: 75, variants: ['#8A5A3C', '#C9A882', '#4B3A2E'] },
+  star_lantern: { startsOwned: false, storePrice: null, variants: ['#FFE9A8', '#BFD8FF', '#F6B8D0'] },
 } as const satisfies Record<
   string,
   { startsOwned: boolean; storePrice: number | null; variants: readonly [string, string, string] }

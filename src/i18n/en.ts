@@ -57,6 +57,12 @@ export const en = {
       note: 'Spicy roots under broad leaves, only in the old grove.',
       where: 'in the grove across the creek',
     },
+    jasmine: {
+      name: 'Night Jasmine',
+      short: 'Jasmine',
+      note: 'Starry white blossoms that only open after dusk.',
+      where: 'east of the cabin, in the west meadow and by the east boulders, after dusk',
+    },
   },
 
   teas: {
@@ -91,6 +97,10 @@ export const en = {
     forest_spice: {
       name: 'Forest Spice',
       description: 'A secret blend: ginger warmth, mint cool and a rosehip spark.',
+    },
+    midnight_jasmine: {
+      name: 'Midnight Jasmine',
+      description: 'Night-blooming jasmine softened with sunny chamomile.',
     },
   },
 
@@ -184,6 +194,10 @@ export const en = {
       name: 'Rocking Chair',
       description: 'A slatted rocking chair that creaks just a little.',
     },
+    star_lantern: {
+      name: 'Star Lantern',
+      description: 'A little glass star on a post. It glows brighter after dark.',
+    },
   },
 
   slots: {
@@ -259,6 +273,14 @@ export const en = {
       title: 'Hollow in Bloom',
       description: 'Fill 10 decor spots around the cabin, inside it and in the grove.',
     },
+    night_forager: {
+      title: 'Night Forager',
+      description: 'Gather 3 Night Jasmine after dusk.',
+    },
+    green_thumb: {
+      title: 'Green Thumb',
+      description: 'Harvest 3 grown plants from the garden bed.',
+    },
   },
 
   title: {
@@ -277,6 +299,7 @@ export const en = {
       store: 'Store',
       journal: 'Journal',
       pause: 'Pause',
+      photo: 'Photo',
     },
     controlsLabel: 'Controls',
     drag: 'Drag',
@@ -310,6 +333,7 @@ export const en = {
     restingWindow: 'Resting on Window Bench · Press Esc or Click to Stand',
     relaxingFireTouch: 'Relaxing by the Campfire · Tap to Stand',
     restingWindowTouch: 'Resting on Window Bench · Tap to Stand',
+    photoMode: 'Photo mode (C)',
   },
 
   touch: {
@@ -323,6 +347,7 @@ export const en = {
     window: 'Sunlit Window Bench',
     cabinDoor: 'Cabin Door',
     brambles: 'Thick Brambles',
+    garden: 'Garden Bed',
     actions: {
       gather: 'Gather Herb',
       open_store: 'Open Store',
@@ -336,6 +361,8 @@ export const en = {
       leave_cabin: 'Go Outside',
       greet_visitor: 'Talk',
       inspect: 'Look',
+      tend_garden: 'Tend Garden',
+      harvest_garden: 'Harvest',
     },
   },
 
@@ -379,6 +406,8 @@ export const en = {
     noMatch: 'These herbs just float around. Nothing steeps, and your herbs are back in the basket.',
     closeMatch: 'Ooh, that almost smelled like something! Try swapping one herb.',
     secretsFound: (found: number, total: number) => `Secret blends found: ${found}/${total}`,
+    outOfSeason: 'Out of season: only one plant grows wild now. The garden bed can grow more.',
+    nightOnly: 'It opens only at night.',
   },
 
   visitor: {
@@ -415,6 +444,10 @@ export const en = {
     buyTab: 'Buy Artifacts',
     sellTab: 'Sell Herbs',
     sellOne: (price: number) => `Sell 1 · +${price}`,
+    seedsTab: 'Seeds',
+    seedNote: 'Seeds of herbs you have picked. Plant them in the garden bed next to the campfire: they grow in any season.',
+    seedLocked: 'Pick this herb in the wild once to unlock its seeds.',
+    seedOwned: (n: number) => `In satchel: ${n}`,
   },
 
   journal: {
@@ -422,6 +455,8 @@ export const en = {
     subtitle: 'Complete tasks to earn Acorn Coins.',
     claimed: 'Claimed',
     claim: (reward: number) => `Claim +${reward}`,
+    tasksTab: 'Tasks',
+    albumTab: 'Album',
   },
 
   settings: {
@@ -474,6 +509,70 @@ export const en = {
     restart: 'Restart',
     resume: 'Resume',
     done: 'Done',
+    timeFlow: 'Passage of time',
+    timeFlowHint: 'How fast the days go by. Still stops the clock, and garden plants stop growing too.',
+    timeOptions: { normal: 'Normal', slow: 'Slow', still: 'Still' },
+    photoMode: 'Photo mode',
+  },
+
+  seasons: { summer: 'Summer', autumn: 'Autumn', winter: 'Winter', spring: 'Spring' },
+
+  weather: { clear: 'Clear', rain: 'Light rain', fog: 'Mist', snow: 'Snow' },
+
+  time: {
+    format: (hours: number, minutes: number) =>
+      `${((hours + 11) % 12) + 1}:${String(minutes).padStart(2, '0')} ${hours < 12 ? 'AM' : 'PM'}`,
+    clock: (season: string, day: number, time: string) => `${season}, day ${day} · ${time}`,
+    year: (year: number) => `Year ${year}`,
+  },
+
+  album: {
+    progress: (found: number, total: number) => `${found} of ${total} recorded`,
+    herbs: 'Herbs',
+    teas: 'Teas',
+    visitors: 'Visitors',
+    unknown: '???',
+    herbNotFound: 'Not found yet.',
+    picked: (n: number) => `Picked ${n}`,
+    wildIn: (seasons: string) => `Grows wild in: ${seasons}`,
+    allYear: 'all year',
+    nightOnly: 'Opens only at night',
+    brewed: 'Brewed',
+    teaNotBrewed: 'Not brewed yet.',
+    secretTea: 'A secret blend still waiting to be found.',
+    visitorUnknown: 'A neighbour you have not met yet.',
+    cups: (n: number) => `Cups served: ${n}`,
+    favourites: (teas: string) => `Favourites: ${teas}`,
+  },
+
+  garden: {
+    title: 'Garden Bed',
+    subtitle: 'Plant seeds and come back when they have grown. Rain helps them along.',
+    plot: (n: number) => `Plot ${n}`,
+    empty: 'Empty',
+    chooseSeed: 'Plant a seed:',
+    noSeeds: 'No seeds yet. Buy them at the market stall.',
+    plantSeed: (herb: string, have: number) => `Plant ${herb} (${have} seeds)`,
+    growing: 'Growing',
+    ready: 'Ready to harvest',
+    minutesLeft: (m: number) => `about ${m} min left`,
+    harvestAll: (n: number) => `Harvest ${n}`,
+    yieldNote: (n: number) => `Each plant gives ${n} herbs.`,
+    timeStopped: 'Time is stopped in the settings, so plants are not growing.',
+    buySeeds: 'Buy seeds',
+  },
+
+  photo: {
+    title: 'Photo mode',
+    capture: 'Take photo',
+    exit: 'Leave',
+    hideUi: 'Hide buttons',
+    showUi: 'Show buttons',
+    time: 'Time of day',
+    timeLive: 'Now',
+    character: 'Character',
+    hint: 'Drag to turn · wheel to zoom · WASD to move · Esc to leave',
+    hintTouch: 'Drag to turn · pinch to zoom · stick to move',
   },
 
   milestone: {
@@ -518,6 +617,13 @@ export const en = {
     served: (name: string, coins: number) => `${name} sips happily (+${coins} Coins)`,
     visitorGift: (name: string, artifact: string) => `${name} left you a gift: ${artifact}`,
     brambles: 'The brambles are too thick to pass. Finish your cabin first (3 teas, 5 spots).',
+    seasonArrived: (season: string) => `${season} has come to the hollow`,
+    harvested: (list: string) => `Harvested ${list}`,
+    seedBought: (herb: string) => `Bought a ${herb} seed`,
+    planted: (herb: string) => `Planted ${herb}`,
+    photoSaved: 'Photo saved',
+    photoReady: 'Photo ready to share',
+    photoFailed: 'Could not save the photo',
   },
 };
 

@@ -26,7 +26,17 @@ import {
   isCozyMilestoneComplete,
   placeArtifact,
   sellHerb,
+  advanceWorld,
+  albumProgress,
+  buySeed,
+  getJournalTaskProgress,
+  harvestGarden,
+  isSeedAvailable,
+  plantSeed,
+  readyPlotCount,
+  seedPrice,
 } from './cozyLoop';
+import { GARDEN_GROW_MINUTES, GARDEN_HARVEST_YIELD } from '../data/garden';
 import type { CozyProgressState } from './types';
 
 test('gathering herbs updates inventory and allows claiming Journal tasks for coins', () => {
@@ -299,4 +309,87 @@ test('migrateSave keeps a valid waiting visitor and colours, and drops bad ones'
   assert.deepEqual(ok.visitor, { id: 'owl', tea: 'woodland_mint' });
   assert.deepEqual(ok.artifactVariants, { birch_stool: 1 });
   assert.equal(migrateSave({ visitor: { id: 'dragon', tea: 'woodland_mint' } }).visitor, null);
+});
+
+// ---------------------------------------------------------------------------
+// Phase 3: time, garden, album
+// ---------------------------------------------------------------------------
+
+test('advanceWorld moves the clock and grows planted seeds up to ready', () => {
+  let s = createInitialProgress();
+  s = gatherHerb(s, 'mint', 1);
+  s = { ...s, coins: 100 };
+  const bought = buySeed(s, 'mint');
+  assert.ok(bought.purchased);
+  assert.equal(bought.next.seeds.mint, 1);
+  assert.equal(bought.next.coins, 100 - seedPrice('mint'));
+  const planted = plantSeed(bought.next, 2, 'mint');
+  assert.ok(planted.planted);
+  assert.equal(planted.next.seeds.mint, 0);
+  assert.deepEqual(planted.next.garden[2], { herb: 'mint', growth: 0 });
+  // Not twice in the same plot, and not without a seed
+  assert.ok(!plantSeed(planted.next, 2, 'mint').planted);
+  assert.ok(!plantSeed(planted.next, 1, 'mint').planted);
+
+  const half = advanceWorld(planted.next, GARDEN_GROW_MINUTES / 2);
+  assert.ok(Math.abs(half.garden[2]!.growth - 0.5) < 1e-9);
+  assert.equal(readyPlotCount(half), 0);
+  assert.equal(harvestGarden(half).count, 0);
+  const grown = advanceWorld(half, GARDEN_GROW_MINUTES);
+  assert.equal(grown.garden[2]!.growth, 1);
+  assert.equal(grown.clock.minute, (planted.next.clock.minute + GARDEN_GROW_MINUTES * 1.5) % 1440);
+
+  const res = harvestGarden(grown);
+  assert.equal(res.count, 1);
+  assert.deepEqual(res.harvested, { mint: GARDEN_HARVEST_YIELD });
+  assert.equal(res.next.herbs.mint, grown.herbs.mint + GARDEN_HARVEST_YIELD);
+  assert.equal(res.next.garden[2], null);
+  assert.equal(res.next.gardenHarvests, 1);
+  assert.equal(getJournalTaskProgress(res.next, 'green_thumb'), 1);
+});
+
+test('seeds are only sold for herbs already picked, and cost coins', () => {
+  const s = createInitialProgress();
+  assert.ok(!isSeedAvailable(s, 'ginger'));
+  assert.ok(!buySeed(s, 'ginger').purchased);
+  const poor = { ...gatherHerb(s, 'ginger'), coins: 0 };
+  assert.ok(!buySeed(poor, 'ginger').purchased);
+});
+
+test('time passing alone does not make a game count as started', () => {
+  const s = advanceWorld(createInitialProgress(), 300);
+  assert.ok(isFreshProgress(s));
+});
+
+test('album counts herbs picked, teas brewed and visitors served', () => {
+  let s = createInitialProgress();
+  const empty = albumProgress(s);
+  assert.equal(empty.found, 0);
+  s = gatherHerb(s, 'chamomile', 2);
+  s = { ...s, brewedTeas: ['golden_chamomile'], visitorVisits: { ...s.visitorVisits, owl: 1 } };
+  const a = albumProgress(s);
+  assert.deepEqual([a.herbs.found, a.teas.found, a.visitors.found], [1, 1, 1]);
+  assert.equal(a.total, a.herbs.total + a.teas.total + a.visitors.total);
+});
+
+test('v2 saves load with a start clock and empty garden; v3 keeps them and drops bad plots', () => {
+  const v2 = migrateSave({ version: 2, state: { coins: 40 } });
+  assert.equal(v2.coins, 40);
+  assert.deepEqual(v2.clock, createInitialProgress().clock);
+  assert.ok(v2.garden.every((p) => p === null));
+  const v3 = migrateSave({
+    version: 3,
+    state: {
+      clock: { day: 7, minute: 61.5 },
+      seeds: { mint: 2 },
+      garden: [{ herb: 'mint', growth: 0.4 }, { herb: 'nope', growth: 1 }, { herb: 'ginger', growth: 9 }, 'x'],
+      gardenHarvests: 4,
+    },
+  });
+  assert.deepEqual(v3.clock, { day: 7, minute: 61.5 });
+  assert.equal(v3.seeds.mint, 2);
+  assert.deepEqual(v3.garden, [{ herb: 'mint', growth: 0.4 }, null, { herb: 'ginger', growth: 1 }, null]);
+  assert.equal(v3.gardenHarvests, 4);
+  assert.deepEqual(migrateSave({ version: 3, state: { clock: { day: -1, minute: 5 } } }).clock, createInitialProgress().clock);
+  assert.equal(SAVE_VERSION, 3);
 });

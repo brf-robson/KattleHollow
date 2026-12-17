@@ -2,6 +2,7 @@ import type {
   ArtifactId,
   ArtifactItem,
   CozyProgressState,
+  GardenPlot,
   HerbDefinition,
   HerbId,
   JournalTaskDef,
@@ -19,6 +20,15 @@ import { TASK_DATA, type TaskGoal } from '../data/tasks';
 import { SLOT_DATA, type SlotArea } from '../data/slots';
 import { VISITOR_BASE_REWARD, VISITOR_DATA, VISITOR_GIFT_AFTER } from '../data/visitors';
 import { MILESTONES } from '../data/milestones';
+import {
+  GARDEN_GROW_MINUTES,
+  GARDEN_HARVEST_YIELD,
+  GARDEN_MIN_SEED_PRICE,
+  GARDEN_PLOT_COUNT,
+  GARDEN_RAIN_BONUS,
+  GARDEN_SEED_DISCOUNT,
+} from '../data/garden';
+import { advanceClock, createStartClock, weatherAt, MINUTES_PER_DAY, type GameClock } from './worldTime';
 
 // Content tables, built from the data files in src/data.
 
@@ -99,6 +109,10 @@ export function createInitialProgress(): CozyProgressState {
     visitor: null,
     visitorVisits: Object.fromEntries(VISITOR_IDS.map((id) => [id, 0])) as Record<VisitorId, number>,
     visitorsServed: 0,
+    clock: createStartClock(),
+    seeds: zeroHerbs(),
+    garden: Array.from({ length: GARDEN_PLOT_COUNT }, () => null),
+    gardenHarvests: 0,
   };
 }
 
@@ -317,6 +331,8 @@ export function getJournalTaskProgress(state: CozyProgressState, taskId: Journal
       return getFilledSlotCount(state);
     case 'visitorsServed':
       return state.visitorsServed;
+    case 'gardenHarvests':
+      return state.gardenHarvests;
   }
 }
 
@@ -471,6 +487,114 @@ export function serveVisitor(state: CozyProgressState): {
 }
 
 // ---------------------------------------------------------------------------
+// Time and the garden (Phase 3)
+// ---------------------------------------------------------------------------
+
+/**
+ * Moves the clock on by `minutes` of game time and grows the garden.
+ * Rain waters the garden, so it grows faster while it rains.
+ */
+export function advanceWorld(state: CozyProgressState, minutes: number): CozyProgressState {
+  if (!(minutes > 0)) return state;
+  const weather = weatherAt(state.clock);
+  const rate = (minutes / GARDEN_GROW_MINUTES) * (weather === 'rain' ? GARDEN_RAIN_BONUS : 1);
+  let gardenChanged = false;
+  const garden = state.garden.map((plot) => {
+    if (!plot || plot.growth >= 1) return plot;
+    gardenChanged = true;
+    return { ...plot, growth: Math.min(1, plot.growth + rate) };
+  });
+  return { ...state, clock: advanceClock(state.clock, minutes), garden: gardenChanged ? garden : state.garden };
+}
+
+/** Seeds are sold for herbs the player has picked at least once. */
+export function isSeedAvailable(state: CozyProgressState, herbId: HerbId): boolean {
+  return state.herbCountsById[herbId] > 0;
+}
+
+export function seedPrice(herbId: HerbId): number {
+  return Math.max(GARDEN_MIN_SEED_PRICE, HERB_DATA[herbId].sellPrice - GARDEN_SEED_DISCOUNT);
+}
+
+export function buySeed(state: CozyProgressState, herbId: HerbId): { next: CozyProgressState; purchased: boolean } {
+  const price = seedPrice(herbId);
+  if (!isSeedAvailable(state, herbId) || state.coins < price) return { next: state, purchased: false };
+  return {
+    next: { ...state, coins: state.coins - price, seeds: { ...state.seeds, [herbId]: state.seeds[herbId] + 1 } },
+    purchased: true,
+  };
+}
+
+export function plantSeed(
+  state: CozyProgressState,
+  plot: number,
+  herbId: HerbId,
+): { next: CozyProgressState; planted: boolean } {
+  if (!Number.isInteger(plot) || plot < 0 || plot >= state.garden.length) return { next: state, planted: false };
+  if (state.garden[plot] !== null || state.seeds[herbId] < 1) return { next: state, planted: false };
+  const garden = [...state.garden];
+  garden[plot] = { herb: herbId, growth: 0 };
+  return {
+    next: { ...state, garden, seeds: { ...state.seeds, [herbId]: state.seeds[herbId] - 1 } },
+    planted: true,
+  };
+}
+
+/** Picks every fully grown plant. Each gives GARDEN_HARVEST_YIELD herbs. */
+export function harvestGarden(state: CozyProgressState): {
+  next: CozyProgressState;
+  harvested: Partial<Record<HerbId, number>>;
+  count: number;
+} {
+  let next = state;
+  const harvested: Partial<Record<HerbId, number>> = {};
+  let count = 0;
+  const garden = [...state.garden];
+  garden.forEach((plot, i) => {
+    if (!plot || plot.growth < 1) return;
+    next = gatherHerb(next, plot.herb, GARDEN_HARVEST_YIELD);
+    harvested[plot.herb] = (harvested[plot.herb] ?? 0) + GARDEN_HARVEST_YIELD;
+    garden[i] = null;
+    count++;
+  });
+  if (count === 0) return { next: state, harvested, count };
+  return { next: { ...next, garden, gardenHarvests: state.gardenHarvests + count }, harvested, count };
+}
+
+export function readyPlotCount(state: CozyProgressState): number {
+  return state.garden.filter((p) => p !== null && p.growth >= 1).length;
+}
+
+/** Real minutes left for a plot at normal speed in clear weather (rounded up). */
+export function plotMinutesLeft(plot: GardenPlot, minutesPerRealSecond: number): number {
+  if (plot.growth >= 1 || minutesPerRealSecond <= 0) return 0;
+  return Math.ceil(((1 - plot.growth) * GARDEN_GROW_MINUTES) / minutesPerRealSecond / 60);
+}
+
+// ---------------------------------------------------------------------------
+// Album: what the player has found so far
+// ---------------------------------------------------------------------------
+
+export function albumProgress(state: CozyProgressState): {
+  herbs: { found: number; total: number };
+  teas: { found: number; total: number };
+  visitors: { found: number; total: number };
+  found: number;
+  total: number;
+} {
+  const herbs = { found: HERB_IDS.filter((h) => state.herbCountsById[h] > 0).length, total: HERB_IDS.length };
+  const teas = { found: state.brewedTeas.length, total: TEA_RECIPES.length };
+  const visitors = { found: VISITOR_IDS.filter((v) => state.visitorVisits[v] > 0).length, total: VISITOR_IDS.length };
+  return {
+    herbs,
+    teas,
+    visitors,
+    found: herbs.found + teas.found + visitors.found,
+    total: herbs.total + teas.total + visitors.total,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Save / load
 // ---------------------------------------------------------------------------
 
@@ -481,7 +605,7 @@ export function serveVisitor(state: CozyProgressState): {
 export const SAVE_KEY = 'kettlehollow-save-v1';
 
 /** Bump when CozyProgressState changes shape, and handle the old shape in migrateSave. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export interface SaveFile {
   version: number;
@@ -528,6 +652,25 @@ function visitRecord(v: unknown, fallback: Record<VisitorId, number>): Record<Vi
   return out;
 }
 
+function clockValue(v: unknown, fallback: GameClock): GameClock {
+  if (!isObject(v)) return fallback;
+  const day = v.day;
+  const minute = v.minute;
+  if (typeof day !== 'number' || !Number.isInteger(day) || day < 0) return fallback;
+  if (typeof minute !== 'number' || !Number.isFinite(minute) || minute < 0 || minute >= MINUTES_PER_DAY) return fallback;
+  return { day, minute };
+}
+
+function gardenValue(v: unknown, fallback: (GardenPlot | null)[]): (GardenPlot | null)[] {
+  if (!Array.isArray(v)) return fallback;
+  return fallback.map((_, i) => {
+    const p = v[i];
+    if (!isObject(p) || typeof p.herb !== 'string' || !HERB_IDS.includes(p.herb as HerbId)) return null;
+    const growth = typeof p.growth === 'number' && Number.isFinite(p.growth) ? Math.min(1, Math.max(0, p.growth)) : 0;
+    return { herb: p.herb as HerbId, growth };
+  });
+}
+
 function visitorRequest(v: unknown): VisitorRequest | null {
   if (!isObject(v)) return null;
   const id = v.id;
@@ -548,6 +691,8 @@ function visitorRequest(v: unknown): VisitorRequest | null {
  * - v2: same wrapper; adds bloomShown, artifactVariants, visitor,
  *   visitorVisits, visitorsServed and 8 decor spots (Phase 2). Missing
  *   fields simply start fresh; restReady is dropped.
+ * - v3: adds clock, seeds, garden and gardenHarvests (Phase 3). Older saves
+ *   start on the first summer afternoon with an empty garden.
  */
 export function migrateSave(raw: unknown): CozyProgressState {
   const fresh = createInitialProgress();
@@ -589,6 +734,10 @@ export function migrateSave(raw: unknown): CozyProgressState {
     visitor: visitorRequest(s.visitor),
     visitorVisits: visitRecord(s.visitorVisits, fresh.visitorVisits),
     visitorsServed: num(s.visitorsServed, fresh.visitorsServed),
+    clock: clockValue(s.clock, fresh.clock),
+    seeds: herbRecord(s.seeds, fresh.seeds),
+    garden: gardenValue(s.garden, fresh.garden),
+    gardenHarvests: Math.floor(num(s.gardenHarvests, fresh.gardenHarvests)),
   };
 }
 
@@ -632,5 +781,7 @@ export function clearProgress(): void {
 
 /** True when nothing has happened yet, so starting over would lose nothing. */
 export function isFreshProgress(state: CozyProgressState): boolean {
-  return JSON.stringify(state) === JSON.stringify(createInitialProgress());
+  // The clock runs on its own, so time passing alone does not count as progress.
+  const fresh = createInitialProgress();
+  return JSON.stringify({ ...state, clock: fresh.clock }) === JSON.stringify(fresh);
 }

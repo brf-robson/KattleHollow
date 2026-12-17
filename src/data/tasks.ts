@@ -8,6 +8,7 @@ import type { HerbId } from '../game/types';
  * - secretTeas: secret teas discovered
  * - slotsFilled: decor spots with something in them
  * - visitorsServed: cups served to visitors
+ * - gardenHarvests: grown plants picked from the garden bed
  */
 export type TaskGoal =
   | { kind: 'totalGathered' }
@@ -15,7 +16,8 @@ export type TaskGoal =
   | { kind: 'teasBrewed' }
   | { kind: 'secretTeas' }
   | { kind: 'slotsFilled' }
-  | { kind: 'visitorsServed' };
+  | { kind: 'visitorsServed' }
+  | { kind: 'gardenHarvests' };
 
 export interface TaskData {
   goal: TaskGoal;
@@ -41,4 +43,6 @@ export const TASK_DATA = {
   good_neighbor: { goal: { kind: 'visitorsServed' }, target: 5, rewardCoins: 60 },
   tea_collector: { goal: { kind: 'teasBrewed' }, target: 7, rewardCoins: 80 },
   hollow_in_bloom: { goal: { kind: 'slotsFilled' }, target: 10, rewardCoins: 90 },
+  night_forager: { goal: { kind: 'herbGathered', herb: 'jasmine' }, target: 3, rewardCoins: 40 },
+  green_thumb: { goal: { kind: 'gardenHarvests' }, target: 3, rewardCoins: 50 },
 } as const satisfies Record<string, TaskData>;

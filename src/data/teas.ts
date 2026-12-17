@@ -46,6 +46,12 @@ export const TEA_DATA = {
     cupColor: '#D9A35B',
     secret: false,
   },
+  midnight_jasmine: {
+    ingredients: { jasmine: 2, chamomile: 1 },
+    unlocksDecor: 'star_lantern',
+    cupColor: '#E9DFB4',
+    secret: false,
+  },
   moonlit_bloom: {
     ingredients: { lavender: 1, hibiscus: 1, lemongrass: 1 },
     unlocksDecor: 'moon_lamp',
