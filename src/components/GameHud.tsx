@@ -49,6 +49,8 @@ interface GameHudProps {
   onInteract: () => void;
   /** On-screen controls are showing: touch wording, room for the stick. */
   touchMode: boolean;
+  /** A game controller is in use: show its buttons instead of keys. */
+  padMode?: boolean;
   /** Fullscreen is not available here: show how to get it instead. */
   onFullscreenUnavailable: () => void;
 }
@@ -73,6 +75,7 @@ export function GameHud({
   onStandUp,
   onInteract,
   touchMode,
+  padMode = false,
   onFullscreenUnavailable,
 }: GameHudProps) {
   const { t } = useI18n();
@@ -107,7 +110,7 @@ export function GameHud({
         {t.tutorial.label}
       </span>
       <span className="min-w-0 flex-1 text-xs leading-relaxed text-[#fff3e2] short:text-[11px] short:leading-snug max-sm:text-[11px] max-sm:leading-snug">
-        {(touchMode ? t.tutorial.stepsTouch : t.tutorial.steps)[tutorialStep]}
+        {(padMode ? t.tutorial.stepsPad : touchMode ? t.tutorial.stepsTouch : t.tutorial.steps)[tutorialStep]}
       </span>
       <button
         type="button"
@@ -294,10 +297,14 @@ export function GameHud({
             className="rounded-lg border border-[#e6a845]/55 bg-[#221914]/92 px-5 py-2.5 text-xs font-semibold text-[#ffdf9e] shadow-lg transition-colors hover:bg-[#32251d]"
           >
             {relaxSpot === 'campfire'
-              ? touchMode
+              ? padMode
+                ? t.hud.relaxingFirePad
+                : touchMode
                 ? t.hud.relaxingFireTouch
                 : t.hud.relaxingFire
-              : touchMode
+              : padMode
+                ? t.hud.restingWindowPad
+                : touchMode
                 ? t.hud.restingWindowTouch
                 : t.hud.restingWindow}
           </button>
@@ -312,10 +319,19 @@ export function GameHud({
             onClick={onInteract}
             className="flex items-center gap-2.5 rounded-lg border border-[#e6a845]/60 bg-[#221914]/92 px-4 py-2.5 text-left text-xs font-semibold text-[#fff3e2] shadow-lg transition-colors hover:bg-[#32251d]"
           >
-            {!touchMode && (
-              <span className="rounded bg-[#e6a845] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#1a110b]">
-                E
+            {padMode ? (
+              <span
+                aria-hidden="true"
+                className="flex h-5 w-5 items-center justify-center rounded-full bg-[#5fae5a] font-mono text-[11px] font-bold text-[#10200f]"
+              >
+                A
               </span>
+            ) : (
+              !touchMode && (
+                <span className="rounded bg-[#e6a845] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#1a110b]">
+                  E
+                </span>
+              )
             )}
             <span>{t.prompts.actions[activePrompt.action]}</span>
             <span className="text-[#cbb8a3]">· {promptTitle}</span>

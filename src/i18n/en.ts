@@ -333,6 +333,8 @@ export const en = {
     restingWindow: 'Resting on Window Bench · Press Esc or Click to Stand',
     relaxingFireTouch: 'Relaxing by the Campfire · Tap to Stand',
     restingWindowTouch: 'Resting on Window Bench · Tap to Stand',
+    relaxingFirePad: 'Relaxing by the Campfire · Press B to Stand',
+    restingWindowPad: 'Resting on Window Bench · Press B to Stand',
     photoMode: 'Photo mode (C)',
   },
 
@@ -379,6 +381,17 @@ export const en = {
       rain: 'Rain waters the garden bed, so your seedlings grow faster while it falls.',
       garden: 'Buy seeds in the Seeds tab of the market (B), then plant them in the garden bed by the campfire.',
       photo: 'Press C for photo mode: hide the HUD, move the camera freely, pick the hour and save a picture.',
+    },
+    stepsPad: {
+      gather: 'Walk up to a glowing herb with the left stick and press A to gather it.',
+      brew: 'Gather a few herbs, then press A at the copper kettle on the cabin porch to brew tea.',
+      journal: 'Press RB to open your journal and claim coins for finished tasks.',
+      place: 'Walk to a stone pedestal or the porch and press A to place an artifact.',
+      store: 'Visit the market stall (or press LB) to sell herbs and buy new decorations.',
+      night: 'Night has fallen. Night jasmine only blooms now: look for pale star-shaped flowers around the hollow.',
+      rain: 'Rain waters the garden bed, so your seedlings grow faster while it falls.',
+      garden: 'Buy seeds in the Seeds tab of the market (LB), then plant them in the garden bed by the campfire.',
+      photo: 'Press Y for photo mode: move the camera freely, pick the hour and press A to save a picture.',
     },
     stepsTouch: {
       gather: 'Use the stick on the left to walk up to a glowing herb, then tap the hand button to gather it.',
@@ -494,6 +507,18 @@ export const en = {
     touchControls: 'Touch controls',
     touchControlsHint: 'On-screen stick and buttons. Auto shows them when you play with your fingers.',
     touchOptions: { auto: 'Auto', on: 'On', off: 'Off' },
+    gamepad: 'Game controller',
+    gamepadHint: 'Plug in or pair a controller and press any button. Left stick walks, right stick looks, A interacts, X hops, LB store, RB journal, Y photo, Start pauses. In menus the d-pad moves and A selects, B goes back.',
+    gamepadConnected: 'Connected',
+    gamepadNone: 'None found',
+    saveSection: 'Your save',
+    saveHint: 'Keep a copy of your progress in a file, or load one on another device or browser.',
+    exportSave: 'Export save',
+    importSave: 'Import save',
+    installApp: 'Install app',
+    installHint: 'Install KattleHollow as an app: it opens in its own window and plays without internet after the first visit.',
+    installIos: 'On iPhone or iPad: tap Share in Safari, then "Add to Home Screen".',
+    installed: 'Installed as an app',
     on: 'On',
     off: 'Off',
     language: 'Language',
@@ -583,6 +608,7 @@ export const en = {
     character: 'Character',
     hint: 'Drag to turn · wheel to zoom · WASD to move · Esc to leave',
     hintTouch: 'Drag to turn · pinch to zoom · stick to move',
+    hintPad: 'Right stick to turn · triggers to zoom · left stick to move · A takes the photo · B to leave',
   },
 
   milestone: {
@@ -601,6 +627,13 @@ export const en = {
     newAfternoon: 'New Afternoon',
   },
 
+  confirmImport: {
+    title: 'Load this save?',
+    message: (teas: number, coins: number) =>
+      `The file has ${teas} teas and ${coins} coins. It replaces the game you have now. Export first if you want to keep it.`,
+    confirm: 'Replace and load',
+  },
+
   confirmNewGame: {
     title: 'Start a new game?',
     message:
@@ -609,6 +642,11 @@ export const en = {
   },
 
   toasts: {
+    saveExported: 'Save exported to a file.',
+    saveImported: 'Save loaded. Welcome back to the hollow!',
+    saveImportFailed: 'That file is not a KattleHollow save.',
+    offlineReady: 'Ready to play offline.',
+    gamepadConnected: 'Controller connected. Press A to interact.',
     fullscreenUnavailable:
       'No full screen here. On iPhone: Share → Add to Home Screen.',
     gathered: (herb: string) => `Gathered ${herb}`,

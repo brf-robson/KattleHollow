@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Download, Gamepad2, MonitorDown, Upload } from 'lucide-react';
 import type {
   DrawDistancePreset,
   GraphicsSettings,
@@ -12,6 +13,7 @@ import { HERB_DEFINITIONS, TEA_RECIPES } from '../game/cozyLoop';
 import { HerbIcon } from './GameIcons';
 import { DICTIONARIES, LANGUAGES, useI18n } from '../i18n';
 import { useModalFocus } from '../hooks/useModalFocus';
+import { canPromptInstall, isIos, isStandalone, onInstallAvailabilityChange, promptInstall } from '../game/pwa';
 
 interface SettingsModalProps {
   mode: 'pause' | 'title_settings';
@@ -24,6 +26,12 @@ interface SettingsModalProps {
   onReturnTitle: () => void;
   /** Only in the pause menu. */
   onPhotoMode?: () => void;
+  /** Download the current save as a file. */
+  onExportSave: () => void;
+  /** A file the player picked to load. */
+  onImportSave: (file: File) => void;
+  /** A game controller is connected. */
+  padConnected: boolean;
 }
 
 export function SettingsModal({
@@ -36,8 +44,16 @@ export function SettingsModal({
   onRestart,
   onReturnTitle,
   onPhotoMode,
+  onExportSave,
+  onImportSave,
+  padConnected,
 }: SettingsModalProps) {
   const { t, lang, setLang } = useI18n();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [canInstall, setCanInstall] = useState(canPromptInstall);
+  useEffect(() => onInstallAvailabilityChange(() => setCanInstall(canPromptInstall())), []);
+  const installed = isStandalone();
+  const showInstall = installed || canInstall || isIos();
   const dialogRef = useModalFocus();
   const [tab, setTab] = useState<'graphics' | 'controls' | 'guide'>('graphics');
 
@@ -285,6 +301,71 @@ export function SettingsModal({
                   {graphics.postProcessing ? t.settings.enabled : t.settings.disabled}
                 </button>
               </div>
+
+              {/* Save file: export and import */}
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[#8e6e53]/20 pt-4">
+                <div className="min-w-[10rem] flex-1">
+                  <div className="text-sm font-medium text-[#f7efe4]">{t.settings.saveSection}</div>
+                  <div className="text-xs text-[#b7a38f]">{t.settings.saveHint}</div>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="export-save"
+                    onClick={onExportSave}
+                    className="flex items-center gap-1.5 rounded-lg border border-[#8e6e53]/40 bg-[#19120e] px-3 py-1.5 text-xs font-medium text-[#e7d6c3] transition-colors hover:border-[#c97448]"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t.settings.exportSave}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="import-save"
+                    onClick={() => fileRef.current?.click()}
+                    className="flex items-center gap-1.5 rounded-lg border border-[#8e6e53]/40 bg-[#19120e] px-3 py-1.5 text-xs font-medium text-[#e7d6c3] transition-colors hover:border-[#c97448]"
+                  >
+                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t.settings.importSave}
+                  </button>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept="application/json,.json"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    data-testid="import-save-input"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (file) onImportSave(file);
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Install as an app (PWA) */}
+              {showInstall && (
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                  <div className="min-w-[10rem] flex-1">
+                    <div className="text-sm font-medium text-[#f7efe4]">{t.settings.installApp}</div>
+                    <div className="text-xs text-[#b7a38f]">
+                      {installed ? t.settings.installed : canInstall ? t.settings.installHint : t.settings.installIos}
+                    </div>
+                  </div>
+                  {canInstall && !installed && (
+                    <button
+                      type="button"
+                      data-testid="install-app"
+                      onClick={() => void promptInstall()}
+                      className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#e6a845] px-3 py-1.5 text-xs font-semibold text-[#1a110b] transition-colors hover:bg-[#f2ba5e]"
+                    >
+                      <MonitorDown className="h-3.5 w-3.5" aria-hidden="true" />
+                      {t.settings.installApp}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           ) : tab === 'controls' ? (
             <div className="space-y-5">
@@ -370,6 +451,25 @@ export function SettingsModal({
                   </div>
                 </div>
                 <p className="text-xs text-[#b7a38f]">{t.settings.touchControlsHint}</p>
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="flex items-center gap-2 text-sm font-medium text-[#e7d6c3]">
+                    <Gamepad2 className="h-4 w-4" aria-hidden="true" />
+                    {t.settings.gamepad}
+                  </span>
+                  <span
+                    data-testid="gamepad-status"
+                    className={`rounded-lg border px-3 py-1 text-xs font-medium ${
+                      padConnected
+                        ? 'border-[#e6a845] bg-[#e6a845]/20 text-[#ffdf9e]'
+                        : 'border-[#8e6e53]/35 bg-[#1b1410] text-[#cbb8a3]'
+                    }`}
+                  >
+                    {padConnected ? t.settings.gamepadConnected : t.settings.gamepadNone}
+                  </span>
+                </div>
+                <p className="text-xs text-[#b7a38f]">{t.settings.gamepadHint}</p>
               </div>
               <div className="space-y-1.5" role="group" aria-labelledby="time-flow-label">
                 <div className="flex flex-wrap items-center justify-between gap-3">

@@ -3,7 +3,12 @@ import { useEffect, useRef, type RefObject } from 'react';
 /** Open dialogs, innermost last: only the top one traps Tab. */
 const stack: HTMLElement[] = [];
 
-const FOCUSABLE =
+/** The dialog on top, if any is open (the gamepad moves focus inside it). */
+export function topModal(): HTMLElement | null {
+  return stack.length > 0 ? stack[stack.length - 1] : null;
+}
+
+export const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**

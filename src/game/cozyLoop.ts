@@ -746,6 +746,48 @@ export function serializeSave(state: CozyProgressState): string {
   return JSON.stringify(file);
 }
 
+/** Marks an exported file, so import can tell a save from any other JSON. */
+export const SAVE_FILE_TAG = 'kattlehollow-save';
+
+/** Text of an exported save file: the stored format plus a tag and the export time. */
+export function exportSaveFile(state: CozyProgressState, now: Date = new Date()): string {
+  return JSON.stringify(
+    { game: SAVE_FILE_TAG, version: SAVE_VERSION, exportedAt: now.toISOString(), state },
+    null,
+    2,
+  );
+}
+
+/** File name for an export, e.g. kattlehollow-save-2027-01-10.json */
+export function saveFileName(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `kattlehollow-save-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
+}
+
+const SAVE_FIELDS = ['coins', 'herbs', 'brewedTeas', 'ownedArtifacts', 'placedArtifacts'];
+
+/**
+ * Reads an imported file. Accepts an exported file, or the raw text of any
+ * stored save (v0 bare object, v1, v2, v3), and runs it through migrateSave.
+ * Returns null when the text is not a KattleHollow save at all.
+ */
+export function parseSaveFile(text: string): CozyProgressState | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isObject(raw)) return null;
+  if (typeof raw.game === 'string' && raw.game !== SAVE_FILE_TAG) return null;
+  if (typeof raw.version === 'number' && raw.version > SAVE_VERSION) return null;
+  const state = typeof raw.version === 'number' && isObject(raw.state) ? raw.state : raw;
+  // A save has at least a couple of the core fields; anything else is some other file.
+  const known = SAVE_FIELDS.filter((k) => k in state).length;
+  if (known < 2) return null;
+  return migrateSave(raw);
+}
+
 export function hasSavedProgress(): boolean {
   try {
     return localStorage.getItem(SAVE_KEY) !== null;

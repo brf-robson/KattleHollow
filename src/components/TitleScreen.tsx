@@ -18,6 +18,8 @@ interface TitleScreenProps {
   onOpenSettings: () => void;
   /** Show the touch gestures instead of the keyboard keys. */
   touchMode: boolean;
+  /** Show game controller buttons. */
+  padMode?: boolean;
 }
 
 const LANGUAGE_SHORT: Record<string, string> = { en: 'EN', 'pt-BR': 'PT' };
@@ -39,6 +41,7 @@ export function TitleScreen({
   onNewGame,
   onOpenSettings,
   touchMode,
+  padMode = false,
 }: TitleScreenProps) {
   const { t, lang, setLang } = useI18n();
   const primaryRef = useRef<HTMLButtonElement>(null);
@@ -55,7 +58,18 @@ export function TitleScreen({
 
   const c = t.title.controls;
   const tc = t.title.touchControls;
-  const controls: [string[], string][] = touchMode
+  const controls: [string[], string][] = padMode
+    ? [
+        [['L'], c.move],
+        [['R'], c.look],
+        [['X'], c.hop],
+        [['A'], c.interact],
+        [['LB'], c.store],
+        [['RB'], c.journal],
+        [['Y'], c.photo],
+        [['Start'], c.pause],
+      ]
+    : touchMode
     ? [
         [[tc.stick], c.move],
         [[tc.drag], c.look],
