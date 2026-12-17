@@ -9,12 +9,16 @@ export interface PlayerPreferences {
   ambienceVolume: number;
   /** 0..1, footsteps, chimes, brewing, coins */
   effectsVolume: number;
+  /** 0..1, the gentle generative music */
+  musicVolume: number;
   /** Multiplier on mouse-drag camera speed, 0.25..2 */
   cameraSensitivity: number;
   invertCameraX: boolean;
   invertCameraY: boolean;
   /** Player chose to hide the beginner tips. */
   tutorialHidden: boolean;
+  /** Photo mode was opened once (its tip is no longer needed). */
+  photoTried: boolean;
   /** Small FPS / draw-call counter in the corner. */
   showFps: boolean;
   /** On-screen joystick and buttons: auto shows them on touch screens. */
@@ -27,10 +31,12 @@ export const DEFAULT_PREFERENCES: PlayerPreferences = {
   masterVolume: 0.8,
   ambienceVolume: 0.8,
   effectsVolume: 0.8,
+  musicVolume: 0.55,
   cameraSensitivity: 1,
   invertCameraX: false,
   invertCameraY: false,
   tutorialHidden: false,
+  photoTried: false,
   showFps: false,
   touchControls: 'auto',
   timeFlow: 'normal',
@@ -54,10 +60,12 @@ export function sanitizePreferences(raw: unknown): PlayerPreferences {
     masterVolume: clamp(r.masterVolume, 0, 1, d.masterVolume),
     ambienceVolume: clamp(r.ambienceVolume, 0, 1, d.ambienceVolume),
     effectsVolume: clamp(r.effectsVolume, 0, 1, d.effectsVolume),
+    musicVolume: clamp(r.musicVolume, 0, 1, d.musicVolume),
     cameraSensitivity: clamp(r.cameraSensitivity, SENSITIVITY_MIN, SENSITIVITY_MAX, d.cameraSensitivity),
     invertCameraX: bool(r.invertCameraX, d.invertCameraX),
     invertCameraY: bool(r.invertCameraY, d.invertCameraY),
     tutorialHidden: bool(r.tutorialHidden, d.tutorialHidden),
+    photoTried: bool(r.photoTried, d.photoTried),
     showFps: bool(r.showFps, d.showFps),
     touchControls:
       r.touchControls === 'on' || r.touchControls === 'off' || r.touchControls === 'auto'

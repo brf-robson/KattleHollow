@@ -840,6 +840,7 @@ export function GameCanvas({
       const diff = ((targetMinute - displayMinute + 2160) % 1440) - 720;
       displayMinute = (displayMinute + diff * (1 - Math.exp(-dt * 2.5)) + 1440) % 1440;
       sampleLighting(displayMinute, light);
+      const nightness = light.stars;
 
       // Weather fades in over a few seconds, except on the very first frame.
       const ease = seasonSnapped ? 1 - Math.exp(-dt * 0.45) : 1;
@@ -921,6 +922,14 @@ export function GameCanvas({
       }
       if (insideCabin) amount = 0;
       precipitation.update(elapsedSec, camera, kind, amount, activeEffConfig.pixelRatio);
+      audioRef.current.setSoundscape({
+        rain: weatherMix.rain,
+        snow: weatherMix.snow,
+        night: nightness,
+        season,
+        indoors: insideCabin,
+        onTitle,
+      });
     }
 
     function updateAmbientScene(dt: number, elapsedSec: number) {

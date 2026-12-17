@@ -295,6 +295,13 @@ export function SettingsModal({
                 onChange={(v) => updatePref('masterVolume', v)}
               />
               <VolumeRow
+                id="volume-music"
+                label={t.settings.musicVolume}
+                hint={t.settings.musicHint}
+                value={preferences.musicVolume}
+                onChange={(v) => updatePref('musicVolume', v)}
+              />
+              <VolumeRow
                 id="volume-ambience"
                 label={t.settings.ambienceVolume}
                 hint={t.settings.ambienceHint}
