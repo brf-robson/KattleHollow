@@ -12,6 +12,7 @@ import type {
   VisitorId,
 } from './game/types';
 import { autoGraphics, loadGraphics, saveGraphics } from './game/graphics';
+import { escapeFreesMouse, isMouseCaptured, releaseMouse } from './game/pointerCapture';
 import type { QualityTier } from './game/autoQuality';
 import {
   TEA_RECIPES,
@@ -212,6 +213,21 @@ export default function App() {
     setPhoto((p) => ({ ...p, active: false, minuteOverride: null }));
   }, []);
 
+  // Mouse capture: a short hint until the first capture, then a brief "Esc frees it" each time.
+  const [mouseCaptured, setMouseCaptured] = useState(false);
+  const [mouseEverCaptured, setMouseEverCaptured] = useState(false);
+  const [releaseHintVisible, setReleaseHintVisible] = useState(false);
+  const releaseHintTimer = useRef<number | undefined>(undefined);
+  const handleMouseCaptureChange = useCallback((captured: boolean) => {
+    setMouseCaptured(captured);
+    window.clearTimeout(releaseHintTimer.current);
+    setReleaseHintVisible(captured);
+    if (captured) {
+      setMouseEverCaptured(true);
+      releaseHintTimer.current = window.setTimeout(() => setReleaseHintVisible(false), 2600);
+    }
+  }, []);
+
   const handlePhotoCaptured = useCallback(
     (blob: Blob | null) => {
       if (!blob) {
@@ -265,6 +281,12 @@ export default function App() {
           e.preventDefault();
           startGame();
         }
+        return;
+      }
+
+      // The Esc that gives the mouse back only does that, it does not pause.
+      if (e.code === 'Escape' && escapeFreesMouse(isMouseCaptured())) {
+        releaseMouse();
         return;
       }
 
@@ -713,11 +735,12 @@ export default function App() {
       onOpenGarden: () => setGardenOpen(true),
       onHarvestGarden: handleHarvestGarden,
       onPhotoCaptured: handlePhotoCaptured,
+      onMouseCaptureChange: handleMouseCaptureChange,
       // Ignore a late change if the player picked a fixed preset meanwhile.
       onAutoQualityChange: (tier: QualityTier) =>
         setGraphics((current) => (current.presetName === 'auto' ? autoGraphics(tier) : current)),
     }),
-    [handleGatherHerb, handleToggleRelax, showToast, handleHarvestGarden, handlePhotoCaptured],
+    [handleGatherHerb, handleToggleRelax, showToast, handleHarvestGarden, handlePhotoCaptured, handleMouseCaptureChange],
   );
 
   const modalOpen =
@@ -735,6 +758,16 @@ export default function App() {
   const claimableTasks = getClaimableTaskCount(progress);
   const hasProgress = !isFreshProgress(progress);
   const touchMode = shouldShowTouchControls(preferences.touchControls, touchDetected);
+  const cameraHint: 'capture' | 'release' | null =
+    !preferences.mouseCapture || touchMode || padInUse || modalOpen || photo.active || phase !== 'playing'
+      ? null
+      : mouseCaptured
+        ? releaseHintVisible
+          ? 'release'
+          : null
+        : mouseEverCaptured
+          ? null
+          : 'capture';
 
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#1f1916]">
@@ -813,6 +846,7 @@ export default function App() {
           touchMode={touchMode}
           padMode={padInUse}
           onFullscreenUnavailable={() => showToast(t.toasts.fullscreenUnavailable, 7000)}
+          cameraHint={cameraHint}
         />
       )}
 

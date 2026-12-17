@@ -40,6 +40,14 @@ import {
 import { createVisitorMesh } from '../game/visitorModels';
 import type { VisitorId } from '../game/types';
 import { dragToCameraDelta, type PlayerPreferences } from '../game/preferences';
+import {
+  captureMouse,
+  isMouseCaptured,
+  lockedStep,
+  noteMouseReleased,
+  releaseMouse,
+  shouldCaptureMouse,
+} from '../game/pointerCapture';
 import { createProceduralTextures } from '../game/textures';
 import { createPlayerRig } from '../game/models';
 import { createArtifactMesh } from '../game/artifactModels';
@@ -71,6 +79,8 @@ export interface CanvasBridgeCallbacks {
   onHarvestGarden: () => void;
   /** Photo mode took a picture (null if the browser refused). */
   onPhotoCaptured: (photo: Blob | null) => void;
+  /** The mouse was captured for the camera (true) or freed again (false). */
+  onMouseCaptureChange: (captured: boolean) => void;
 }
 
 /** Photo mode: free camera around the character, HUD hidden by the app. */
@@ -158,6 +168,11 @@ export function GameCanvas({
   relaxSpotRef.current = relaxSpot;
   callbacksRef.current = callbacks;
   audioRef.current = audio;
+
+  // Menus, pause, photo mode or turning the option off give the cursor back.
+  useEffect(() => {
+    if (modalOpen || phase !== 'playing' || photo.active || !preferences.mouseCapture) releaseMouse();
+  }, [modalOpen, phase, photo.active, preferences.mouseCapture]);
 
   const syncArtifactsRef = useRef<(() => void) | null>(null);
   const syncVisitorRef = useRef<(() => void) | null>(null);
@@ -658,12 +673,39 @@ export function GameCanvas({
     const onPointerDown = (e: PointerEvent) => {
       if (phaseRef.current !== 'playing' || modalOpenRef.current) return;
       audioRef.current.unlockAndStartAmbience();
+      if (isMouseCaptured(renderer.domElement)) return;
+      if (
+        shouldCaptureMouse({
+          enabled: preferencesRef.current.mouseCapture,
+          pointerType: e.pointerType,
+          button: e.button,
+          playing: true,
+          modalOpen: false,
+          photoActive: photoRef.current.active,
+        })
+      ) {
+        captureMouse(renderer.domElement);
+        return;
+      }
       if (canvasPointers.size >= 2) return;
       canvasPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       pinchSpan = currentPinchSpan();
     };
 
+    const turnCamera = (dx: number, dy: number) => {
+      const delta = dragToCameraDelta(dx, dy, preferencesRef.current);
+      camYaw += delta.yaw;
+      const [minP, maxP] = photoRef.current.active ? PHOTO_PITCH : PLAY_PITCH;
+      camPitch = THREE.MathUtils.clamp(camPitch + delta.pitch, minP, maxP);
+    };
+
     const onPointerMove = (e: PointerEvent) => {
+      if (isMouseCaptured(renderer.domElement)) {
+        if (phaseRef.current !== 'playing' || modalOpenRef.current) return;
+        const step = lockedStep(e.movementX, e.movementY);
+        turnCamera(step.dx, step.dy);
+        return;
+      }
       // Only fingers that started on the canvas move the camera, so the joystick
       // thumb never turns it.
       const last = canvasPointers.get(e.pointerId);
@@ -681,10 +723,17 @@ export function GameCanvas({
       }
       // Fingers cover more pixels than a mouse for the same intent; soften them a little.
       const scale = e.pointerType === 'touch' ? 0.8 : 1;
-      const delta = dragToCameraDelta(dx * scale, dy * scale, preferencesRef.current);
-      camYaw += delta.yaw;
-      const [minP, maxP] = photoRef.current.active ? PHOTO_PITCH : PLAY_PITCH;
-      camPitch = THREE.MathUtils.clamp(camPitch + delta.pitch, minP, maxP);
+      turnCamera(dx * scale, dy * scale);
+    };
+
+    let mouseCaptured = false;
+    const onPointerLockChange = () => {
+      const now = isMouseCaptured(renderer.domElement);
+      if (now === mouseCaptured) return;
+      mouseCaptured = now;
+      if (!now) noteMouseReleased();
+      canvasPointers.clear();
+      callbacksRef.current.onMouseCaptureChange(now);
     };
 
     const onPointerUp = (e: PointerEvent) => {
@@ -716,6 +765,7 @@ export function GameCanvas({
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerUp);
     renderer.domElement.addEventListener('wheel', onWheel, { passive: true });
+    document.addEventListener('pointerlockchange', onPointerLockChange);
     window.addEventListener('resize', onResize);
 
     let currentPrompt: ActivePrompt | null = null;
@@ -1595,6 +1645,8 @@ export function GameCanvas({
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
       renderer.domElement.removeEventListener('wheel', onWheel);
+      document.removeEventListener('pointerlockchange', onPointerLockChange);
+      releaseMouse();
       window.removeEventListener('resize', onResize);
 
       particles.dispose();
