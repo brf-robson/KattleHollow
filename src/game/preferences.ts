@@ -11,10 +11,12 @@ export interface PlayerPreferences {
   effectsVolume: number;
   /** 0..1, the gentle generative music */
   musicVolume: number;
-  /** Multiplier on mouse-drag camera speed, 0.25..2 */
+  /** Multiplier on mouse camera speed, 0.25..2 */
   cameraSensitivity: number;
   invertCameraX: boolean;
   invertCameraY: boolean;
+  /** Mouse: a click on the game hides the cursor and the camera follows the mouse (Esc frees it). */
+  mouseCapture: boolean;
   /** Player chose to hide the beginner tips. */
   tutorialHidden: boolean;
   /** Photo mode was opened once (its tip is no longer needed). */
@@ -35,6 +37,7 @@ export const DEFAULT_PREFERENCES: PlayerPreferences = {
   cameraSensitivity: 1,
   invertCameraX: false,
   invertCameraY: false,
+  mouseCapture: true,
   tutorialHidden: false,
   photoTried: false,
   showFps: false,
@@ -64,6 +67,7 @@ export function sanitizePreferences(raw: unknown): PlayerPreferences {
     cameraSensitivity: clamp(r.cameraSensitivity, SENSITIVITY_MIN, SENSITIVITY_MAX, d.cameraSensitivity),
     invertCameraX: bool(r.invertCameraX, d.invertCameraX),
     invertCameraY: bool(r.invertCameraY, d.invertCameraY),
+    mouseCapture: bool(r.mouseCapture, d.mouseCapture),
     tutorialHidden: bool(r.tutorialHidden, d.tutorialHidden),
     photoTried: bool(r.photoTried, d.photoTried),
     showFps: bool(r.showFps, d.showFps),

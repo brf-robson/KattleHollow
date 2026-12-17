@@ -415,6 +415,14 @@ export function SettingsModal({
                 />
               </div>
               <SwitchRow
+                label={t.settings.mouseCapture}
+                hint={t.settings.mouseCaptureHelp}
+                checked={preferences.mouseCapture}
+                onLabel={t.settings.on}
+                offLabel={t.settings.off}
+                onChange={(v) => updatePref('mouseCapture', v)}
+              />
+              <SwitchRow
                 label={t.settings.invertX}
                 hint={t.settings.invertHint}
                 checked={preferences.invertCameraX}

@@ -53,6 +53,8 @@ interface GameHudProps {
   padMode?: boolean;
   /** Fullscreen is not available here: show how to get it instead. */
   onFullscreenUnavailable: () => void;
+  /** Mouse capture hint: how to capture, or how to let go right after capturing. */
+  cameraHint?: 'capture' | 'release' | null;
 }
 
 /** In-game overlay: satchel and coins, utility buttons, interaction prompt. */
@@ -77,6 +79,7 @@ export function GameHud({
   touchMode,
   padMode = false,
   onFullscreenUnavailable,
+  cameraHint = null,
 }: GameHudProps) {
   const { t } = useI18n();
   const fullscreen = useFullscreen();
@@ -287,6 +290,16 @@ export function GameHud({
           </button>
         </div>
       </div>
+
+      {cameraHint && (
+        <div
+          data-testid="mouse-capture-hint"
+          role="status"
+          className="absolute bottom-7 left-5 max-w-[calc(50%-8rem)] rounded-md bg-[#1a120d]/70 px-3 py-1.5 text-[11px] font-medium text-[#e7d6c3] shadow max-lg:bottom-20 max-lg:left-1/2 max-lg:max-w-[calc(100%-2rem)] max-lg:-translate-x-1/2"
+        >
+          {cameraHint === 'capture' ? t.hud.mouseCaptureHint : t.hud.mouseReleaseHint}
+        </div>
+      )}
 
       {/* Bottom-Center Contextual Interact Prompt or Relax Banner */}
       {relaxSpot && !modalOpen && (
