@@ -19,6 +19,39 @@ export function createArtifactMesh(
   const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x5c3e2b, roughness: 0.8, metalness: 0.05 });
   const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8d877d, roughness: 0.9, metalness: 0.04 });
 
+  if (artifactId === 'star_lantern') {
+    // A slim post with a hook, and a glass star that glows in the chosen colour
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.055, 1.15, 7), darkWoodMat);
+    post.position.y = 0.575;
+    post.castShadow = true;
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.08, 8), stoneMat);
+    foot.position.y = 0.04;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.035, 0.035), darkWoodMat);
+    arm.position.set(0.15, 1.12, 0);
+    const starMat = new THREE.MeshStandardMaterial({
+      color: accent,
+      emissive: accent,
+      emissiveIntensity: 1.5,
+      roughness: 0.25,
+    });
+    const star = new THREE.Group();
+    star.position.set(0.3, 0.9, 0);
+    for (let i = 0; i < 5; i++) {
+      const ray = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 4), starMat);
+      const a = (i / 5) * Math.PI * 2;
+      ray.position.set(Math.sin(a) * 0.07, Math.cos(a) * 0.07, 0);
+      ray.rotation.z = -a;
+      star.add(ray);
+    }
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), starMat);
+    core.scale.z = 0.6;
+    star.add(core);
+    const string = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.14, 4), darkWoodMat);
+    string.position.set(0.3, 1.05, 0);
+    g.add(foot, post, arm, string, star);
+    return g;
+  }
+
   if (artifactId === 'birch_stool') {
     const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.3, 0.07, 12), accentMat);
     seat.position.y = 0.42;

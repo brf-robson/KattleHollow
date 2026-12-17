@@ -1,4 +1,25 @@
-import { BookOpen, Coins, Maximize, Minimize, Pause, ShoppingBag, Volume2, VolumeX } from 'lucide-react';
+import {
+  BookOpen,
+  Camera,
+  CloudFog,
+  CloudRain,
+  Coins,
+  Flower2,
+  Leaf,
+  Maximize,
+  Minimize,
+  Moon,
+  Pause,
+  ShoppingBag,
+  Snowflake,
+  Sun,
+  Sunrise,
+  Sunset,
+  TreePine,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { clockParts, dayOfSeason, periodOfMinute, seasonOfDay, weatherAt } from '../game/worldTime';
 import { isStandaloneDisplay, useFullscreen } from '../hooks/useFullscreen';
 import type { ActivePrompt, CozyProgressState, HerbId } from '../game/types';
 import type { Dictionary } from '../i18n/en';
@@ -23,6 +44,7 @@ interface GameHudProps {
   onOpenStore: () => void;
   onToggleMute: () => void;
   onPause: () => void;
+  onPhotoMode: () => void;
   onStandUp: () => void;
   onInteract: () => void;
   /** On-screen controls are showing: touch wording, room for the stick. */
@@ -47,6 +69,7 @@ export function GameHud({
   onOpenStore,
   onToggleMute,
   onPause,
+  onPhotoMode,
   onStandUp,
   onInteract,
   touchMode,
@@ -58,6 +81,20 @@ export function GameHud({
   const showFullscreen = fullscreen.supported || !isStandaloneDisplay();
   const promptTitle = activePrompt ? describePromptTarget(activePrompt, t) : '';
   const goal = MILESTONES[currentMilestone(progress)];
+  const { clock } = progress;
+  const season = seasonOfDay(clock.day);
+  const weather = weatherAt(clock);
+  const period = periodOfMinute(clock.minute);
+  const { hours, minutes } = clockParts(clock.minute);
+  const SeasonIcon = { summer: Sun, autumn: Leaf, winter: TreePine, spring: Flower2 }[season];
+  const SkyIcon =
+    weather === 'rain'
+      ? CloudRain
+      : weather === 'fog'
+        ? CloudFog
+        : weather === 'snow'
+          ? Snowflake
+          : { dawn: Sunrise, day: Sun, dusk: Sunset, night: Moon }[period];
   const iconButton =
     'flex h-10 w-10 short:h-8 short:w-8 items-center justify-center rounded-lg border border-[#8e6e53]/40 bg-[#221914]/88 text-[#f7efe4] transition-colors hover:bg-[#32251d]';
   const tip = tutorialStep && !modalOpen && (
@@ -94,7 +131,17 @@ export function GameHud({
         {/* Left column: satchel, coins and goal, then toast (and the tip on smaller screens) */}
         <div className="flex min-w-0 max-w-full flex-1 flex-col items-start gap-2 short:gap-1.5">
           <div className="max-w-full rounded-lg border border-[#8e6e53]/40 bg-[#221914]/88 px-3 py-2 shadow-md sm:px-4 sm:py-2.5 short:px-2.5 short:py-1.5">
-            <div className="grid grid-cols-4 gap-x-3 gap-y-1 sm:flex sm:flex-wrap sm:items-center sm:gap-4 short:gap-2.5">
+            <div
+              data-testid="hud-clock"
+              className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-[#ffe6be] short:mb-0.5 short:text-[10px]"
+            >
+              <SeasonIcon className="h-3.5 w-3.5 shrink-0 text-[#e6a845] short:h-3 short:w-3" aria-hidden="true" />
+              <span className="tabular-nums">
+                {t.time.clock(t.seasons[season], dayOfSeason(clock.day), t.time.format(hours, minutes))}
+              </span>
+              <SkyIcon className="h-3.5 w-3.5 shrink-0 text-[#cbb8a3] short:h-3 short:w-3" aria-label={t.weather[weather]} />
+            </div>
+            <div className="grid grid-cols-5 gap-x-3 gap-y-1 sm:flex sm:flex-wrap sm:items-center sm:gap-4 short:gap-2.5">
               {(Object.keys(HERB_DEFINITIONS) as HerbId[]).map((herbId) => (
                 <div key={herbId} className="flex items-center gap-1.5" title={t.herbs[herbId].name}>
                   <HerbIcon herbId={herbId} className="h-4 w-4 shrink-0 short:h-3 short:w-3" />
@@ -178,6 +225,20 @@ export function GameHud({
             className={iconButton}
           >
             <ShoppingBag className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            data-testid="photo-mode-btn"
+            aria-label={t.hud.photoMode}
+            title={t.hud.photoMode}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onPhotoMode();
+            }}
+            className={iconButton}
+          >
+            <Camera className="h-4 w-4" />
           </button>
           <button
             type="button"
@@ -286,5 +347,7 @@ export function describePromptTarget(prompt: ActivePrompt, t: Dictionary): strin
       return prompt.visitorId ? t.visitors[prompt.visitorId].name : '';
     case 'grove_gate':
       return t.prompts.brambles;
+    case 'garden':
+      return t.prompts.garden;
   }
 }

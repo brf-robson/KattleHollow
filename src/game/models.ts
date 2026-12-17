@@ -134,6 +134,8 @@ export function createPlayerRig(textures: ProceduralTextureSet): PlayerRig {
 export interface CabinResult {
   group: THREE.Group;
   porchLight: THREE.PointLight;
+  /** Window and porch lantern glow; brightened at night. */
+  glowMat: THREE.MeshStandardMaterial;
   kettlePos: THREE.Vector3;
   windowBenchPos: THREE.Vector3;
   porchSlotPositions: Record<'porch_left' | 'porch_center' | 'porch_right', THREE.Vector3>;
@@ -499,6 +501,7 @@ export function createCabinGroup(textures: ProceduralTextureSet): CabinResult {
   return {
     group,
     porchLight,
+    glowMat: windowGlowMat,
     kettlePos: new THREE.Vector3(-2.4, 0.34, -3.65),
     windowBenchPos: new THREE.Vector3(4.55, 0, -8.3),
     porchSlotPositions: {
@@ -532,12 +535,14 @@ export function createHerbCluster(herbId: HerbId): THREE.Group {
               ? 0xb8c45a
               : herbId === 'ginger'
                 ? 0xd9a35b
-                : 0xd96b52;
+                : herbId === 'jasmine'
+                  ? 0xf6f1dc
+                  : 0xd96b52;
 
   const blossomMat = new THREE.MeshStandardMaterial({
     color: blossomColor,
     emissive: blossomColor,
-    emissiveIntensity: 0.18,
+    emissiveIntensity: herbId === 'jasmine' ? 0.55 : 0.18,
     roughness: 0.55,
     metalness: 0,
   });
@@ -617,6 +622,18 @@ export function createHerbCluster(herbId: HerbId): THREE.Group {
     stem.position.set(ox, h * 0.5, oz);
     g.add(stem);
 
+    if (herbId === 'jasmine') {
+      // A little five-pointed star of petals, glowing softly in the dark
+      for (let p = 0; p < 5; p++) {
+        const pa = (p / 5) * Math.PI * 2;
+        const petal = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.12, 4), blossomMat);
+        petal.position.set(ox + Math.cos(pa) * 0.055, h + 0.03, oz + Math.sin(pa) * 0.055);
+        petal.rotation.z = -Math.PI / 2;
+        petal.rotation.y = -pa;
+        g.add(petal);
+      }
+      continue;
+    }
     if (herbId === 'lavender') {
       const spike = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.22, 6), blossomMat);
       spike.position.set(ox, h + 0.08, oz);
@@ -809,7 +826,7 @@ export function createWishingWellGroup(textures: ProceduralTextureSet): THREE.Gr
 }
 
 /**
- * Raised Timber Garden Planter Bed (x = 6.2, z = 0.2) with blooming golden flowers.
+ * Raised Timber Garden Planter Bed (x = 6.2, z = 0.2). Its four plots are the player's garden.
  */
 export function createGardenBedGroup(textures: ProceduralTextureSet): THREE.Group {
   const group = new THREE.Group();
@@ -830,21 +847,7 @@ export function createGardenBedGroup(textures: ProceduralTextureSet): THREE.Grou
   soil.position.y = 0.35;
   group.add(frame, soil);
 
-  const stemMat = new THREE.MeshStandardMaterial({ color: 0x4f7842, roughness: 0.85 });
-  const petalColors = [0xf5c84c, 0xe87b54, 0xf5c84c, 0xa48bd1];
-  for (let i = 0; i < 4; i++) {
-    const fx = -0.52 + i * 0.35;
-    const fz = (i % 2 === 0 ? -0.18 : 0.18);
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.42, 6), stemMat);
-    stem.position.set(fx, 0.56, fz);
-    const head = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.11, 0),
-      new THREE.MeshStandardMaterial({ color: petalColors[i], roughness: 0.6 }),
-    );
-    head.position.set(fx, 0.78, fz);
-    group.add(stem, head);
-  }
-
+  // The plants in the bed are the player's garden (Phase 3), built in GameCanvas.
   return group;
 }
 

@@ -33,7 +33,17 @@ import {
   placeArtifact,
   recordRelaxMoment,
   sellHerb,
+  advanceWorld,
+  buySeed,
+  harvestGarden,
+  plantSeed,
 } from './game/cozyLoop';
+import { minutesPerRealSecond, seasonOfDay } from './game/worldTime';
+import { RELAX_TIME_MULTIPLIER } from './data/seasons';
+import { GardenModal } from './components/GardenModal';
+import { PhotoModeOverlay } from './components/PhotoModeOverlay';
+import type { PhotoModeState } from './components/GameCanvas';
+import type { StoreTab } from './components/StoreModal';
 import { CozyAudioEngine } from './game/audio';
 import { GameCanvas } from './components/GameCanvas';
 import { GameHud } from './components/GameHud';
@@ -65,12 +75,20 @@ export default function App() {
   useEffect(() => saveGraphics(graphics), [graphics]);
   const [preferences, setPreferences] = useState<PlayerPreferences>(loadPreferences);
   const touchDetected = useTouchDetected();
+  const touchDetectedRef = useRef(touchDetected);
+  touchDetectedRef.current = touchDetected;
   const [progress, setProgress] = useState<CozyProgressState>(loadProgress);
   useEffect(() => saveProgress(progress), [progress]);
   const [activePrompt, setActivePrompt] = useState<ActivePrompt | null>(null);
   const [kettleOpen, setKettleOpen] = useState(false);
   const [placementSlotModal, setPlacementSlotModal] = useState<PlacementSlotId | null>(null);
   const [storeOpen, setStoreOpen] = useState(false);
+  const [storeTab, setStoreTab] = useState<StoreTab>('buy');
+  const [gardenOpen, setGardenOpen] = useState(false);
+  const [photo, setPhoto] = useState<PhotoModeState>({ active: false, minuteOverride: null, hidePlayer: false });
+  const [photoUiHidden, setPhotoUiHidden] = useState(false);
+  const [photoFlash, setPhotoFlash] = useState(false);
+  const [photoCaptureSignal, setPhotoCaptureSignal] = useState(0);
   const [journalOpen, setJournalOpen] = useState(false);
   const [titleSettingsOpen, setTitleSettingsOpen] = useState(false);
   const [relaxSpot, setRelaxSpot] = useState<'campfire' | 'window' | null>(null);
@@ -137,6 +155,8 @@ export default function App() {
     setPlacementSlotModal(null);
     setStoreOpen(false);
     setJournalOpen(false);
+    setGardenOpen(false);
+    setPhoto((p) => ({ ...p, active: false, minuteOverride: null }));
     setRelaxSpot(null);
     document.body.dataset.state = 'playing';
     setPhase('playing');
@@ -154,6 +174,8 @@ export default function App() {
     setPlacementSlotModal(null);
     setStoreOpen(false);
     setJournalOpen(false);
+    setGardenOpen(false);
+    setPhoto((p) => ({ ...p, active: false, minuteOverride: null }));
     setRelaxSpot(null);
     setResetSignal((n) => n + 1);
     document.body.dataset.state = 'playing';
@@ -168,6 +190,55 @@ export default function App() {
 
   const toggleMute = useCallback(() => {
     setMuted(audioRef.current?.toggleMute() ?? false);
+  }, []);
+
+  const enterPhotoMode = useCallback(() => {
+    setRelaxSpot(null);
+    setPhotoUiHidden(false);
+    setPhoto((p) => ({ ...p, active: true, minuteOverride: null }));
+    setPhase('playing');
+  }, []);
+
+  const exitPhotoMode = useCallback(() => {
+    setPhoto((p) => ({ ...p, active: false, minuteOverride: null }));
+  }, []);
+
+  const handlePhotoCaptured = useCallback(
+    (blob: Blob | null) => {
+      if (!blob) {
+        showToast(tRef.current.toasts.photoFailed);
+        return;
+      }
+      const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+      const name = `kattlehollow-${stamp}.png`;
+      const file = new File([blob], name, { type: 'image/png' });
+      // On phones the share sheet is the way to keep a picture (iOS ignores downloads).
+      const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+      if (touchDetectedRef.current && nav.canShare?.({ files: [file] })) {
+        navigator.share({ files: [file] }).then(
+          () => showToast(tRef.current.toasts.photoReady),
+          () => undefined,
+        );
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      showToast(tRef.current.toasts.photoSaved);
+    },
+    [showToast],
+  );
+
+  const capturePhoto = useCallback(() => {
+    audioRef.current?.playPlaceDecor();
+    setPhotoFlash(true);
+    window.setTimeout(() => setPhotoFlash(false), 180);
+    setPhotoCaptureSignal((n) => n + 1);
   }, []);
 
   useEffect(() => {
@@ -193,7 +264,17 @@ export default function App() {
         return;
       }
 
-      if (phase === 'playing' && !kettleOpen && !placementSlotModal && !visitorOpen) {
+      if (photo.active) {
+        if (e.code === 'Escape' || e.code === 'KeyC') exitPhotoMode();
+        else if (e.code === 'KeyH') setPhotoUiHidden((h) => !h);
+        return;
+      }
+
+      if (phase === 'playing' && !kettleOpen && !placementSlotModal && !visitorOpen && !gardenOpen) {
+        if (e.code === 'KeyC' && !storeOpen && !journalOpen) {
+          enterPhotoMode();
+          return;
+        }
         if (e.code === 'KeyB') {
           setJournalOpen(false);
           setStoreOpen((open) => !open);
@@ -227,6 +308,10 @@ export default function App() {
           setJournalOpen(false);
           return;
         }
+        if (gardenOpen) {
+          setGardenOpen(false);
+          return;
+        }
         if (relaxSpot) {
           setRelaxSpot(null);
           return;
@@ -251,8 +336,12 @@ export default function App() {
     placementSlotModal,
     storeOpen,
     journalOpen,
+    gardenOpen,
+    photo.active,
     relaxSpot,
     startGame,
+    enterPhotoMode,
+    exitPhotoMode,
   ]);
 
   /** Sets the milestone flag and opens its screen, if this change reached one. */
@@ -288,6 +377,76 @@ export default function App() {
     }, delay * 1000);
     return () => window.clearTimeout(timer);
   }, [phase, progress.visitor, progress.brewedTeas.length, progress.visitorsServed, showToast]);
+
+  // The clock: runs once a second while playing with nothing open (faster while resting).
+  useEffect(() => {
+    if (phase !== 'playing' || photo.active) return;
+    if (kettleOpen || visitorOpen || placementSlotModal || storeOpen || journalOpen || gardenOpen || confirmNewGame) return;
+    const perSecond = minutesPerRealSecond(preferences.timeFlow) * (relaxSpot ? RELAX_TIME_MULTIPLIER : 1);
+    if (perSecond <= 0) return;
+    const timer = window.setInterval(() => setProgress((prev) => advanceWorld(prev, perSecond)), 1000);
+    return () => window.clearInterval(timer);
+  }, [
+    phase,
+    photo.active,
+    kettleOpen,
+    visitorOpen,
+    placementSlotModal,
+    storeOpen,
+    journalOpen,
+    gardenOpen,
+    confirmNewGame,
+    preferences.timeFlow,
+    relaxSpot,
+  ]);
+
+  // A new season gets a little note.
+  const season = seasonOfDay(progress.clock.day);
+  const lastSeasonRef = useRef(season);
+  useEffect(() => {
+    if (lastSeasonRef.current === season) return;
+    lastSeasonRef.current = season;
+    if (phase === 'playing') showToast(tRef.current.toasts.seasonArrived(tRef.current.seasons[season]), 4500);
+  }, [season, phase, showToast]);
+
+  const handleBuySeed = useCallback(
+    (herbId: HerbId) => {
+      setProgress((prev) => {
+        const res = buySeed(prev, herbId);
+        if (!res.purchased) return prev;
+        audioRef.current?.playCoinChime();
+        showToast(tRef.current.toasts.seedBought(tRef.current.herbs[herbId].name));
+        return res.next;
+      });
+    },
+    [showToast],
+  );
+
+  const handlePlant = useCallback(
+    (plot: number, herbId: HerbId) => {
+      setProgress((prev) => {
+        const res = plantSeed(prev, plot, herbId);
+        if (!res.planted) return prev;
+        audioRef.current?.playPlaceDecor();
+        showToast(tRef.current.toasts.planted(tRef.current.herbs[herbId].name));
+        return res.next;
+      });
+    },
+    [showToast],
+  );
+
+  const handleHarvestGarden = useCallback(() => {
+    setProgress((prev) => {
+      const res = harvestGarden(prev);
+      if (res.count === 0) return prev;
+      const tx = tRef.current;
+      const list = (Object.entries(res.harvested) as [HerbId, number][])
+        .map(([h, n]) => `${n} ${tx.herbs[h].short}`)
+        .join(', ');
+      showToast(tx.toasts.harvested(list));
+      return res.next;
+    });
+  }, [showToast]);
 
   const handleServeVisitor = useCallback(() => {
     setProgress((prev) => {
@@ -449,11 +608,14 @@ export default function App() {
       onToggleRelax: handleToggleRelax,
       onOpenVisitor: () => setVisitorOpen(true),
       onBrambles: () => showToast(tRef.current.toasts.brambles),
+      onOpenGarden: () => setGardenOpen(true),
+      onHarvestGarden: handleHarvestGarden,
+      onPhotoCaptured: handlePhotoCaptured,
       // Ignore a late change if the player picked a fixed preset meanwhile.
       onAutoQualityChange: (tier: QualityTier) =>
         setGraphics((current) => (current.presetName === 'auto' ? autoGraphics(tier) : current)),
     }),
-    [handleGatherHerb, handleToggleRelax, showToast],
+    [handleGatherHerb, handleToggleRelax, showToast, handleHarvestGarden, handlePhotoCaptured],
   );
 
   const modalOpen =
@@ -462,6 +624,7 @@ export default function App() {
     placementSlotModal !== null ||
     storeOpen ||
     journalOpen ||
+    gardenOpen ||
     phase === 'paused' ||
     phase === 'gameover' ||
     confirmNewGame;
@@ -485,6 +648,8 @@ export default function App() {
         resetSignal={resetSignal}
         interactTriggerSignal={interactSignal}
         drink={drink}
+        photo={photo}
+        photoCaptureSignal={photoCaptureSignal}
       />
 
       {phase === 'title' && (
@@ -500,7 +665,21 @@ export default function App() {
         />
       )}
 
-      {phase === 'playing' && (
+      {phase === 'playing' && photo.active && (
+        <PhotoModeOverlay
+          photo={photo}
+          clockMinute={progress.clock.minute}
+          touchMode={touchMode}
+          uiHidden={photoUiHidden}
+          flash={photoFlash}
+          onChange={setPhoto}
+          onToggleUi={() => setPhotoUiHidden((h) => !h)}
+          onCapture={capturePhoto}
+          onExit={exitPhotoMode}
+        />
+      )}
+
+      {phase === 'playing' && !photo.active && (
         <GameHud
           progress={progress}
           filledSpots={filledSpots}
@@ -522,6 +701,7 @@ export default function App() {
           }}
           onToggleMute={toggleMute}
           onPause={() => setPhase('paused')}
+          onPhotoMode={enterPhotoMode}
           onStandUp={() => setRelaxSpot(null)}
           onInteract={() => setInteractSignal((n) => n + 1)}
           touchMode={touchMode}
@@ -529,10 +709,10 @@ export default function App() {
         />
       )}
 
-      {phase === 'playing' && touchMode && !modalOpen && (
+      {phase === 'playing' && touchMode && !modalOpen && !(photo.active && photoUiHidden) && (
         <TouchControls
-          activePrompt={activePrompt}
-          relaxing={relaxSpot !== null}
+          activePrompt={photo.active ? null : activePrompt}
+          relaxing={!photo.active && relaxSpot !== null}
           onInteract={() => setInteractSignal((n) => n + 1)}
         />
       )}
@@ -567,9 +747,28 @@ export default function App() {
       {phase === 'playing' && storeOpen && (
         <StoreModal
           progress={progress}
+          initialTab={storeTab}
           onBuyArtifact={handleBuyArtifact}
           onSellHerb={handleSellHerb}
-          onClose={() => setStoreOpen(false)}
+          onBuySeed={handleBuySeed}
+          onClose={() => {
+            setStoreOpen(false);
+            setStoreTab('buy');
+          }}
+        />
+      )}
+
+      {phase === 'playing' && gardenOpen && !storeOpen && (
+        <GardenModal
+          progress={progress}
+          timeFlow={preferences.timeFlow}
+          onPlant={handlePlant}
+          onHarvest={handleHarvestGarden}
+          onBuySeeds={() => {
+            setStoreTab('seeds');
+            setStoreOpen(true);
+          }}
+          onClose={() => setGardenOpen(false)}
         />
       )}
 
@@ -595,7 +794,9 @@ export default function App() {
             else setTitleSettingsOpen(false);
           }}
           onRestart={requestNewGame}
+          onPhotoMode={phase === 'paused' ? enterPhotoMode : undefined}
           onReturnTitle={() => {
+            setGardenOpen(false);
             setRelaxSpot(null);
             setKettleOpen(false);
             setVisitorOpen(false);
