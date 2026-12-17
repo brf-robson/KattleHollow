@@ -29,6 +29,10 @@ export const HERB_SPAWNS: readonly { id: string; herbId: HerbId; x: number; z: n
   { id: 'lem_1', herbId: 'lemongrass', x: 6.4, z: 13.4, area: 'clearing' },
   { id: 'lem_2', herbId: 'lemongrass', x: -1.2, z: 15.8, area: 'clearing' },
   { id: 'lem_3', herbId: 'lemongrass', x: 10.6, z: 10.4, area: 'clearing' },
+  // Night jasmine: east of the cabin, the west meadow and the east boulders (opens at dusk)
+  { id: 'jas_1', herbId: 'jasmine', x: 8.6, z: -8.6, area: 'clearing' },
+  { id: 'jas_2', herbId: 'jasmine', x: -5.6, z: 8.8, area: 'clearing' },
+  { id: 'jas_3', herbId: 'jasmine', x: 16.2, z: -3.6, area: 'clearing' },
   // The grove across the creek
   { id: 'gin_1', herbId: 'ginger', x: -18.0, z: -1.9, area: 'grove' },
   { id: 'gin_2', herbId: 'ginger', x: -22.4, z: 1.6, area: 'grove' },

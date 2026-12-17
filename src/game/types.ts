@@ -4,6 +4,7 @@ import type { DECOR_DATA } from '../data/decor';
 import type { TASK_DATA, TaskGoal } from '../data/tasks';
 import type { SLOT_DATA } from '../data/slots';
 import type { VISITOR_DATA } from '../data/visitors';
+import type { GameClock } from './worldTime';
 
 export type GamePhase = 'title' | 'playing' | 'paused' | 'gameover';
 
@@ -102,6 +103,20 @@ export interface CozyProgressState {
   /** Cups served per visitor. */
   visitorVisits: Record<VisitorId, number>;
   visitorsServed: number;
+  /** In-game day and minute (Phase 3). */
+  clock: GameClock;
+  /** Seeds in the satchel, per herb. */
+  seeds: Record<HerbId, number>;
+  /** The garden bed's plots, in order: empty or a growing herb. */
+  garden: (GardenPlot | null)[];
+  /** Grown plants picked from the garden. */
+  gardenHarvests: number;
+}
+
+/** A seed growing in the garden bed. `growth` goes from 0 to 1 (ready). */
+export interface GardenPlot {
+  herb: HerbId;
+  growth: number;
 }
 
 export type InteractableKind =
@@ -113,7 +128,8 @@ export type InteractableKind =
   | 'window_bench'
   | 'cabin_door'
   | 'visitor'
-  | 'grove_gate';
+  | 'grove_gate'
+  | 'garden';
 
 export type PromptAction =
   | 'gather'
@@ -127,7 +143,9 @@ export type PromptAction =
   | 'enter_cabin'
   | 'leave_cabin'
   | 'greet_visitor'
-  | 'inspect';
+  | 'inspect'
+  | 'tend_garden'
+  | 'harvest_garden';
 
 /** What the player can do right now. Text is looked up from the dictionary when shown. */
 export interface ActivePrompt {

@@ -55,6 +55,12 @@ export const ptBR: Dictionary = {
       note: 'Raízes picantes sob folhas largas, só no bosque antigo.',
       where: 'no bosque do outro lado do riacho',
     },
+    jasmine: {
+      name: 'Jasmim da Noite',
+      short: 'Jasmim',
+      note: 'Flores brancas como estrelas que só abrem depois do pôr do sol.',
+      where: 'a leste da cabana, no prado oeste e nas pedras do leste, depois do pôr do sol',
+    },
   },
 
   teas: {
@@ -89,6 +95,10 @@ export const ptBR: Dictionary = {
     forest_spice: {
       name: 'Especiaria da Mata',
       description: 'Receita secreta: o calor do gengibre, o frescor da hortelã e uma faísca de rosa-mosqueta.',
+    },
+    midnight_jasmine: {
+      name: 'Jasmim da Meia-Noite',
+      description: 'Jasmim que floresce à noite, suavizado com camomila do sol.',
     },
   },
 
@@ -182,6 +192,10 @@ export const ptBR: Dictionary = {
       name: 'Cadeira de Balanço',
       description: 'Uma cadeira de balanço de ripas que range só um pouquinho.',
     },
+    star_lantern: {
+      name: 'Lanterna Estrela',
+      description: 'Uma estrelinha de vidro num poste. Brilha mais depois que escurece.',
+    },
   },
 
   slots: {
@@ -257,6 +271,14 @@ export const ptBR: Dictionary = {
       title: 'Vale em Flor',
       description: 'Decore 10 lugares em volta da cabana, dentro dela e no bosque.',
     },
+    night_forager: {
+      title: 'Coletor Noturno',
+      description: 'Colha 3 Jasmins da Noite depois do pôr do sol.',
+    },
+    green_thumb: {
+      title: 'Mão Boa para Plantas',
+      description: 'Colha 3 plantas crescidas no canteiro.',
+    },
   },
 
   title: {
@@ -275,6 +297,7 @@ export const ptBR: Dictionary = {
       store: 'Loja',
       journal: 'Diário',
       pause: 'Pausar',
+      photo: 'Foto',
     },
     controlsLabel: 'Controles',
     drag: 'Arrastar',
@@ -308,6 +331,7 @@ export const ptBR: Dictionary = {
     restingWindow: 'Descansando no banco da janela · Esc ou clique para levantar',
     relaxingFireTouch: 'Relaxando na fogueira · Toque para levantar',
     restingWindowTouch: 'Descansando no banco da janela · Toque para levantar',
+    photoMode: 'Modo foto (C)',
   },
 
   touch: {
@@ -321,6 +345,7 @@ export const ptBR: Dictionary = {
     window: 'Banco Ensolarado da Janela',
     cabinDoor: 'Porta da Cabana',
     brambles: 'Espinheiro Fechado',
+    garden: 'Canteiro',
     actions: {
       gather: 'Colher erva',
       open_store: 'Abrir loja',
@@ -334,6 +359,8 @@ export const ptBR: Dictionary = {
       leave_cabin: 'Sair',
       greet_visitor: 'Conversar',
       inspect: 'Olhar',
+      tend_garden: 'Cuidar do Canteiro',
+      harvest_garden: 'Colher',
     },
   },
 
@@ -377,6 +404,8 @@ export const ptBR: Dictionary = {
     noMatch: 'As ervas só ficaram boiando. Não virou chá, e elas voltaram para o cesto.',
     closeMatch: 'Hum, quase lembrou alguma coisa! Tente trocar uma erva.',
     secretsFound: (found: number, total: number) => `Receitas secretas encontradas: ${found}/${total}`,
+    outOfSeason: 'Fora de época: só um pé cresce na natureza agora. O canteiro pode plantar mais.',
+    nightOnly: 'Só abre à noite.',
   },
 
   visitor: {
@@ -413,6 +442,10 @@ export const ptBR: Dictionary = {
     buyTab: 'Comprar artefatos',
     sellTab: 'Vender ervas',
     sellOne: (price: number) => `Vender 1 · +${price}`,
+    seedsTab: 'Sementes',
+    seedNote: 'Sementes das ervas que você já colheu. Plante no canteiro ao lado da fogueira: elas crescem em qualquer estação.',
+    seedLocked: 'Colha esta erva na natureza uma vez para liberar as sementes.',
+    seedOwned: (n: number) => `Na bolsa: ${n}`,
   },
 
   journal: {
@@ -420,6 +453,8 @@ export const ptBR: Dictionary = {
     subtitle: 'Conclua tarefas para ganhar Moedas de Bolota.',
     claimed: 'Resgatado',
     claim: (reward: number) => `Resgatar +${reward}`,
+    tasksTab: 'Tarefas',
+    albumTab: 'Álbum',
   },
 
   settings: {
@@ -472,6 +507,69 @@ export const ptBR: Dictionary = {
     restart: 'Reiniciar',
     resume: 'Continuar',
     done: 'Pronto',
+    timeFlow: 'Passagem do tempo',
+    timeFlowHint: 'A velocidade dos dias. Parado congela o relógio, e as plantas do canteiro também param de crescer.',
+    timeOptions: { normal: 'Normal', slow: 'Lenta', still: 'Parado' },
+    photoMode: 'Modo foto',
+  },
+
+  seasons: { summer: 'Verão', autumn: 'Outono', winter: 'Inverno', spring: 'Primavera' },
+
+  weather: { clear: 'Céu limpo', rain: 'Chuva fina', fog: 'Névoa', snow: 'Neve' },
+
+  time: {
+    format: (hours: number, minutes: number) => `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`,
+    clock: (season: string, day: number, time: string) => `${season}, dia ${day} · ${time}`,
+    year: (year: number) => `Ano ${year}`,
+  },
+
+  album: {
+    progress: (found: number, total: number) => `${found} de ${total} registrados`,
+    herbs: 'Ervas',
+    teas: 'Chás',
+    visitors: 'Visitantes',
+    unknown: '???',
+    herbNotFound: 'Ainda não encontrada.',
+    picked: (n: number) => `Colhidas: ${n}`,
+    wildIn: (seasons: string) => `Cresce na natureza em: ${seasons}`,
+    allYear: 'o ano todo',
+    nightOnly: 'Só abre à noite',
+    brewed: 'Preparado',
+    teaNotBrewed: 'Ainda não preparado.',
+    secretTea: 'Uma receita secreta esperando para ser descoberta.',
+    visitorUnknown: 'Um vizinho que você ainda não conheceu.',
+    cups: (n: number) => `Xícaras servidas: ${n}`,
+    favourites: (teas: string) => `Favoritos: ${teas}`,
+  },
+
+  garden: {
+    title: 'Canteiro',
+    subtitle: 'Plante sementes e volte quando crescerem. A chuva ajuda.',
+    plot: (n: number) => `Canteiro ${n}`,
+    empty: 'Vazio',
+    chooseSeed: 'Plantar uma semente:',
+    noSeeds: 'Nenhuma semente ainda. Compre no mercado.',
+    plantSeed: (herb: string, have: number) => `Plantar ${herb} (${have} sementes)`,
+    growing: 'Crescendo',
+    ready: 'Pronta para colher',
+    minutesLeft: (m: number) => `falta cerca de ${m} min`,
+    harvestAll: (n: number) => `Colher ${n}`,
+    yieldNote: (n: number) => `Cada planta dá ${n} ervas.`,
+    timeStopped: 'O tempo está parado nas configurações, então as plantas não crescem.',
+    buySeeds: 'Comprar sementes',
+  },
+
+  photo: {
+    title: 'Modo foto',
+    capture: 'Tirar foto',
+    exit: 'Sair',
+    hideUi: 'Esconder botões',
+    showUi: 'Mostrar botões',
+    time: 'Hora do dia',
+    timeLive: 'Agora',
+    character: 'Personagem',
+    hint: 'Arraste para girar · roda para zoom · WASD para mover · Esc para sair',
+    hintTouch: 'Arraste para girar · pinça para zoom · joystick para mover',
   },
 
   milestone: {
@@ -516,5 +614,12 @@ export const ptBR: Dictionary = {
     served: (name: string, coins: number) => `${name} toma o chá todo feliz (+${coins} moedas)`,
     visitorGift: (name: string, artifact: string) => `${name} deixou um presente: ${artifact}`,
     brambles: 'O espinheiro está fechado demais. Termine a cabana primeiro (3 chás, 5 lugares).',
+    seasonArrived: (season: string) => `Chegou ${season === 'Verão' || season === 'Outono' || season === 'Inverno' ? 'o' : 'a'} ${season.toLowerCase()} ao vale`,
+    harvested: (list: string) => `Colheu ${list}`,
+    seedBought: (herb: string) => `Comprou uma semente de ${herb}`,
+    planted: (herb: string) => `Plantou ${herb}`,
+    photoSaved: 'Foto salva',
+    photoReady: 'Foto pronta para compartilhar',
+    photoFailed: 'Não deu para salvar a foto',
   },
 };

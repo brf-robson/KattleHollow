@@ -17,17 +17,22 @@ import { batchStaticMeshes } from './staticBatch';
 import { BUILD_PLOTS, COPSE_TREES, GROVE, HERB_SPAWNS, type WorldArea } from '../data/world';
 import { SLOT_DATA } from '../data/slots';
 import { buildCabinInterior, type InteriorHandles } from './interior';
+import { addSeasonTint, createSeasonTint, type SeasonTint } from './seasonMaterials';
 import { addGrassWind, createGrassTuftGeometry, fbm2, seededRandom } from './foliage';
 
 export interface HerbNode {
   id: string;
   herbId: HerbId;
+  /** Position among this herb's spawns (0 = first): out of season only the first grows. */
+  indexOfHerb: number;
   area: WorldArea;
   mesh: THREE.Group;
   ring: THREE.Mesh;
   position: THREE.Vector3;
   respawnTimer: number;
   collected: boolean;
+  /** Growing right now (grove open, in season, night herbs at night). */
+  active: boolean;
 }
 
 export interface WorldHandles {
@@ -46,8 +51,28 @@ export interface WorldHandles {
   cabinDoorPos: THREE.Vector3;
   creekUniforms: { uTime: { value: number } };
   clouds: THREE.Group;
+  cloudMat: THREE.MeshStandardMaterial;
   /** Sky dome: follows the camera and is sized to stay inside the far plane. */
   skyDome: THREE.Mesh;
+  skyUniforms: {
+    uHorizon: { value: THREE.Color };
+    uMid: { value: THREE.Color };
+    uZenith: { value: THREE.Color };
+    uSunDir: { value: THREE.Vector3 };
+    uSunColor: { value: THREE.Color };
+    uStars: { value: number };
+  };
+  /** Sun (or moon) disc in the sky. */
+  sunSprite: THREE.Sprite;
+  /** Glow of the stone lanterns by the footbridge; brightened at night. */
+  lanternGlowMat: THREE.MeshStandardMaterial;
+  /** Season colouring: ground, meadow grass, pine crowns, birch canopies. */
+  seasonTints: { ground: SeasonTint; grass: SeasonTint; pines: SeasonTint; birches: SeasonTint };
+  flowers: THREE.InstancedMesh;
+  totalFlowerCount: number;
+  /** Centre of each plot in the garden bed (world space, on the soil). */
+  gardenPlots: THREE.Vector3[];
+  gardenBedPos: THREE.Vector3;
   setSkyRadius: (radius: number) => void;
   grass: THREE.InstancedMesh;
   totalGrassCount: number;
@@ -82,6 +107,7 @@ export function buildCozyWorld(
       uZenith: { value: new THREE.Color(0x7b9cc4) },
       uSunDir: { value: new THREE.Vector3(-55, 24, -46).normalize() },
       uSunColor: { value: new THREE.Color(0xffe2a6) },
+      uStars: { value: 0 },
     },
     vertexShader: `
       varying vec3 vWorldPos;
@@ -97,6 +123,7 @@ export function buildCozyWorld(
       uniform vec3 uZenith;
       uniform vec3 uSunDir;
       uniform vec3 uSunColor;
+      uniform float uStars;
       varying vec3 vWorldPos;
       void main() {
         vec3 dir = normalize(vWorldPos);
@@ -106,6 +133,13 @@ export function buildCozyWorld(
         // Warm glow around the low sun, wide and soft.
         float sun = max(dot(dir, uSunDir), 0.0);
         col += uSunColor * (pow(sun, 6.0) * 0.28 + pow(sun, 48.0) * 0.35);
+        // Stars at night: a sparse hashed field that twinkles a little.
+        if (uStars > 0.001) {
+          vec3 cell = floor(dir * 150.0);
+          float hsh = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+          float star = smoothstep(0.9955, 1.0, hsh) * smoothstep(0.04, 0.3, dir.y);
+          col += vec3(0.95, 0.97, 1.0) * star * uStars * 1.4;
+        }
         // Below the horizon, fade into the fog colour.
         col = mix(col, uHorizon, smoothstep(0.0, -0.08, dir.y));
         gl_FragColor = vec4(col, 1.0);
@@ -238,6 +272,13 @@ export function buildCozyWorld(
     metalness: 0.0,
   });
   disposableMats.push(terrainMat);
+  const seasonTints = {
+    ground: createSeasonTint(),
+    grass: createSeasonTint(),
+    pines: createSeasonTint(),
+    birches: createSeasonTint(),
+  };
+  addSeasonTint(terrainMat, seasonTints.ground, 0.82, 'ground');
 
   const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
   terrainMesh.receiveShadow = true;
@@ -482,6 +523,7 @@ export function buildCozyWorld(
   const crownUpperGeo = new THREE.ConeGeometry(1.05, 2.1, 8);
   crownUpperGeo.translate(0, 5.7, 0);
   const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86 });
+  addSeasonTint(crownMat, seasonTints.pines, 0.5, 'pines');
 
   const treeCrownsLower = new THREE.InstancedMesh(crownLowerGeo, crownMat, totalTreeCount);
   const treeCrownsMid = new THREE.InstancedMesh(crownMidGeo, crownMat, totalTreeCount);
@@ -524,6 +566,7 @@ export function buildCozyWorld(
   const birchCanopyGeo = new THREE.DodecahedronGeometry(1.55, 1);
   birchCanopyGeo.translate(0, 3.65, 0);
   const birchCanopyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.84 });
+  addSeasonTint(birchCanopyMat, seasonTints.birches, 0.55, 'birches');
 
   const birchTrunks = new THREE.InstancedMesh(birchTrunkGeo, birchTrunkMat, totalBirchCount);
   const birchCanopies = new THREE.InstancedMesh(birchCanopyGeo, birchCanopyMat, totalBirchCount);
@@ -560,6 +603,7 @@ export function buildCozyWorld(
     side: THREE.DoubleSide,
   });
   addGrassWind(grassMat, creekUniforms.uTime);
+  addSeasonTint(grassMat, seasonTints.grass, 0.9, 'grass');
   const grassInst = new THREE.InstancedMesh(grassGeo, grassMat, grassCount);
   grassInst.receiveShadow = true;
   // No corner shading or outlines on grass blades: they would read as dark scribbles.
@@ -733,7 +777,7 @@ export function buildCozyWorld(
   disposableGeos.push(ringGeo);
   disposableMats.push(ringMat);
 
-  const herbNodes: HerbNode[] = HERB_SPAWNS.map((spawn) => {
+  const herbNodes: HerbNode[] = HERB_SPAWNS.map((spawn, i) => {
     const gy = groundHeightAt(spawn.x, spawn.z);
     const mesh = createHerbCluster(spawn.herbId);
     mesh.position.set(spawn.x, gy, spawn.z);
@@ -746,12 +790,14 @@ export function buildCozyWorld(
     return {
       id: spawn.id,
       herbId: spawn.herbId,
+      indexOfHerb: HERB_SPAWNS.slice(0, i).filter((s) => s.herbId === spawn.herbId).length,
       area: spawn.area,
       mesh,
       ring,
       position: new THREE.Vector3(spawn.x, gy, spawn.z),
       respawnTimer: 0,
       collected: false,
+      active: true,
     };
   });
 
@@ -907,7 +953,21 @@ export function buildCozyWorld(
     cabinDoorPos: new THREE.Vector3(0, 0.34, -4.7),
     creekUniforms,
     clouds,
+    cloudMat,
     skyDome,
+    skyUniforms: skyMat.uniforms as WorldHandles['skyUniforms'],
+    sunSprite,
+    lanternGlowMat,
+    seasonTints,
+    flowers: flowerInst,
+    totalFlowerCount: placedFlowers,
+    gardenPlots: [
+      [-0.52, -0.18],
+      [-0.17, 0.18],
+      [0.18, -0.18],
+      [0.53, 0.18],
+    ].map(([x, z]) => new THREE.Vector3(6.2 + x, 0.38, 0.2 + z)),
+    gardenBedPos: new THREE.Vector3(6.2, 0, 0.2),
     setSkyRadius: (radius: number) => skyDome.scale.setScalar(radius),
     grass: grassInst,
     totalGrassCount,

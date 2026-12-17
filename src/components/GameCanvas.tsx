@@ -24,7 +24,11 @@ import {
   herbRingOpacity,
   drinkPose,
 } from '../game/worldMath';
-import { HERB_DEFINITIONS, TEA_RECIPES, artifactColor, isGroveOpen, slotArea } from '../game/cozyLoop';
+import { HERB_DEFINITIONS, TEA_RECIPES, artifactColor, isGroveOpen, readyPlotCount, slotArea } from '../game/cozyLoop';
+import { createLightingFrame, sampleLighting, applyWeather, SEASON_LOOKS } from '../game/skyCycle';
+import { createPrecipitation, type PrecipKind } from '../game/precipitation';
+import { firefliesOut, isHerbSpawnActive, seasonOfDay, weatherAt } from '../game/worldTime';
+import { createHerbCluster } from '../game/models';
 import { HERB_RESPAWN_SECONDS, VISITOR_SPOT } from '../data/world';
 import {
   INTERIOR,
@@ -60,6 +64,20 @@ export interface CanvasBridgeCallbacks {
   onBrambles: () => void;
   /** Automatic quality picked a new tier. */
   onAutoQualityChange: (tier: QualityTier) => void;
+  /** At the garden bed with nothing ready: open it. */
+  onOpenGarden: () => void;
+  /** At the garden bed with grown plants: pick them. */
+  onHarvestGarden: () => void;
+  /** Photo mode took a picture (null if the browser refused). */
+  onPhotoCaptured: (photo: Blob | null) => void;
+}
+
+/** Photo mode: free camera around the character, HUD hidden by the app. */
+export interface PhotoModeState {
+  active: boolean;
+  /** Minute of the day to show instead of the clock (view only), or null. */
+  minuteOverride: number | null;
+  hidePlayer: boolean;
 }
 
 interface GameCanvasProps {
@@ -75,7 +93,17 @@ interface GameCanvasProps {
   interactTriggerSignal: number;
   /** Increments after each brew; plays the drink animation in this cup colour. */
   drink: { signal: number; colorCss: string };
+  photo: PhotoModeState;
+  /** Increments to take a photo in photo mode. */
+  photoCaptureSignal: number;
 }
+
+const PLAY_DIST: [number, number] = [4.2, 11.5];
+const PLAY_PITCH: [number, number] = [0.14, 1.05];
+const PHOTO_DIST: [number, number] = [1.6, 22];
+const PHOTO_PITCH: [number, number] = [-0.25, 1.45];
+/** How far the photo camera may wander from the character. */
+const PHOTO_RANGE = 18;
 
 const _camLookTarget = new THREE.Vector3();
 const _desiredCamPos = new THREE.Vector3();
@@ -105,6 +133,8 @@ export function GameCanvas({
   resetSignal,
   interactTriggerSignal,
   drink,
+  photo,
+  photoCaptureSignal,
 }: GameCanvasProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
 
@@ -117,6 +147,8 @@ export function GameCanvas({
   const audioRef = useRef<CozyAudioEngine>(audio);
   const preferencesRef = useRef<PlayerPreferences>(preferences);
   preferencesRef.current = preferences;
+  const photoRef = useRef<PhotoModeState>(photo);
+  photoRef.current = photo;
 
   phaseRef.current = phase;
   graphicsRef.current = graphics;
@@ -132,6 +164,17 @@ export function GameCanvas({
   const resetPlayerRef = useRef<(() => void) | null>(null);
   const triggerInteractRef = useRef<(() => void) | null>(null);
   const startDrinkRef = useRef<((colorCss: string) => void) | null>(null);
+  const syncGardenRef = useRef<(() => void) | null>(null);
+  const capturePhotoRef = useRef<(() => void) | null>(null);
+
+  // Grow, plant or clear the plants in the garden bed
+  useEffect(() => {
+    syncGardenRef.current?.();
+  }, [progress.garden]);
+
+  useEffect(() => {
+    if (photoCaptureSignal > 0) capturePhotoRef.current?.();
+  }, [photoCaptureSignal]);
 
   // Sync 3D artifact meshes whenever placedArtifacts updates
   useEffect(() => {
@@ -232,6 +275,8 @@ export function GameCanvas({
     const world = buildCozyWorld(scene, textures);
     const particles = new CozyParticlePool();
     scene.add(particles.mesh);
+    const precipitation = createPrecipitation();
+    scene.add(precipitation.group);
 
     const playerRig = createPlayerRig(textures);
     scene.add(playerRig.root);
@@ -340,12 +385,63 @@ export function GameCanvas({
     };
     syncVisitorRef.current();
 
+    // The garden bed: one plant per plot, small while growing, full and bobbing when ready.
+    const gardenMeshes: (THREE.Group | null)[] = world.gardenPlots.map(() => null);
+    const gardenKeys: string[] = world.gardenPlots.map(() => '');
+    const disposeGroup = (g: THREE.Object3D) =>
+      g.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) {
+          m.geometry.dispose();
+          (Array.isArray(m.material) ? m.material : [m.material]).forEach((mt) => mt.dispose());
+        }
+      });
+    syncGardenRef.current = () => {
+      const plots = progressRef.current.garden;
+      world.gardenPlots.forEach((pos, i) => {
+        const plot = plots[i] ?? null;
+        const stage = plot ? (plot.growth >= 1 ? 2 : plot.growth >= 0.34 ? 1 : 0) : -1;
+        const key = plot ? `${plot.herb}:${stage}` : '';
+        if (key === gardenKeys[i]) return;
+        const old = gardenMeshes[i];
+        if (old) {
+          scene.remove(old);
+          disposeGroup(old);
+          gardenMeshes[i] = null;
+        }
+        gardenKeys[i] = key;
+        if (!plot) return;
+        const g = createHerbCluster(plot.herb);
+        g.position.copy(pos);
+        g.rotation.y = i * 1.7;
+        g.scale.setScalar(stage === 0 ? 0.32 : stage === 1 ? 0.55 : 0.8);
+        g.userData.ready = stage === 2;
+        if (stage < 2) {
+          // Still growing: green buds only, no blossom colour yet.
+          g.traverse((o) => {
+            const m = o as THREE.Mesh;
+            if (m.isMesh) {
+              const mat = m.material as THREE.MeshStandardMaterial;
+              if (mat.emissiveIntensity > 0) {
+                mat.color.setHex(stage === 0 ? 0x7fae5e : 0x6f9c52);
+                mat.emissiveIntensity = 0;
+              }
+            }
+          });
+        } else {
+          particles.spawnBurst(pos.x, pos.y + 0.3, pos.z, HERB_DEFINITIONS[plot.herb].colorHex, 8);
+        }
+        scene.add(g);
+        gardenMeshes[i] = g;
+      });
+    };
+    syncGardenRef.current();
+
     // Inside the room, the campfire and porch lights move to the fireplace and the
     // hanging lamp (the clearing is out of sight), and daylight dims to a window glow.
     let moodInside = false;
     const fireLightHome = { parent: world.campfire.fireLight.parent!, pos: world.campfire.fireLight.position.clone() };
     const porchLightHome = { parent: world.cabin.porchLight.parent!, pos: world.cabin.porchLight.position.clone() };
-    const sunHome = { intensity: sunLight.intensity, hemi: hemiLight.intensity };
     const applyInteriorMood = (inside: boolean) => {
       moodInside = inside;
       const fire = world.campfire.fireLight;
@@ -355,15 +451,11 @@ export function GameCanvas({
         fire.position.copy(world.interior.fireLightLocal);
         world.interior.group.add(lamp);
         lamp.position.copy(world.interior.lampLightLocal);
-        sunLight.intensity = 0.9;
-        hemiLight.intensity = 0.38;
       } else {
         fireLightHome.parent.add(fire);
         fire.position.copy(fireLightHome.pos);
         porchLightHome.parent.add(lamp);
         lamp.position.copy(porchLightHome.pos);
-        sunLight.intensity = sunHome.intensity;
-        hemiLight.intensity = sunHome.hemi;
       }
     };
 
@@ -469,6 +561,7 @@ export function GameCanvas({
       extraEffects.outline.uniforms.cameraFar.value = camera.far;
       world.setSkyRadius(activeEffConfig.farPlane * 0.9);
       world.grass.count = Math.round(world.totalGrassCount * activeEffConfig.grassRatio);
+      precipitation.setBudget(activeEffConfig.grassRatio);
       fog.density = activeEffConfig.fogDensity;
 
       const visibleTrees = Math.max(18, Math.round(world.totalTreeCount * activeEffConfig.instancedFoliageRatio));
@@ -563,7 +656,8 @@ export function GameCanvas({
       last.y = e.clientY;
       if (canvasPointers.size >= 2) {
         const span = currentPinchSpan();
-        camDist = pinchZoom(camDist, pinchSpan, span, 4.2, 11.5);
+        const [minD, maxD] = photoRef.current.active ? PHOTO_DIST : PLAY_DIST;
+        camDist = pinchZoom(camDist, pinchSpan, span, minD, maxD);
         pinchSpan = span;
         return;
       }
@@ -571,7 +665,8 @@ export function GameCanvas({
       const scale = e.pointerType === 'touch' ? 0.8 : 1;
       const delta = dragToCameraDelta(dx * scale, dy * scale, preferencesRef.current);
       camYaw += delta.yaw;
-      camPitch = THREE.MathUtils.clamp(camPitch + delta.pitch, 0.14, 1.05);
+      const [minP, maxP] = photoRef.current.active ? PHOTO_PITCH : PLAY_PITCH;
+      camPitch = THREE.MathUtils.clamp(camPitch + delta.pitch, minP, maxP);
     };
 
     const onPointerUp = (e: PointerEvent) => {
@@ -581,7 +676,8 @@ export function GameCanvas({
 
     const onWheel = (e: WheelEvent) => {
       if (phaseRef.current !== 'playing' || modalOpenRef.current) return;
-      camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.0045, 4.2, 11.5);
+      const [minD, maxD] = photoRef.current.active ? PHOTO_DIST : PLAY_DIST;
+      camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.0045, minD, maxD);
     };
 
     const onResize = () => {
@@ -644,6 +740,18 @@ export function GameCanvas({
         callbacksRef.current.onOpenVisitor();
       } else if (currentPrompt.kind === 'grove_gate') {
         callbacksRef.current.onBrambles();
+      } else if (currentPrompt.kind === 'garden') {
+        if (currentPrompt.action === 'harvest_garden') {
+          for (const g of gardenMeshes) {
+            if (g?.userData.ready) particles.spawnBurst(g.position.x, g.position.y + 0.3, g.position.z, 0xfff2c0, 10);
+          }
+          audioRef.current.playGatherChime();
+          player.squashX = 1.18;
+          player.squashY = 0.84;
+          callbacksRef.current.onHarvestGarden();
+        } else {
+          callbacksRef.current.onOpenGarden();
+        }
       }
     };
 
@@ -699,6 +807,122 @@ export function GameCanvas({
       frameId = window.setTimeout(poll, 5);
     }
 
+    // ---- Day and night, weather and seasons -------------------------------
+    const light = createLightingFrame();
+    let displayMinute = -1;
+    const weatherMix = { rain: 0, mist: 0, snow: 0, drift: 0 };
+    let driftKind: PrecipKind = 'leaves';
+    const seasonNow = {
+      ground: new THREE.Vector3(1, 1, 1),
+      grass: new THREE.Vector3(1, 1, 1),
+      pines: new THREE.Vector3(1, 1, 1),
+      birches: new THREE.Vector3(1, 1, 1),
+      snow: 0,
+    };
+    let seasonSnapped = false;
+    const _seasonTarget = new THREE.Vector3();
+    const GOLDEN_MINUTE = 17.5 * 60;
+    const INTERIOR_SUN = new THREE.Color(0xffcc88);
+    let lampLevel = 1;
+    let fireflyWeather = true;
+
+    function updateWorldLook(dt: number, elapsedSec: number) {
+      const clock = progressRef.current.clock;
+      const onTitle = phaseRef.current === 'title';
+      const ph = photoRef.current;
+      let targetMinute = onTitle ? GOLDEN_MINUTE : clock.minute;
+      if (ph.active && ph.minuteOverride !== null) targetMinute = ph.minuteOverride;
+      const weather = onTitle ? 'clear' : weatherAt(clock);
+      const season = seasonOfDay(clock.day);
+
+      // Follow the clock smoothly (it ticks once a second), the short way round midnight.
+      if (displayMinute < 0) displayMinute = targetMinute;
+      const diff = ((targetMinute - displayMinute + 2160) % 1440) - 720;
+      displayMinute = (displayMinute + diff * (1 - Math.exp(-dt * 2.5)) + 1440) % 1440;
+      sampleLighting(displayMinute, light);
+
+      // Weather fades in over a few seconds, except on the very first frame.
+      const ease = seasonSnapped ? 1 - Math.exp(-dt * 0.45) : 1;
+      weatherMix.rain += ((weather === 'rain' ? 1 : 0) - weatherMix.rain) * ease;
+      weatherMix.mist += ((weather === 'fog' ? 1 : 0) - weatherMix.mist) * ease;
+      weatherMix.snow += ((weather === 'snow' ? 1 : 0) - weatherMix.snow) * ease;
+      const nextDrift: PrecipKind | null =
+        weather === 'clear' && season === 'autumn' ? 'leaves' : weather === 'clear' && season === 'spring' ? 'petals' : null;
+      if (nextDrift) driftKind = nextDrift;
+      weatherMix.drift += ((nextDrift ? 0.7 : 0) - weatherMix.drift) * ease;
+      const fogMul = applyWeather(light, weatherMix.rain, weatherMix.mist, weatherMix.snow);
+      fireflyWeather = onTitle || firefliesOut({ day: clock.day, minute: displayMinute }, weather);
+
+      // Snow and sun on a white world would glare: winter light is a little softer.
+      const seasonLight = 1 - 0.28 * seasonNow.snow;
+      light.sunIntensity *= seasonLight;
+      light.hemiIntensity *= seasonLight;
+      if (insideCabin) {
+        // The room keeps its own warm firelit mood whatever the hour.
+        sunLight.color.copy(INTERIOR_SUN);
+        sunLight.intensity = 0.9;
+        hemiLight.intensity = 0.38;
+      } else {
+        sunLight.color.copy(light.sunColor);
+        sunLight.intensity = light.sunIntensity;
+        hemiLight.color.copy(light.hemiSky);
+        hemiLight.groundColor.copy(light.hemiGround);
+        hemiLight.intensity = light.hemiIntensity;
+      }
+      sunLight.shadow.intensity = light.shadow;
+      SUN_OFFSET.copy(light.sunOffset);
+      (scene.background as THREE.Color).copy(light.fog);
+      fog.color.copy(light.fog);
+      fog.density = activeEffConfig.fogDensity * fogMul;
+      scene.environmentIntensity = light.envIntensity;
+
+      const sky = world.skyUniforms;
+      sky.uHorizon.value.copy(light.horizon);
+      sky.uMid.value.copy(light.mid);
+      sky.uZenith.value.copy(light.zenith);
+      sky.uSunColor.value.copy(light.glow);
+      sky.uSunDir.value.copy(light.skyDir);
+      sky.uStars.value = light.stars;
+      const discDist = world.skyDome.scale.x * 0.8;
+      world.sunSprite.position.copy(camera.position).addScaledVector(light.skyDir, discDist);
+      world.sunSprite.scale.setScalar(light.discScale * (discDist / 76));
+      world.sunSprite.material.color.copy(light.discColor);
+      world.sunSprite.material.opacity = light.discOpacity;
+      world.cloudMat.color.copy(light.cloud);
+      world.cloudMat.emissive.copy(light.cloudEmissive);
+      world.cloudMat.emissiveIntensity = light.cloudEmissiveIntensity;
+
+      lampLevel = light.lamps;
+      world.lanternGlowMat.emissiveIntensity = 0.25 + 1.1 * lampLevel;
+      world.cabin.glowMat.emissiveIntensity = 0.35 + 1.1 * lampLevel;
+
+      // Seasons ease in over a few seconds (the title shows the save's season straight away).
+      const look = SEASON_LOOKS[season];
+      const sEase = seasonSnapped ? 1 - Math.exp(-dt * 0.6) : 1;
+      seasonSnapped = true;
+      for (const key of ['ground', 'grass', 'pines', 'birches'] as const) {
+        seasonNow[key].lerp(_seasonTarget.set(...look[key]), sEase);
+        world.seasonTints[key].tint.value.copy(seasonNow[key]);
+      }
+      seasonNow.snow += (look.snow - seasonNow.snow) * sEase;
+      for (const key of ['ground', 'grass', 'pines', 'birches'] as const) world.seasonTints[key].snow.value = seasonNow.snow;
+      world.flowers.count = Math.round(world.totalFlowerCount * look.flowers);
+      // Under snow only the tallest tufts poke through.
+      world.grass.count = Math.round(world.totalGrassCount * activeEffConfig.grassRatio * (1 - 0.8 * seasonNow.snow));
+
+      let kind: PrecipKind = driftKind;
+      let amount = weatherMix.drift;
+      if (weatherMix.rain > 0.02) {
+        kind = 'rain';
+        amount = weatherMix.rain;
+      } else if (weatherMix.snow > 0.02) {
+        kind = 'snow';
+        amount = weatherMix.snow;
+      }
+      if (insideCabin) amount = 0;
+      precipitation.update(elapsedSec, camera, kind, amount, activeEffConfig.pixelRatio);
+    }
+
     function updateAmbientScene(dt: number, elapsedSec: number) {
       world.creekUniforms.uTime.value = elapsedSec;
       world.clouds.rotation.y = elapsedSec * 0.008;
@@ -715,7 +939,8 @@ export function GameCanvas({
         1 + flicker * 0.24,
         1 + flicker * 0.14,
       );
-      world.cabin.porchLight.intensity = (2.35 + Math.sin(elapsedSec * 2.1) * 0.1) * (moodInside ? 0.7 : 1);
+      world.cabin.porchLight.intensity =
+        (2.35 + Math.sin(elapsedSec * 2.1) * 0.1) * (moodInside ? 0.7 : Math.min(1.3, Math.max(0.12, lampLevel)));
 
       const groveOpen = isGroveOpen(progressRef.current);
       world.groveGate.visible = !groveOpen;
@@ -729,21 +954,26 @@ export function GameCanvas({
         }
       }
 
+      const clockNow = progressRef.current.clock;
       for (let i = 0; i < world.herbNodes.length; i++) {
         const node = world.herbNodes[i];
-        if (node.area === 'grove' && !groveOpen) {
-          node.mesh.visible = false;
-          continue;
-        }
+        const active =
+          (node.area !== 'grove' || groveOpen) && isHerbSpawnActive(node.herbId, node.indexOfHerb, clockNow);
+        node.active = active;
         if (node.collected) {
           node.respawnTimer -= dt;
-          if (node.respawnTimer <= 0) {
-            node.collected = false;
-            node.mesh.visible = true;
-          }
-        } else {
+          if (node.respawnTimer <= 0) node.collected = false;
+        } else if (active) {
           node.mesh.rotation.z = Math.sin(elapsedSec * 1.6 + i) * 0.05;
         }
+        node.mesh.visible = active && !node.collected;
+      }
+
+      // Grown garden plants bob gently and sparkle now and then.
+      for (const g of gardenMeshes) {
+        if (!g?.userData.ready) continue;
+        g.rotation.z = Math.sin(elapsedSec * 2 + g.position.x * 3) * 0.06;
+        if (Math.random() < dt * 0.8) particles.spawnBurst(g.position.x, g.position.y + 0.45, g.position.z, 0xfff2c0, 1);
       }
 
       smokeTimer += dt;
@@ -785,7 +1015,7 @@ export function GameCanvas({
       }
 
       fireflyTimer += dt;
-      if (fireflyTimer >= 0.45) {
+      if (fireflyTimer >= 0.45 && fireflyWeather) {
         fireflyTimer = 0;
         // Around the player, so the wider meadow has fireflies too (none indoors)
         const fx = insideCabin ? 0 : player.x;
@@ -1028,7 +1258,7 @@ export function GameCanvas({
       } else {
       // 1. Nearby herbs
         for (const node of world.herbNodes) {
-          if (node.collected || (node.area === 'grove' && !groveOpenNow)) {
+          if (node.collected || !node.active) {
             node.ring.visible = false;
             continue;
           }
@@ -1141,7 +1371,14 @@ export function GameCanvas({
           });
         }
 
-        // 9. Brambles on the far side of the footbridge
+        // 9. Garden bed: harvest what is ready, otherwise tend it
+        consider(Math.hypot(player.x - world.gardenBedPos.x, player.z - world.gardenBedPos.z), 2.0, {
+          id: 'garden',
+          kind: 'garden',
+          action: readyPlotCount(progressRef.current) > 0 ? 'harvest_garden' : 'tend_garden',
+        });
+
+        // 10. Brambles on the far side of the footbridge
         if (!groveOpenNow) {
           consider(Math.hypot(player.x - world.groveGatePos.x, player.z - world.groveGatePos.z), 2.6, {
             id: 'grove_gate',
@@ -1161,6 +1398,73 @@ export function GameCanvas({
       if (interactJustPressed && !modalOpenRef.current) {
         executeActiveInteraction();
       }
+      interactJustPressed = false;
+    }
+
+    // ---- Photo mode: a free camera that orbits a point the player moves around ----
+    const photoTarget = new THREE.Vector3();
+    let photoWasActive = false;
+    let captureRequested = false;
+    capturePhotoRef.current = () => {
+      captureRequested = true;
+    };
+
+    function updatePhotoCamera(dt: number) {
+      if (!photoWasActive) {
+        photoWasActive = true;
+        photoTarget.set(player.x, player.y + 1.2, player.z);
+        callbacksRef.current.onPromptChange(null);
+        lastPromptId = '';
+      }
+      let ix = 0;
+      let iz = 0;
+      if (keysHeld.has('KeyW') || keysHeld.has('ArrowUp')) iz += 1;
+      if (keysHeld.has('KeyS') || keysHeld.has('ArrowDown')) iz -= 1;
+      if (keysHeld.has('KeyA') || keysHeld.has('ArrowLeft')) ix -= 1;
+      if (keysHeld.has('KeyD') || keysHeld.has('ArrowRight')) ix += 1;
+      if (ix === 0 && iz === 0 && touchMove.magnitude > 0) {
+        ix = touchMove.x;
+        iz = touchMove.z;
+      }
+      touchMove.jumpRequested = false;
+      if (keysHeld.has('KeyQ')) camYaw += 1.65 * dt;
+      const len = Math.hypot(ix, iz);
+      if (len > 0.01) {
+        const speed = (keysHeld.has('ShiftLeft') || keysHeld.has('ShiftRight') ? 7 : 3.6) * Math.min(1, len);
+        _forwardVec.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));
+        _rightVec.set(Math.cos(camYaw), 0, -Math.sin(camYaw));
+        photoTarget.x += (_forwardVec.x * iz + _rightVec.x * ix) / len * speed * dt;
+        photoTarget.z += (_forwardVec.z * iz + _rightVec.z * ix) / len * speed * dt;
+        const dx = photoTarget.x - player.x;
+        const dz = photoTarget.z - player.z;
+        const d = Math.hypot(dx, dz);
+        if (d > PHOTO_RANGE) {
+          photoTarget.x = player.x + (dx / d) * PHOTO_RANGE;
+          photoTarget.z = player.z + (dz / d) * PHOTO_RANGE;
+        }
+      }
+      const floorY = insideCabin ? INTERIOR.y : floorHeightAt(photoTarget.x, photoTarget.z);
+      photoTarget.y = THREE.MathUtils.damp(photoTarget.y, floorY + 1.1, 6, dt);
+      const horiz = Math.cos(camPitch) * camDist;
+      _desiredCamPos.set(
+        photoTarget.x + Math.sin(camYaw) * horiz,
+        photoTarget.y + Math.sin(camPitch) * camDist,
+        photoTarget.z + Math.cos(camYaw) * horiz,
+      );
+      const minY = (insideCabin ? INTERIOR.y : floorHeightAt(_desiredCamPos.x, _desiredCamPos.z)) + 0.25;
+      _desiredCamPos.y = Math.max(minY, _desiredCamPos.y);
+      camera.position.lerp(_desiredCamPos, 1 - Math.exp(-10 * dt));
+      camera.lookAt(photoTarget);
+      playerRig.root.visible = !photoRef.current.hidePlayer;
+    }
+
+    function leavePhotoMode() {
+      photoWasActive = false;
+      camPitch = THREE.MathUtils.clamp(camPitch, PLAY_PITCH[0], PLAY_PITCH[1]);
+      camDist = THREE.MathUtils.clamp(camDist, PLAY_DIST[0], PLAY_DIST[1]);
+      playerRig.root.visible = true;
+      resetTouchMove();
+      keysHeld.clear();
       interactJustPressed = false;
     }
 
@@ -1184,19 +1488,34 @@ export function GameCanvas({
         );
         camera.lookAt(-2.6, 2.2, -5.8);
         updateAmbientScene(dt, elapsedSec);
+      } else if (activePhase === 'playing' && photoRef.current.active) {
+        updateAmbientScene(dt, elapsedSec);
+        updatePhotoCamera(dt);
       } else if (activePhase === 'playing') {
+        if (photoWasActive) leavePhotoMode();
         updateAmbientScene(dt, elapsedSec);
         updateGameplay(dt, elapsedSec);
       }
 
       if (moodInside !== insideCabin) applyInteriorMood(insideCabin);
       world.skyDome.position.copy(camera.position);
+      updateWorldLook(dt, elapsedSec);
+      sunLight.position.copy(sunLight.target.position).add(SUN_OFFSET);
 
       renderer.info.reset();
       if (activeEffConfig.postProcessingEnabled && !isSoftwareGl) {
         composer.render();
       } else {
         renderer.render(scene, camera);
+      }
+      if (captureRequested) {
+        // Read the frame just drawn, before the browser clears it.
+        captureRequested = false;
+        try {
+          renderer.domElement.toBlob((blob) => callbacksRef.current.onPhotoCaptured(blob), 'image/png');
+        } catch {
+          callbacksRef.current.onPhotoCaptured(null);
+        }
       }
       perfStats.drawCalls = renderer.info.render.calls;
       perfStats.triangles = renderer.info.render.triangles;
@@ -1242,6 +1561,8 @@ export function GameCanvas({
       window.removeEventListener('resize', onResize);
 
       particles.dispose();
+      precipitation.dispose();
+      for (const gm of gardenMeshes) if (gm) disposeGroup(gm);
       cupGeo.dispose();
       cupMat.dispose();
       teaGeo.dispose();

@@ -22,6 +22,8 @@ interface SettingsModalProps {
   onResume: () => void;
   onRestart: () => void;
   onReturnTitle: () => void;
+  /** Only in the pause menu. */
+  onPhotoMode?: () => void;
 }
 
 export function SettingsModal({
@@ -33,6 +35,7 @@ export function SettingsModal({
   onResume,
   onRestart,
   onReturnTitle,
+  onPhotoMode,
 }: SettingsModalProps) {
   const { t, lang, setLang } = useI18n();
   const dialogRef = useModalFocus();
@@ -361,6 +364,32 @@ export function SettingsModal({
                 </div>
                 <p className="text-xs text-[#b7a38f]">{t.settings.touchControlsHint}</p>
               </div>
+              <div className="space-y-1.5" role="group" aria-labelledby="time-flow-label">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span id="time-flow-label" className="text-sm font-medium text-[#e7d6c3]">
+                    {t.settings.timeFlow}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(['normal', 'slow', 'still'] as const).map((flow) => (
+                      <button
+                        key={flow}
+                        type="button"
+                        data-testid={`time-flow-${flow}`}
+                        aria-pressed={preferences.timeFlow === flow}
+                        onClick={() => updatePref('timeFlow', flow)}
+                        className={`rounded-lg border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                          preferences.timeFlow === flow
+                            ? 'border-[#e6a845] bg-[#e6a845]/20 text-[#ffdf9e]'
+                            : 'border-[#8e6e53]/35 bg-[#1b1410] text-[#cbb8a3] hover:border-[#c97448]'
+                        }`}
+                      >
+                        {t.settings.timeOptions[flow]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <p className="text-xs text-[#b7a38f]">{t.settings.timeFlowHint}</p>
+              </div>
               <div className="border-t border-[#8e6e53]/20 pt-5">
                 <SwitchRow
                   label={t.settings.tips}
@@ -428,6 +457,16 @@ export function SettingsModal({
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#8e6e53]/25 px-6 py-4">
           {mode === 'pause' && (
             <>
+              {onPhotoMode && (
+                <button
+                  type="button"
+                  data-testid="pause-photo-mode"
+                  onClick={onPhotoMode}
+                  className="mr-auto rounded-lg border border-[#8e6e53]/40 px-4 py-2 text-xs font-medium text-[#d8c6b4] transition-colors hover:bg-[#32261e]"
+                >
+                  {t.settings.photoMode}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onReturnTitle}

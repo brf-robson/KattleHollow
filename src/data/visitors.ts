@@ -10,7 +10,7 @@ import type { ArtifactId, TeaId } from '../game/types';
 export const VISITOR_DATA = {
   fox: { favorites: ['golden_chamomile', 'crimson_hibiscus', 'forest_spice'], gift: 'wind_chime', color: '#D9763E' },
   hedgehog: { favorites: ['woodland_mint', 'grove_ginger'], gift: 'apple_basket', color: '#8A6A4E' },
-  owl: { favorites: ['twilight_lavender', 'moonlit_bloom'], gift: 'book_stack', color: '#A68A66' },
+  owl: { favorites: ['twilight_lavender', 'moonlit_bloom', 'midnight_jasmine'], gift: 'book_stack', color: '#A68A66' },
   rabbit: { favorites: ['meadow_lemongrass', 'golden_chamomile'], gift: 'flower_wreath', color: '#CFC6BA' },
 } as const satisfies Record<string, { favorites: readonly TeaId[]; gift: ArtifactId; color: string }>;
 

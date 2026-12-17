@@ -70,6 +70,7 @@ export function TitleScreen({
         [['E'], c.interact],
         [['B'], c.store],
         [['J'], c.journal],
+        [['C'], c.photo],
         [['Esc'], c.pause],
       ];
 

@@ -35,7 +35,8 @@ npm run dev        # http://localhost:3000
 | Space | Hop |
 | E | Interact (gather, brew, place, trade, rest) |
 | B | Store |
-| J | Journal |
+| J | Journal (tasks and album) |
+| C | Photo mode (H hides its buttons) |
 | M | Mute |
 | Esc / P | Pause |
 
@@ -64,7 +65,10 @@ src/
   data/                Content: herbs, teas, decor, spots, visitors, tasks,
                        milestones and world layout (tests check they fit)
   game/
-    cozyLoop.ts        Rules: herbs, teas, visitors, milestones, coins, journal, save/load
+    cozyLoop.ts        Rules: herbs, teas, visitors, milestones, coins, journal, garden, album, save/load
+    worldTime.ts       Game clock, seasons, weather, night herbs (data in src/data/seasons.ts)
+    skyCycle.ts        Lighting keyframes for the day, weather and season colours
+    precipitation.ts   Rain, snow, leaves and petals (GPU-animated)
     worldBuilder.ts    Scene assembly (meadow, grove, decor spots)
     interior.ts        The room inside the cabin
     models.ts          Procedural 3D models (cabin, herbs, stall, player)

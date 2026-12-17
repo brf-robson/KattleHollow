@@ -145,6 +145,20 @@ export function HerbIcon({ herbId, className = 'w-5 h-5' }: { herbId: HerbId; cl
       </svg>
     );
   }
+  if (herbId === 'jasmine') {
+    // Five pointed white petals around a pale gold eye
+    return (
+      <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+        <path d="M12 21V14" stroke="#3f5d39" strokeWidth="2" strokeLinecap="round" />
+        <g fill="#f6f2e2" stroke="#3b3a4a" strokeWidth="1.3" strokeLinejoin="round">
+          {[0, 72, 144, 216, 288].map((a) => (
+            <path key={a} d="M12 9 C10.6 6.6 11 4 12 2.6 C13 4 13.4 6.6 12 9 Z" transform={`rotate(${a} 12 9)`} />
+          ))}
+        </g>
+        <circle cx="12" cy="9" r="1.5" fill="#f2d27a" />
+      </svg>
+    );
+  }
   if (herbId === 'ginger') {
     return (
       <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
