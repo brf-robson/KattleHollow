@@ -50,6 +50,7 @@ import { resolveGraphicsConfig, tierOf } from '../game/graphics';
 import { AutoQualityController, type QualityTier } from '../game/autoQuality';
 import type { CozyAudioEngine } from '../game/audio';
 import { pinchZoom, resetTouchMove, touchMove, touchMoveSpeed } from '../game/touchInput';
+import { PAD_LOOK_PITCH_SPEED, PAD_LOOK_YAW_SPEED, padAnalog, resetPadAnalog } from '../game/gamepadInput';
 
 export interface CanvasBridgeCallbacks {
   onPromptChange: (prompt: ActivePrompt | null) => void;
@@ -630,6 +631,23 @@ export function GameCanvas({
       keysHeld.clear();
       canvasPointers.clear();
       resetTouchMove();
+      resetPadAnalog();
+    };
+
+    /** Right stick turns the camera, triggers zoom (gameplay and photo mode). */
+    const applyPadCamera = (dt: number) => {
+      if (padAnalog.lookX === 0 && padAnalog.lookY === 0 && padAnalog.zoom === 0) return;
+      const prefs = preferencesRef.current;
+      const s = prefs.cameraSensitivity;
+      camYaw -= padAnalog.lookX * PAD_LOOK_YAW_SPEED * s * dt * (prefs.invertCameraX ? -1 : 1);
+      const [minP, maxP] = photoRef.current.active ? PHOTO_PITCH : PLAY_PITCH;
+      camPitch = THREE.MathUtils.clamp(
+        camPitch + padAnalog.lookY * PAD_LOOK_PITCH_SPEED * s * dt * (prefs.invertCameraY ? -1 : 1),
+        minP,
+        maxP,
+      );
+      const [minD, maxD] = photoRef.current.active ? PHOTO_DIST : PLAY_DIST;
+      camDist = THREE.MathUtils.clamp(camDist + padAnalog.zoom * 5 * dt, minD, maxD);
     };
 
     const currentPinchSpan = () => {
@@ -1052,6 +1070,7 @@ export function GameCanvas({
 
       if (!modalOpenRef.current && !relaxMode) {
         if (keysHeld.has('KeyQ')) camYaw += 1.65 * dt;
+        applyPadCamera(dt);
       }
 
       let inputX = 0;
@@ -1071,6 +1090,11 @@ export function GameCanvas({
         inputX = touchMove.x;
         inputZ = touchMove.z;
         moveSpeed = touchMoveSpeed(touchMove.magnitude, 3.9, 5.6);
+      } else if (!keyboardMoving && padAnalog.moveMagnitude > 0 && !modalOpenRef.current && !relaxMode) {
+        // Gamepad left stick: same walk-to-jog curve as the on-screen stick.
+        inputX = padAnalog.moveX;
+        inputZ = padAnalog.moveZ;
+        moveSpeed = touchMoveSpeed(padAnalog.moveMagnitude, 3.9, 5.6);
       }
       if (touchMove.jumpRequested) {
         touchMove.jumpRequested = false;
@@ -1434,9 +1458,13 @@ export function GameCanvas({
       if (ix === 0 && iz === 0 && touchMove.magnitude > 0) {
         ix = touchMove.x;
         iz = touchMove.z;
+      } else if (ix === 0 && iz === 0 && padAnalog.moveMagnitude > 0) {
+        ix = padAnalog.moveX;
+        iz = padAnalog.moveZ;
       }
       touchMove.jumpRequested = false;
       if (keysHeld.has('KeyQ')) camYaw += 1.65 * dt;
+      applyPadCamera(dt);
       const len = Math.hypot(ix, iz);
       if (len > 0.01) {
         const speed = (keysHeld.has('ShiftLeft') || keysHeld.has('ShiftRight') ? 7 : 3.6) * Math.min(1, len);

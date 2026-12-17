@@ -29,6 +29,9 @@ import {
   getFilledSlotCount,
   isFreshProgress,
   loadProgress,
+  exportSaveFile,
+  parseSaveFile,
+  saveFileName,
   saveProgress,
   placeArtifact,
   recordRelaxMoment,
@@ -63,6 +66,8 @@ import type { MILESTONES } from './data/milestones';
 import { StoreModal } from './components/StoreModal';
 import { JournalModal } from './components/JournalModal';
 import { FpsCounter } from './components/FpsCounter';
+import { useGamepad, type PadContext } from './hooks/useGamepad';
+import { onOfflineReady } from './game/pwa';
 
 export default function App() {
   const initialAutostart = useMemo(() => {
@@ -97,6 +102,8 @@ export default function App() {
   const [resetSignal, setResetSignal] = useState(0);
   const [interactSignal, setInteractSignal] = useState(0);
   const [confirmNewGame, setConfirmNewGame] = useState(false);
+  /** A save file the player picked, waiting for "replace and load". */
+  const [pendingImport, setPendingImport] = useState<CozyProgressState | null>(null);
   const [drink, setDrink] = useState({ signal: 0, colorCss: '#d8a14a' });
   const [visitorOpen, setVisitorOpen] = useState(false);
   const [milestoneKind, setMilestoneKind] = useState<keyof typeof MILESTONES>('cabin');
@@ -245,7 +252,7 @@ export default function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (confirmNewGame) return;
+      if (confirmNewGame || pendingImport) return;
       if (phase === 'title') {
         if (titleSettingsOpen) {
           if (e.code === 'Escape') setTitleSettingsOpen(false);
@@ -330,6 +337,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     confirmNewGame,
+    pendingImport,
     toggleMute,
     phase,
     titleSettingsOpen,
@@ -383,7 +391,7 @@ export default function App() {
   // The clock: runs once a second while playing with nothing open (faster while resting).
   useEffect(() => {
     if (phase !== 'playing' || photo.active) return;
-    if (kettleOpen || visitorOpen || placementSlotModal || storeOpen || journalOpen || gardenOpen || confirmNewGame) return;
+    if (kettleOpen || visitorOpen || placementSlotModal || storeOpen || journalOpen || gardenOpen || confirmNewGame || pendingImport) return;
     const perSecond = minutesPerRealSecond(preferences.timeFlow) * (relaxSpot ? RELAX_TIME_MULTIPLIER : 1);
     if (perSecond <= 0) return;
     const timer = window.setInterval(() => setProgress((prev) => advanceWorld(prev, perSecond)), 1000);
@@ -398,6 +406,7 @@ export default function App() {
     journalOpen,
     gardenOpen,
     confirmNewGame,
+    pendingImport,
     preferences.timeFlow,
     relaxSpot,
   ]);
@@ -600,6 +609,97 @@ export default function App() {
     [showToast],
   );
 
+  // --- Save file export / import -------------------------------------------
+  const handleExportSave = useCallback(() => {
+    const name = saveFileName();
+    const blob = new Blob([exportSaveFile(progress)], { type: 'application/json' });
+    const file = new File([blob], name, { type: 'application/json' });
+    // On phones the share sheet is how a file is kept (iOS ignores downloads).
+    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+    if (touchDetectedRef.current && nav.canShare?.({ files: [file] })) {
+      navigator.share({ files: [file] }).then(
+        () => showToast(tRef.current.toasts.saveExported),
+        () => undefined,
+      );
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast(tRef.current.toasts.saveExported);
+  }, [progress, showToast]);
+
+  const handleImportSave = useCallback(
+    (file: File) => {
+      file.text().then(
+        (text) => {
+          const state = parseSaveFile(text);
+          if (state) setPendingImport(state);
+          else showToast(tRef.current.toasts.saveImportFailed, 4500);
+        },
+        () => showToast(tRef.current.toasts.saveImportFailed, 4500),
+      );
+    },
+    [showToast],
+  );
+
+  const applyImport = useCallback(
+    (state: CozyProgressState) => {
+      setPendingImport(null);
+      setProgress(state);
+      setActivePrompt(null);
+      setKettleOpen(false);
+      setVisitorOpen(false);
+      setPlacementSlotModal(null);
+      setStoreOpen(false);
+      setJournalOpen(false);
+      setGardenOpen(false);
+      setRelaxSpot(null);
+      setPhoto((p) => ({ ...p, active: false, minuteOverride: null }));
+      setResetSignal((n) => n + 1);
+      setTitleSettingsOpen(false);
+      setPhase((p) => (p === 'title' ? 'title' : 'playing'));
+      showToast(tRef.current.toasts.saveImported);
+    },
+    [showToast],
+  );
+
+  // The first time the game is fully cached, say it now plays offline.
+  useEffect(() => onOfflineReady(() => showToast(tRef.current.toasts.offlineReady)), [showToast]);
+
+  // --- Game controller ------------------------------------------------------
+  const padStateRef = useRef({ phase, photoActive: photo.active, relaxing: relaxSpot !== null });
+  padStateRef.current = { phase, photoActive: photo.active, relaxing: relaxSpot !== null };
+  const padInUse = useGamepad({
+    context: (): PadContext => {
+      const st = padStateRef.current;
+      if (st.phase === 'title') return 'title';
+      if (st.phase !== 'playing') return 'none';
+      return st.photoActive ? 'photo' : 'play';
+    },
+    relaxing: () => padStateRef.current.relaxing,
+    onCapturePhoto: () => capturePhoto(),
+  });
+  const [padConnected, setPadConnected] = useState(false);
+  useEffect(() => {
+    const update = (e: Event) => {
+      const any = Array.from(navigator.getGamepads?.() ?? []).some((p) => p && p.connected);
+      setPadConnected(any);
+      if (e.type === 'gamepadconnected') showToast(tRef.current.toasts.gamepadConnected);
+    };
+    window.addEventListener('gamepadconnected', update);
+    window.addEventListener('gamepaddisconnected', update);
+    return () => {
+      window.removeEventListener('gamepadconnected', update);
+      window.removeEventListener('gamepaddisconnected', update);
+    };
+  }, [showToast]);
+
   const canvasCallbacks = useMemo(
     () => ({
       onPromptChange: setActivePrompt,
@@ -629,7 +729,8 @@ export default function App() {
     gardenOpen ||
     phase === 'paused' ||
     phase === 'gameover' ||
-    confirmNewGame;
+    confirmNewGame ||
+    pendingImport !== null;
   const filledSpots = getFilledSlotCount(progress);
   const claimableTasks = getClaimableTaskCount(progress);
   const hasProgress = !isFreshProgress(progress);
@@ -659,11 +760,12 @@ export default function App() {
           hasProgress={hasProgress}
           progress={progress}
           filledSpots={filledSpots}
-          covered={titleSettingsOpen || confirmNewGame}
+          covered={titleSettingsOpen || confirmNewGame || pendingImport !== null}
           onStart={startGame}
           onNewGame={requestNewGame}
           onOpenSettings={() => setTitleSettingsOpen(true)}
           touchMode={touchMode}
+          padMode={padInUse}
         />
       )}
 
@@ -678,6 +780,7 @@ export default function App() {
           onToggleUi={() => setPhotoUiHidden((h) => !h)}
           onCapture={capturePhoto}
           onExit={exitPhotoMode}
+          padMode={padInUse}
         />
       )}
 
@@ -707,6 +810,7 @@ export default function App() {
           onStandUp={() => setRelaxSpot(null)}
           onInteract={() => setInteractSignal((n) => n + 1)}
           touchMode={touchMode}
+          padMode={padInUse}
           onFullscreenUnavailable={() => showToast(t.toasts.fullscreenUnavailable, 7000)}
         />
       )}
@@ -797,6 +901,9 @@ export default function App() {
           }}
           onRestart={requestNewGame}
           onPhotoMode={phase === 'paused' ? enterPhotoMode : undefined}
+          onExportSave={handleExportSave}
+          onImportSave={handleImportSave}
+          padConnected={padConnected}
           onReturnTitle={() => {
             setGardenOpen(false);
             setRelaxSpot(null);
@@ -831,6 +938,30 @@ export default function App() {
             restartGame();
           }}
           onCancel={() => setConfirmNewGame(false)}
+        />
+      )}
+
+      {/* Outside the play HUD (title, pause, photo mode) toasts still need a place to show. */}
+      {toastText && !(phase === 'playing' && !photo.active) && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-50 flex items-end justify-center px-4">
+          <div
+            role="status"
+            data-testid="global-toast"
+            className="max-w-md rounded-lg border border-[#e6a845]/45 bg-[#261b14]/95 px-3.5 py-2 text-xs font-medium text-[#ffe6be] shadow-md max-sm:text-[11px]"
+          >
+            {toastText}
+          </div>
+        </div>
+      )}
+
+      {pendingImport && (
+        <ConfirmDialog
+          title={t.confirmImport.title}
+          message={t.confirmImport.message(pendingImport.brewedTeas.length, pendingImport.coins)}
+          confirmLabel={t.confirmImport.confirm}
+          cancelLabel={t.common.cancel}
+          onConfirm={() => applyImport(pendingImport)}
+          onCancel={() => setPendingImport(null)}
         />
       )}
     </main>

@@ -8,6 +8,7 @@ interface PhotoModeOverlayProps {
   /** Minute of the day on the game clock, shown when the slider is on "now". */
   clockMinute: number;
   touchMode: boolean;
+  padMode?: boolean;
   uiHidden: boolean;
   flash: boolean;
   onChange: (next: PhotoModeState) => void;
@@ -24,6 +25,7 @@ export function PhotoModeOverlay({
   photo,
   clockMinute,
   touchMode,
+  padMode = false,
   uiHidden,
   flash,
   onChange,
@@ -57,7 +59,7 @@ export function PhotoModeOverlay({
           <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 sm:p-5 short:p-2">
             <div className="rounded-lg border border-[#8e6e53]/40 bg-[#221914]/80 px-3 py-2 text-xs text-[#e9d9c6] short:py-1.5">
               <div className="font-semibold text-[#fff3e2]">{t.photo.title}</div>
-              <div className="max-sm:hidden">{touchMode ? t.photo.hintTouch : t.photo.hint}</div>
+              <div className="max-sm:hidden">{padMode ? t.photo.hintPad : touchMode ? t.photo.hintTouch : t.photo.hint}</div>
             </div>
             <div className="pointer-events-auto flex gap-2">
               <button type="button" onClick={onToggleUi} className={button} aria-label={t.photo.hideUi}>

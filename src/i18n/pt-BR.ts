@@ -331,6 +331,8 @@ export const ptBR: Dictionary = {
     restingWindow: 'Descansando no banco da janela · Esc ou clique para levantar',
     relaxingFireTouch: 'Relaxando na fogueira · Toque para levantar',
     restingWindowTouch: 'Descansando no banco da janela · Toque para levantar',
+    relaxingFirePad: 'Relaxando perto da fogueira · Aperte B para levantar',
+    restingWindowPad: 'Descansando no banco da janela · Aperte B para levantar',
     photoMode: 'Modo foto (C)',
   },
 
@@ -377,6 +379,17 @@ export const ptBR: Dictionary = {
       rain: 'A chuva rega o canteiro: suas mudas crescem mais rápido enquanto chove.',
       garden: 'Compre sementes na aba Sementes do mercado (B) e plante no canteiro ao lado da fogueira.',
       photo: 'Aperte C para o modo foto: esconda o HUD, mova a câmera à vontade, escolha a hora e salve a imagem.',
+    },
+    stepsPad: {
+      gather: 'Chegue perto de uma erva brilhante com o analógico esquerdo e aperte A para colher.',
+      brew: 'Colha algumas ervas e aperte A na chaleira de cobre, na varanda da cabana, para preparar um chá.',
+      journal: 'Aperte RB para abrir o diário e pegar as moedas das tarefas concluídas.',
+      place: 'Vá até um pedestal de pedra ou a varanda e aperte A para colocar um artefato.',
+      store: 'Visite a barraca do mercado (ou aperte LB) para vender ervas e comprar decorações.',
+      night: 'A noite chegou. O jasmim-da-noite só floresce agora: procure flores claras em forma de estrela pelo vale.',
+      rain: 'A chuva rega o canteiro, então as mudas crescem mais rápido enquanto chove.',
+      garden: 'Compre sementes na aba Sementes do mercado (LB) e plante no canteiro perto da fogueira.',
+      photo: 'Aperte Y para o modo foto: mova a câmera à vontade, escolha a hora e aperte A para salvar a foto.',
     },
     stepsTouch: {
       gather: 'Use o controle à esquerda para chegar perto de uma erva brilhando e toque no botão da mão para colher.',
@@ -492,6 +505,18 @@ export const ptBR: Dictionary = {
     touchControls: 'Controles de toque',
     touchControlsHint: 'Controle e botões na tela. No automático, aparecem quando você joga com os dedos.',
     touchOptions: { auto: 'Automático', on: 'Ligado', off: 'Desligado' },
+    gamepad: 'Controle de videogame',
+    gamepadHint: 'Conecte ou pareie um controle e aperte qualquer botão. Analógico esquerdo anda, direito olha, A interage, X pula, LB loja, RB diário, Y foto, Start pausa. Nos menus o direcional move, A escolhe e B volta.',
+    gamepadConnected: 'Conectado',
+    gamepadNone: 'Nenhum encontrado',
+    saveSection: 'Seu jogo salvo',
+    saveHint: 'Guarde uma cópia do progresso em arquivo, ou carregue uma em outro aparelho ou navegador.',
+    exportSave: 'Exportar save',
+    importSave: 'Importar save',
+    installApp: 'Instalar app',
+    installHint: 'Instale o KattleHollow como app: ele abre na própria janela e funciona sem internet depois da primeira visita.',
+    installIos: 'No iPhone ou iPad: toque em Compartilhar no Safari e depois em "Adicionar à Tela de Início".',
+    installed: 'Instalado como app',
     on: 'Ligado',
     off: 'Desligado',
     language: 'Idioma',
@@ -580,6 +605,7 @@ export const ptBR: Dictionary = {
     character: 'Personagem',
     hint: 'Arraste para girar · roda para zoom · WASD para mover · Esc para sair',
     hintTouch: 'Arraste para girar · pinça para zoom · joystick para mover',
+    hintPad: 'Analógico direito gira · gatilhos dão zoom · analógico esquerdo move · A tira a foto · B sai',
   },
 
   milestone: {
@@ -598,6 +624,13 @@ export const ptBR: Dictionary = {
     newAfternoon: 'Nova tarde',
   },
 
+  confirmImport: {
+    title: 'Carregar este save?',
+    message: (teas: number, coins: number) =>
+      `O arquivo tem ${teas} chás e ${coins} moedas. Ele substitui o jogo atual. Exporte antes se quiser guardar o atual.`,
+    confirm: 'Substituir e carregar',
+  },
+
   confirmNewGame: {
     title: 'Começar um novo jogo?',
     message:
@@ -606,6 +639,11 @@ export const ptBR: Dictionary = {
   },
 
   toasts: {
+    saveExported: 'Save exportado para um arquivo.',
+    saveImported: 'Save carregado. Bem-vindo de volta ao vale!',
+    saveImportFailed: 'Esse arquivo não é um save do KattleHollow.',
+    offlineReady: 'Pronto para jogar offline.',
+    gamepadConnected: 'Controle conectado. Aperte A para interagir.',
     fullscreenUnavailable:
       'Sem tela cheia aqui. No iPhone: Compartilhar → Adicionar à Tela de Início.',
     gathered: (herb: string) => `Você colheu ${herb}`,

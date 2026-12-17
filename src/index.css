@@ -141,3 +141,11 @@ body {
     overflow-y: visible;
   }
 }
+
+/* Game controller: focus moves by d-pad, so always show the ring (focus() from
+   script does not count as keyboard focus in every browser). */
+[data-input="pad"] :where(button, a, input, select, textarea, [role="switch"], [tabindex]):focus {
+  outline: 2px solid #fff2df;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(230, 168, 69, 0.45);
+}
