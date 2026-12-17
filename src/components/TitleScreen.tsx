@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Maximize, Minimize } from 'lucide-react';
 import { TitleLockup } from './GameIcons';
+import { FeedbackLink } from './FeedbackLink';
 import { useFullscreen } from '../hooks/useFullscreen';
 import { DICTIONARIES, LANGUAGES, useI18n } from '../i18n';
 import type { CozyProgressState } from '../game/types';
@@ -20,6 +21,8 @@ interface TitleScreenProps {
   touchMode: boolean;
   /** Show game controller buttons. */
   padMode?: boolean;
+  /** The browser refused to open the feedback form in a new tab. */
+  onFeedbackBlocked?: () => void;
 }
 
 const LANGUAGE_SHORT: Record<string, string> = { en: 'EN', 'pt-BR': 'PT' };
@@ -42,6 +45,7 @@ export function TitleScreen({
   onOpenSettings,
   touchMode,
   padMode = false,
+  onFeedbackBlocked,
 }: TitleScreenProps) {
   const { t, lang, setLang } = useI18n();
   const primaryRef = useRef<HTMLButtonElement>(null);
@@ -99,8 +103,14 @@ export function TitleScreen({
           'linear-gradient(90deg, rgba(24, 17, 12, 0.82) 0%, rgba(24, 17, 12, 0.5) 34%, rgba(24, 17, 12, 0) 62%), linear-gradient(0deg, rgba(24, 17, 12, 0.55) 0%, rgba(24, 17, 12, 0) 28%)',
       }}
     >
-      {/* Language quick switch and full screen */}
+      {/* Feedback link, full screen and language quick switch */}
       <div className="title-fade absolute right-6 top-6 flex items-center gap-2 pointer-events-auto md:right-10 md:top-8 short:right-4 short:top-4">
+        <FeedbackLink
+          compact
+          testId="title-feedback"
+          onBlocked={onFeedbackBlocked}
+          className="h-9 justify-center rounded-lg border border-[#f5dfc0]/25 bg-[#19120e]/75 px-2.5 text-xs font-medium text-[#ffe9c7] transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-[#fff2df]"
+        />
         {fullscreen.supported && (
           <button
             type="button"

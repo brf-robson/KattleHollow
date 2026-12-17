@@ -384,6 +384,25 @@
         font-size: 13px;
       }
 
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+
+      footer a.feedback {
+        color: var(--honey);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+
+      footer a.feedback:hover {
+        color: var(--honey-2);
+      }
+
       footer .wrap {
         display: flex;
         flex-wrap: wrap;
@@ -614,6 +633,10 @@
     <footer>
       <div class="wrap">
         <span>KattleHollow</span>
+        <a class="feedback" data-feedback href="https://form.typeform.com/to/u5HwkC4j" target="_blank" rel="noopener noreferrer"
+          ><span lang="en">Send a suggestion or bug</span><span lang="pt-BR">Enviar sugestão ou erro</span
+          ><span class="sr-only" lang="en"> (opens in a new tab)</span><span class="sr-only" lang="pt-BR"> (abre em uma nova aba)</span></a
+        >
         <span>
           <span lang="en">Made with React and Three.js. All art and sound are generated in code.</span
           ><span lang="pt-BR">Feito com React e Three.js. Toda a arte e o som são gerados por código.</span>
@@ -637,6 +660,10 @@
           document.documentElement.lang = next;
           document.querySelectorAll('[data-set-lang]').forEach(function (b) {
             b.setAttribute('aria-pressed', String(b.getAttribute('data-set-lang') === next));
+          });
+          // The feedback form records the language (Typeform hidden field "lang").
+          document.querySelectorAll('[data-feedback]').forEach(function (a) {
+            a.href = 'https://form.typeform.com/to/u5HwkC4j#lang=' + encodeURIComponent(next) + '&platform=site';
           });
           document.title =
             next === 'pt-BR' ? 'KattleHollow — um jogo aconchegante de chá na mata' : 'KattleHollow — a cozy woodland tea game';

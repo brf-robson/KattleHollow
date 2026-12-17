@@ -13,6 +13,7 @@ import { HERB_DEFINITIONS, TEA_RECIPES } from '../game/cozyLoop';
 import { HerbIcon } from './GameIcons';
 import { DICTIONARIES, LANGUAGES, useI18n } from '../i18n';
 import { useModalFocus } from '../hooks/useModalFocus';
+import { FeedbackLink } from './FeedbackLink';
 import { canPromptInstall, isIos, isStandalone, onInstallAvailabilityChange, promptInstall } from '../game/pwa';
 
 interface SettingsModalProps {
@@ -26,6 +27,8 @@ interface SettingsModalProps {
   onReturnTitle: () => void;
   /** Only in the pause menu. */
   onPhotoMode?: () => void;
+  /** The browser refused to open the feedback form in a new tab. */
+  onFeedbackBlocked?: () => void;
   /** Download the current save as a file. */
   onExportSave: () => void;
   /** A file the player picked to load. */
@@ -44,6 +47,7 @@ export function SettingsModal({
   onRestart,
   onReturnTitle,
   onPhotoMode,
+  onFeedbackBlocked,
   onExportSave,
   onImportSave,
   padConnected,
@@ -569,11 +573,16 @@ export function SettingsModal({
                   type="button"
                   data-testid="pause-photo-mode"
                   onClick={onPhotoMode}
-                  className="mr-auto rounded-lg border border-[#8e6e53]/40 px-4 py-2 text-xs font-medium text-[#d8c6b4] transition-colors hover:bg-[#32261e]"
+                  className="rounded-lg border border-[#8e6e53]/40 px-4 py-2 text-xs font-medium text-[#d8c6b4] transition-colors hover:bg-[#32261e]"
                 >
                   {t.settings.photoMode}
                 </button>
               )}
+              <FeedbackLink
+                testId="pause-feedback"
+                onBlocked={onFeedbackBlocked}
+                className="mr-auto rounded-lg border border-[#8e6e53]/40 px-4 py-2 text-xs font-medium text-[#d8c6b4] transition-colors hover:bg-[#32261e] hover:text-[#fff2df]"
+              />
               <button
                 type="button"
                 onClick={onReturnTitle}

@@ -548,6 +548,13 @@ export const ptBR: Dictionary = {
     photoMode: 'Modo foto',
   },
 
+  feedback: {
+    link: 'Enviar sugestão ou erro',
+    short: 'Sugestões',
+    newTab: 'abre o formulário em uma nova aba',
+    blocked: 'O navegador bloqueou a nova aba. Clique ou toque em “Enviar sugestão ou erro” para abrir o formulário.',
+  },
+
   seasons: { summer: 'Verão', autumn: 'Outono', winter: 'Inverno', spring: 'Primavera' },
 
   weather: { clear: 'Céu limpo', rain: 'Chuva fina', fog: 'Névoa', snow: 'Neve' },
