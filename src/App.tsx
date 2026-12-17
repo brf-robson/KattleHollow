@@ -766,6 +766,7 @@ export default function App() {
           onOpenSettings={() => setTitleSettingsOpen(true)}
           touchMode={touchMode}
           padMode={padInUse}
+          onFeedbackBlocked={() => showToast(t.feedback.blocked, 7000)}
         />
       )}
 
@@ -901,6 +902,7 @@ export default function App() {
           }}
           onRestart={requestNewGame}
           onPhotoMode={phase === 'paused' ? enterPhotoMode : undefined}
+          onFeedbackBlocked={() => showToast(t.feedback.blocked, 7000)}
           onExportSave={handleExportSave}
           onImportSave={handleImportSave}
           padConnected={padConnected}

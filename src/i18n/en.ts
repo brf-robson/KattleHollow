@@ -550,6 +550,13 @@ export const en = {
     photoMode: 'Photo mode',
   },
 
+  feedback: {
+    link: 'Send a suggestion or bug',
+    short: 'Feedback',
+    newTab: 'opens the form in a new tab',
+    blocked: 'The browser blocked the new tab. Click or tap “Send a suggestion or bug” to open the form.',
+  },
+
   seasons: { summer: 'Summer', autumn: 'Autumn', winter: 'Winter', spring: 'Spring' },
 
   weather: { clear: 'Clear', rain: 'Light rain', fog: 'Mist', snow: 'Snow' },
