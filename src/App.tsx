@@ -121,6 +121,7 @@ export default function App() {
       preferences.masterVolume,
       preferences.ambienceVolume,
       preferences.effectsVolume,
+      preferences.musicVolume,
     );
   }, [preferences]);
 
@@ -196,6 +197,7 @@ export default function App() {
     setRelaxSpot(null);
     setPhotoUiHidden(false);
     setPhoto((p) => ({ ...p, active: true, minuteOverride: null }));
+    setPreferences((p) => (p.photoTried ? p : { ...p, photoTried: true }));
     setPhase('playing');
   }, []);
 
@@ -689,7 +691,7 @@ export default function App() {
           modalOpen={modalOpen}
           relaxSpot={relaxSpot}
           activePrompt={activePrompt}
-          tutorialStep={preferences.tutorialHidden ? null : getTutorialStep(progress)}
+          tutorialStep={preferences.tutorialHidden ? null : getTutorialStep(progress, { photoTried: preferences.photoTried })}
           onHideTutorial={() => setPreferences((p) => ({ ...p, tutorialHidden: true }))}
           onOpenJournal={() => {
             setStoreOpen(false);
