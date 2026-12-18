@@ -419,6 +419,7 @@ export const ptBR: Dictionary = {
     garden: 'Canteiro',
     wardrobe: 'Guarda-roupa',
     bed: 'Cama',
+    bedroomDoor: 'Porta do Quartinho',
     actions: {
       gather: 'Colher erva',
       open_store: 'Abrir loja',
@@ -840,6 +841,7 @@ export const ptBR: Dictionary = {
     served: (name: string, coins: number) => `${name} toma o chá todo feliz (+${coins} moedas)`,
     visitorGift: (name: string, artifact: string) => `${name} deixou um presente: ${artifact}`,
     brambles: 'O espinheiro está fechado demais. Termine a cabana primeiro (3 chás, 5 lugares).',
+    bedroomLocked: 'O quartinho ainda está fechado. Construa na loja, aba Melhorias (Quartinho, 300 moedas).',
     seasonArrived: (season: string) => `Chegou ${season === 'Verão' || season === 'Outono' || season === 'Inverno' ? 'o' : 'a'} ${season.toLowerCase()} ao vale`,
     harvested: (list: string) => `Colheu ${list}`,
     seedBought: (herb: string) => `Comprou uma semente de ${herb}`,

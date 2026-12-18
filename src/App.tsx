@@ -853,6 +853,11 @@ export default function App() {
       onToggleRelax: handleToggleRelax,
       onOpenVisitor: () => setVisitorOpen(true),
       onBrambles: () => showToast(tRef.current.toasts.brambles),
+      onBedroomLocked: () => {
+        showToast(tRef.current.toasts.bedroomLocked);
+        setStoreTab('upgrades');
+        setStoreOpen(true);
+      },
       onOpenGarden: () => setGardenOpen(true),
       onOpenWardrobe: () => setWardrobeOpen(true),
       onSleep: (kind: 'sleep' | 'nap') => {

@@ -148,7 +148,8 @@ export type InteractableKind =
   | 'grove_gate'
   | 'garden'
   | 'wardrobe'
-  | 'bed';
+  | 'bed'
+  | 'bedroom_door';
 
 export type PromptAction =
   | 'gather'
