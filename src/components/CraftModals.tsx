@@ -20,6 +20,9 @@ import {
   isTeaKnown,
   secretTeasFound,
   visitorReward,
+  canServeVisitor,
+  shelfCount,
+  storeLevel,
 } from '../game/cozyLoop';
 import { EXPERIMENT_HERB_COUNT } from '../data/teas';
 import { VISITOR_DATA, VISITOR_GIFT_AFTER } from '../data/visitors';
@@ -146,6 +149,11 @@ function RecipeRow({
           <span className="truncate text-sm font-semibold text-[#fff2df]">{t.teas[recipe.id].name}</span>
           {recipe.secret && <span className="text-[11px] font-medium text-[#c9a8f0]">· {t.kettle.secretFound}</span>}
           {alreadyBrewed && <span className="text-[11px] font-medium text-[#9ec78d]">· {t.kettle.brewed}</span>}
+          {storeLevel(progress) >= 2 && shelfCount(progress, recipe.id) > 0 && (
+            <span className="text-[11px] font-medium text-[#d6be9c]">
+              · {t.kettle.onShelf(shelfCount(progress, recipe.id))}
+            </span>
+          )}
         </div>
         <p className="mt-1 text-xs text-[#bfa993]">{t.teas[recipe.id].description}</p>
         <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
@@ -479,7 +487,8 @@ export function VisitorModal({ progress, onServe, onClose }: VisitorModalProps) 
   const v = progress.visitor;
   if (!v) return null;
   const recipe = TEA_RECIPES.find((r) => r.id === v.tea)!;
-  const ready = canBrewTea(progress, v.tea);
+  const onShelf = shelfCount(progress, v.tea);
+  const ready = canServeVisitor(progress);
   const name = t.visitors[v.id].name;
   const cups = progress.visitorVisits[v.id];
   const giftGiven = progress.ownedArtifacts.includes(VISITOR_DATA[v.id].gift);
@@ -513,6 +522,11 @@ export function VisitorModal({ progress, onServe, onClose }: VisitorModalProps) 
           ))}
           <span className="text-[#f4c95d]">· {t.visitor.reward(visitorReward(v.tea))}</span>
         </div>
+        {onShelf > 0 && (
+          <p className="mt-1.5 text-[11px] text-[#a5d395]" data-testid="visitor-from-shelf">
+            {t.visitor.fromShelf(onShelf)}
+          </p>
+        )}
         {!ready && (
           <ul className="mt-1.5 space-y-0.5 text-[11px] text-[#c9a58f]">
             {(Object.entries(recipe.ingredients) as [HerbId, number][])

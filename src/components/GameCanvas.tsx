@@ -23,8 +23,20 @@ import {
   HERB_GATHER_RADIUS,
   herbRingOpacity,
   drinkPose,
+  upgradeColliders,
+  CABIN_BOX,
+  WORLD_CIRCLE_COLLIDERS,
 } from '../game/worldMath';
-import { HERB_DEFINITIONS, TEA_RECIPES, artifactColor, isGroveOpen, readyPlotCount, slotArea } from '../game/cozyLoop';
+import {
+  HERB_DEFINITIONS,
+  TEA_RECIPES,
+  artifactColor,
+  gardenPlotCount,
+  isGroveOpen,
+  readyPlotCount,
+  slotArea,
+  storeLevel,
+} from '../game/cozyLoop';
 import { createLightingFrame, sampleLighting, applyWeather, SEASON_LOOKS } from '../game/skyCycle';
 import { createPrecipitation, type PrecipKind } from '../game/precipitation';
 import { firefliesOut, isHerbSpawnActive, seasonOfDay, weatherAt } from '../game/worldTime';
@@ -400,6 +412,18 @@ export function GameCanvas({
       if (v) teaMat.emissive.copy(teaMat.color);
     };
     syncVisitorRef.current();
+
+    // Obstacles, including the ones upgrades add; rebuilt only when the upgrades change.
+    let collidersKey = '';
+    let colliders = WORLD_CIRCLE_COLLIDERS;
+    const worldColliders = () => {
+      const key = progressRef.current.upgrades.join(',');
+      if (key !== collidersKey) {
+        collidersKey = key;
+        colliders = [...WORLD_CIRCLE_COLLIDERS, ...upgradeColliders(progressRef.current.upgrades)];
+      }
+      return colliders;
+    };
 
     // The garden bed: one plant per plot, small while growing, full and bobbing when ready.
     const gardenMeshes: (THREE.Group | null)[] = world.gardenPlots.map(() => null);
@@ -1021,6 +1045,12 @@ export function GameCanvas({
 
       const groveOpen = isGroveOpen(progressRef.current);
       world.groveGate.visible = !groveOpen;
+      // Upgrades bought at the store show up in the world (Phase 4.5).
+      const extraStretches = (gardenPlotCount(progressRef.current.upgrades) - 4) / 2;
+      world.gardenExtensions.forEach((g, i) => (g.visible = i < extraStretches));
+      const level = storeLevel(progressRef.current);
+      world.stallLevel2.visible = level >= 2;
+      world.stallLevel3.visible = level >= 3;
       if (visitorGroup) {
         const bob = visitorGroup.getObjectByName('bob');
         if (bob) bob.position.y = Math.abs(Math.sin(elapsedSec * 2.6)) * 0.06;
@@ -1171,7 +1201,7 @@ export function GameCanvas({
           const local = resolveInteriorCollision(nextX - INTERIOR.x, nextZ - INTERIOR.z, 0.42);
           resolved = { x: local.x + INTERIOR.x, z: local.z + INTERIOR.z };
         } else {
-          const pushed = resolvePlayerCollision(nextX, nextZ, 0.42);
+          const pushed = resolvePlayerCollision(nextX, nextZ, 0.42, [CABIN_BOX], worldColliders());
           resolved = clampToOpenWorld(player.x, player.z, pushed.x, pushed.z, isGroveOpen(progressRef.current));
         }
         const movedDist = Math.hypot(resolved.x - player.x, resolved.z - player.z);
@@ -1454,8 +1484,12 @@ export function GameCanvas({
           });
         }
 
-        // 9. Garden bed: harvest what is ready, otherwise tend it
-        consider(Math.hypot(player.x - world.gardenBedPos.x, player.z - world.gardenBedPos.z), 2.0, {
+        // 9. Garden bed (and its extra stretches): harvest what is ready, otherwise tend it
+        let dGarden = Math.hypot(player.x - world.gardenBedPos.x, player.z - world.gardenBedPos.z);
+        for (const ext of world.gardenExtensions) {
+          if (ext.visible) dGarden = Math.min(dGarden, Math.hypot(player.x - ext.position.x, player.z - ext.position.z) + 0.4);
+        }
+        consider(dGarden, 2.0, {
           id: 'garden',
           kind: 'garden',
           action: readyPlotCount(progressRef.current) > 0 ? 'harvest_garden' : 'tend_garden',

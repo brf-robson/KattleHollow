@@ -1,6 +1,6 @@
 import { Sprout } from 'lucide-react';
 import type { CozyProgressState, HerbId } from '../game/types';
-import { HERB_IDS, plotMinutesLeft, readyPlotCount } from '../game/cozyLoop';
+import { HERB_IDS, gardenSpeed, plotMinutesLeft, readyPlotCount } from '../game/cozyLoop';
 import { GARDEN_HARVEST_YIELD } from '../data/garden';
 import { minutesPerRealSecond, type TimeFlow } from '../game/worldTime';
 import { HerbIcon } from './GameIcons';
@@ -92,7 +92,7 @@ export function GardenModal({ progress, timeFlow, onPlant, onHarvest, onBuySeeds
                         ? t.garden.empty
                         : plot.growth >= 1
                           ? t.garden.ready
-                          : `${t.garden.growing} · ${pct}%${rate > 0 ? ` · ${t.garden.minutesLeft(plotMinutesLeft(plot, rate))}` : ''}`}
+                          : `${t.garden.growing} · ${pct}%${rate > 0 ? ` · ${t.garden.minutesLeft(plotMinutesLeft(plot, rate, gardenSpeed(progress)))}` : ''}`}
                     </div>
                   </div>
                 </div>

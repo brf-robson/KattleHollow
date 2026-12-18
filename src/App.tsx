@@ -9,6 +9,7 @@ import type {
   JournalTaskId,
   PlacementSlotId,
   TeaId,
+  UpgradeId,
   VisitorId,
 } from './game/types';
 import { autoGraphics, loadGraphics, saveGraphics } from './game/graphics';
@@ -37,6 +38,8 @@ import {
   placeArtifact,
   recordRelaxMoment,
   sellHerb,
+  sellTea,
+  buyUpgrade,
   advanceWorld,
   buySeed,
   harvestGarden,
@@ -589,13 +592,49 @@ export default function App() {
     [showToast],
   );
 
+  const toastSale = useCallback(
+    (name: string, res: { earned: number; amount: number; filledOrder: boolean }, one: (n: string, c: number) => string) => {
+      const tx = tRef.current;
+      if (res.filledOrder) showToast(tx.toasts.orderFilled(res.earned));
+      else if (res.amount > 1) showToast(tx.toasts.soldMany(res.amount, name, res.earned));
+      else showToast(one(name, res.earned));
+    },
+    [showToast],
+  );
+
   const handleSellHerb = useCallback(
-    (herbId: HerbId) => {
+    (herbId: HerbId, count: number) => {
       setProgress((prev) => {
-        const res = sellHerb(prev, herbId);
+        const res = sellHerb(prev, herbId, count);
         if (!res.sold) return prev;
         audioRef.current?.playCoinChime();
-        showToast(tRef.current.toasts.sold(tRef.current.herbs[herbId].name, res.earned));
+        toastSale(tRef.current.herbs[herbId].name, res, tRef.current.toasts.sold);
+        return res.next;
+      });
+    },
+    [toastSale],
+  );
+
+  const handleSellTea = useCallback(
+    (teaId: TeaId, count: number) => {
+      setProgress((prev) => {
+        const res = sellTea(prev, teaId, count);
+        if (!res.sold) return prev;
+        audioRef.current?.playCoinChime();
+        toastSale(tRef.current.teas[teaId].name, res, tRef.current.toasts.teaSold);
+        return res.next;
+      });
+    },
+    [toastSale],
+  );
+
+  const handleBuyUpgrade = useCallback(
+    (upgradeId: UpgradeId) => {
+      setProgress((prev) => {
+        const res = buyUpgrade(prev, upgradeId);
+        if (!res.purchased) return prev;
+        audioRef.current?.playCoinChime();
+        showToast(tRef.current.toasts.upgradeBought(tRef.current.upgrades[upgradeId].name));
         return res.next;
       });
     },
@@ -891,6 +930,8 @@ export default function App() {
           initialTab={storeTab}
           onBuyArtifact={handleBuyArtifact}
           onSellHerb={handleSellHerb}
+          onSellTea={handleSellTea}
+          onBuyUpgrade={handleBuyUpgrade}
           onBuySeed={handleBuySeed}
           onClose={() => {
             setStoreOpen(false);

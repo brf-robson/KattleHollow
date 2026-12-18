@@ -1,5 +1,6 @@
-import type { BoxCollider, CircleCollider } from './types';
+import type { BoxCollider, CircleCollider, UpgradeId } from './types';
 import { COPSE_TREES, GROVE } from '../data/world';
+import { GARDEN_EXTENSIONS } from '../data/garden';
 
 /**
  * How far from the cabin the player can walk. Phase 2 widened it from 26 m
@@ -112,6 +113,18 @@ export function groundHeightAt(x: number, z: number): number {
 export function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);
+}
+
+/**
+ * Obstacles that appear with upgrades (Phase 4.5): the extra garden bed
+ * stretches and the stall's tea shelf.
+ */
+export function upgradeColliders(upgrades: readonly UpgradeId[]): CircleCollider[] {
+  const out: CircleCollider[] = [];
+  const stretches = upgrades.includes('garden_eight') ? 2 : upgrades.includes('garden_six') ? 1 : 0;
+  for (const [x, z] of GARDEN_EXTENSIONS.slice(0, stretches)) out.push({ x, z, radius: 0.6 });
+  if (upgrades.includes('stall_awning')) out.push({ x: 7.82, z: -3.57, radius: 0.45 });
+  return out;
 }
 
 /**

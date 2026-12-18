@@ -431,6 +431,7 @@ export const en = {
     secretsFound: (found: number, total: number) => `Secret blends found: ${found}/${total}`,
     outOfSeason: 'Out of season: only one plant grows wild now. The garden bed can grow more.',
     nightOnly: 'It opens only at night.',
+    onShelf: (n: number) => `${n} on the shelf`,
   },
 
   visitor: {
@@ -440,6 +441,7 @@ export const en = {
     giftProgress: (cups: number, total: number) => `Cups served: ${cups}/${total} · a gift after ${total}`,
     giftGiven: 'Already left you a gift. Still loves a cup!',
     serve: 'Brew & serve',
+    fromShelf: (n: number) => `You have ${n} on the shelf: serving one keeps your herbs.`,
     notNow: 'Not now',
   },
 
@@ -465,12 +467,27 @@ export const en = {
     title: 'Woodland Market',
     subtitle: 'Trade herbs for Acorn Coins and buy new yard artifacts.',
     buyTab: 'Buy Artifacts',
-    sellTab: 'Sell Herbs',
+    sellTab: 'Sell',
     sellOne: (price: number) => `Sell 1 · +${price}`,
     seedsTab: 'Seeds',
     seedNote: 'Seeds of herbs you have picked. Plant them in the garden bed next to the campfire: they grow in any season.',
     seedLocked: 'Pick this herb in the wild once to unlock its seeds.',
     seedOwned: (n: number) => `In satchel: ${n}`,
+    upgradesTab: 'Upgrades',
+    upgradesNote: 'Each upgrade changes something you can see in the hollow.',
+    upgradeOwned: 'Built',
+    needsMilestone: (milestone: string) => `Opens with “${milestone}”.`,
+    needsHarvests: (n: number) => (n === 1 ? 'Harvest the garden bed once first.' : `Harvest the garden bed ${n} more times first.`),
+    needsUpgrades: (list: string) => `First: ${list}.`,
+    herbsHeading: 'Herbs',
+    teasHeading: 'Teas on the shelf',
+    shelfNote: (max: number) => `Every cup you brew waits here, up to ${max} of each.`,
+    shelfEmpty: 'Nothing on the shelf yet. Brew at the copper kettle.',
+    shelfCount: (n: number) => `On the shelf: ${n}`,
+    sellFive: 'Sell 5',
+    order: (item: string, price: number) => `Today's order: ${item}. The first one pays ${price}.`,
+    orderDone: "Today's order is filled. A new one comes tomorrow.",
+    orderBadge: "Today's order",
   },
 
   journal: {
@@ -683,6 +700,33 @@ export const en = {
     photoSaved: 'Photo saved',
     photoReady: 'Photo ready to share',
     photoFailed: 'Could not save the photo',
+    upgradeBought: (name: string) => `Built: ${name}`,
+    teaSold: (tea: string, coins: number) => `Sold ${tea} for +${coins} Coins`,
+    soldMany: (n: number, item: string, coins: number) => `Sold ${n} ${item} for +${coins} Coins`,
+    orderFilled: (coins: number) => `Today's order filled (+${coins} Coins)`,
+  },
+
+  upgrades: {
+    stall_awning: {
+      name: 'Refurbished Stall',
+      description: 'A new awning and a tea shelf. Every cup you brew waits there, and the stall buys teas.',
+    },
+    garden_six: {
+      name: 'Bigger Garden Bed',
+      description: 'Two more plots next to the garden bed (6 in all).',
+    },
+    watering_can: {
+      name: 'Copper Watering Can',
+      description: 'Garden plants grow 25% faster, rain or shine.',
+    },
+    stall_market: {
+      name: 'Little Market',
+      description: 'The stall grows into a market. Each day it asks for one herb or tea and pays 50% more for it.',
+    },
+    garden_eight: {
+      name: 'Second Garden Row',
+      description: 'Two more plots (8 in all).',
+    },
   },
 };
 

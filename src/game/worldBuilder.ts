@@ -7,6 +7,7 @@ import {
   createCabinGroup,
   createCampfireGroup,
   createGardenBedGroup,
+  createGardenExtensionGroup,
   createHerbCluster,
   createSignpostGroup,
   createTradingStallGroup,
@@ -16,6 +17,7 @@ import { BRIDGE_Z, creekCenterX, groundHeightAt, westBankX } from './worldMath';
 import { batchStaticMeshes } from './staticBatch';
 import { BUILD_PLOTS, COPSE_TREES, GROVE, HERB_SPAWNS, type WorldArea } from '../data/world';
 import { SLOT_DATA } from '../data/slots';
+import { GARDEN_EXTENSIONS } from '../data/garden';
 import { buildCabinInterior, type InteriorHandles } from './interior';
 import { addSeasonTint, createSeasonTint, type SeasonTint } from './seasonMaterials';
 import { addGrassWind, createGrassTuftGeometry, fbm2, seededRandom } from './foliage';
@@ -73,6 +75,11 @@ export interface WorldHandles {
   /** Centre of each plot in the garden bed (world space, on the soil). */
   gardenPlots: THREE.Vector3[];
   gardenBedPos: THREE.Vector3;
+  /** Extra garden bed stretches (plots 5–6 and 7–8), shown once bought. */
+  gardenExtensions: THREE.Group[];
+  /** The stall's level 2 and level 3 parts, shown once bought. */
+  stallLevel2: THREE.Group;
+  stallLevel3: THREE.Group;
   setSkyRadius: (radius: number) => void;
   grass: THREE.InstancedMesh;
   totalGrassCount: number;
@@ -467,6 +474,12 @@ export function buildCozyWorld(
 
   const gardenBed = createGardenBedGroup(textures);
   scene.add(gardenBed);
+  // Extra stretches of bed east of it, bought as upgrades (6 and 8 plots).
+  const gardenExtensions = GARDEN_EXTENSIONS.map(([x, z]) => {
+    const g = createGardenExtensionGroup(textures, x, z);
+    scene.add(g);
+    return g;
+  });
 
   const signpost = createSignpostGroup();
   scene.add(signpost);
@@ -618,6 +631,8 @@ export function buildCozyWorld(
     [6.4, -4.2, 1.8],   // trading stall
     [-6.4, -4.2, 1.6],  // wishing well
     [6.2, 0.2, 1.5],    // garden bed
+    ...GARDEN_EXTENSIONS.map(([x, z]) => [x, z, 1.0] as [number, number, number]), // garden bed upgrades
+    [7.82, -3.57, 0.8], // stall tea shelf (store level 2)
     [7.4, 3.6, 1.8],    // campfire
     [-2.4, 1.6, 0.9],   // signpost
     ...Object.values(SLOT_DATA)
@@ -962,12 +977,19 @@ export function buildCozyWorld(
     flowers: flowerInst,
     totalFlowerCount: placedFlowers,
     gardenPlots: [
-      [-0.52, -0.18],
-      [-0.17, 0.18],
-      [0.18, -0.18],
-      [0.53, 0.18],
-    ].map(([x, z]) => new THREE.Vector3(6.2 + x, 0.38, 0.2 + z)),
+      [6.2 - 0.52, 0.2 - 0.18],
+      [6.2 - 0.17, 0.2 + 0.18],
+      [6.2 + 0.18, 0.2 - 0.18],
+      [6.2 + 0.53, 0.2 + 0.18],
+      ...GARDEN_EXTENSIONS.flatMap(([x, z]) => [
+        [x - 0.18, z - 0.18],
+        [x + 0.18, z + 0.18],
+      ]),
+    ].map(([x, z]) => new THREE.Vector3(x, 0.38, z)),
     gardenBedPos: new THREE.Vector3(6.2, 0, 0.2),
+    gardenExtensions,
+    stallLevel2: tradingStall.level2,
+    stallLevel3: tradingStall.level3,
     setSkyRadius: (radius: number) => skyDome.scale.setScalar(radius),
     grass: grassInst,
     totalGrassCount,

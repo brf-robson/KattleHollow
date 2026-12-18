@@ -429,6 +429,7 @@ export const ptBR: Dictionary = {
     secretsFound: (found: number, total: number) => `Receitas secretas encontradas: ${found}/${total}`,
     outOfSeason: 'Fora de época: só um pé cresce na natureza agora. O canteiro pode plantar mais.',
     nightOnly: 'Só abre à noite.',
+    onShelf: (n: number) => `${n} na prateleira`,
   },
 
   visitor: {
@@ -438,6 +439,7 @@ export const ptBR: Dictionary = {
     giftProgress: (cups: number, total: number) => `Xícaras servidas: ${cups}/${total} · um presente depois de ${total}`,
     giftGiven: 'Já deixou um presente para você. Mas ainda adora um chá!',
     serve: 'Preparar e servir',
+    fromShelf: (n: number) => `Você tem ${n} na prateleira: servir uma xícara de lá poupa suas ervas.`,
     notNow: 'Agora não',
   },
 
@@ -463,12 +465,27 @@ export const ptBR: Dictionary = {
     title: 'Mercado da Mata',
     subtitle: 'Troque ervas por Moedas de Bolota e compre novos artefatos.',
     buyTab: 'Comprar artefatos',
-    sellTab: 'Vender ervas',
+    sellTab: 'Vender',
     sellOne: (price: number) => `Vender 1 · +${price}`,
     seedsTab: 'Sementes',
     seedNote: 'Sementes das ervas que você já colheu. Plante no canteiro ao lado da fogueira: elas crescem em qualquer estação.',
     seedLocked: 'Colha esta erva na natureza uma vez para liberar as sementes.',
     seedOwned: (n: number) => `Na bolsa: ${n}`,
+    upgradesTab: 'Melhorias',
+    upgradesNote: 'Cada melhoria muda algo que você vê no vale.',
+    upgradeOwned: 'Feito',
+    needsMilestone: (milestone: string) => `Abre com “${milestone}”.`,
+    needsHarvests: (n: number) => (n === 1 ? 'Colha o canteiro uma vez antes.' : `Colha o canteiro mais ${n} vezes antes.`),
+    needsUpgrades: (list: string) => `Antes: ${list}.`,
+    herbsHeading: 'Ervas',
+    teasHeading: 'Chás na prateleira',
+    shelfNote: (max: number) => `Cada xícara que você prepara espera aqui, até ${max} de cada.`,
+    shelfEmpty: 'Nada na prateleira ainda. Prepare chás na chaleira de cobre.',
+    shelfCount: (n: number) => `Na prateleira: ${n}`,
+    sellFive: 'Vender 5',
+    order: (item: string, price: number) => `Pedido do dia: ${item}. O primeiro paga ${price}.`,
+    orderDone: 'O pedido de hoje já foi atendido. Amanhã vem outro.',
+    orderBadge: 'Pedido do dia',
   },
 
   journal: {
@@ -680,5 +697,32 @@ export const ptBR: Dictionary = {
     photoSaved: 'Foto salva',
     photoReady: 'Foto pronta para compartilhar',
     photoFailed: 'Não deu para salvar a foto',
+    upgradeBought: (name: string) => `Pronto: ${name}`,
+    teaSold: (tea: string, coins: number) => `Você vendeu ${tea} por +${coins} moedas`,
+    soldMany: (n: number, item: string, coins: number) => `Você vendeu ${n} × ${item} por +${coins} moedas`,
+    orderFilled: (coins: number) => `Pedido do dia atendido (+${coins} moedas)`,
+  },
+
+  upgrades: {
+    stall_awning: {
+      name: 'Barraca reformada',
+      description: 'Toldo novo e uma prateleira de chás. Cada xícara que você prepara espera ali, e a barraca compra chás.',
+    },
+    garden_six: {
+      name: 'Canteiro maior',
+      description: 'Mais dois lugares ao lado do canteiro (6 no total).',
+    },
+    watering_can: {
+      name: 'Regador de cobre',
+      description: 'As plantas do canteiro crescem 25% mais rápido, com chuva ou sol.',
+    },
+    stall_market: {
+      name: 'Mercadinho',
+      description: 'A barraca vira um mercadinho. Todo dia ele pede uma erva ou um chá e paga 50% a mais por ele.',
+    },
+    garden_eight: {
+      name: 'Segunda fileira do canteiro',
+      description: 'Mais dois lugares no canteiro (8 no total).',
+    },
   },
 };

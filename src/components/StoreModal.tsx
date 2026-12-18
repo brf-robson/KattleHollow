@@ -1,7 +1,23 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Coins } from 'lucide-react';
-import type { ArtifactId, CozyProgressState, HerbId } from '../game/types';
-import { ARTIFACT_ITEMS, HERB_DEFINITIONS, isSeedAvailable, seedPrice } from '../game/cozyLoop';
+import type { ArtifactId, CozyProgressState, HerbId, TeaId, UpgradeId } from '../game/types';
+import {
+  ARTIFACT_ITEMS,
+  HERB_DEFINITIONS,
+  TEA_RECIPES,
+  UPGRADE_IDS,
+  dailyOrder,
+  dailyOrderPrice,
+  hasUpgrade,
+  isDailyOrderOpen,
+  isSeedAvailable,
+  missingForUpgrade,
+  seedPrice,
+  shelfCount,
+  storeLevel,
+  teaStorePrice,
+} from '../game/cozyLoop';
+import { TEA_SHELF_MAX, UPGRADE_DATA } from '../data/upgrades';
 import { HerbIcon } from './GameIcons';
 import { useI18n } from '../i18n';
 import { useModalFocus } from '../hooks/useModalFocus';
@@ -9,18 +25,25 @@ import { useModalFocus } from '../hooks/useModalFocus';
 interface StoreModalProps {
   progress: CozyProgressState;
   onBuyArtifact: (artifactId: ArtifactId) => void;
-  onSellHerb: (herbId: HerbId) => void;
+  onSellHerb: (herbId: HerbId, count: number) => void;
+  onSellTea: (teaId: TeaId, count: number) => void;
+  onBuyUpgrade: (upgradeId: UpgradeId) => void;
   onBuySeed: (herbId: HerbId) => void;
   onClose: () => void;
   initialTab?: StoreTab;
 }
 
-export type StoreTab = 'buy' | 'sell' | 'seeds';
+export type StoreTab = 'buy' | 'sell' | 'seeds' | 'upgrades';
+
+/** Sell 5 at once (button, Shift + click or Shift + Enter). */
+const SELL_MANY = 5;
 
 export function StoreModal({
   progress,
   onBuyArtifact,
   onSellHerb,
+  onSellTea,
+  onBuyUpgrade,
   onBuySeed,
   onClose,
   initialTab = 'buy',
@@ -28,6 +51,11 @@ export function StoreModal({
   const { t } = useI18n();
   const dialogRef = useModalFocus();
   const [tab, setTab] = useState<StoreTab>(initialTab);
+
+  const level = storeLevel(progress);
+  const order = dailyOrder(progress);
+  const orderOpen = isDailyOrderOpen(progress);
+  const shelfTeas = TEA_RECIPES.filter((r) => shelfCount(progress, r.id) > 0);
 
   const storeItems = (Object.keys(ARTIFACT_ITEMS) as ArtifactId[]).filter(
     (id) => ARTIFACT_ITEMS[id].storePrice !== null,
@@ -75,6 +103,7 @@ export function StoreModal({
               ['buy', t.store.buyTab],
               ['sell', t.store.sellTab],
               ['seeds', t.store.seedsTab],
+              ['upgrades', t.store.upgradesTab],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -173,47 +202,188 @@ export function StoreModal({
               );
             })}
           </div>
-        ) : (
+        ) : tab === 'upgrades' ? (
           <div className="max-h-[58vh] space-y-2.5 overflow-y-auto px-4 sm:px-6 py-4">
-            {(Object.keys(HERB_DEFINITIONS) as HerbId[]).map((herbId) => {
-              const def = HERB_DEFINITIONS[herbId];
-              const count = progress.herbs[herbId];
-
+            <p className="text-xs text-[#cbb8a3]">{t.store.upgradesNote}</p>
+            {UPGRADE_IDS.map((upgradeId) => {
+              const price = UPGRADE_DATA[upgradeId].price;
+              const owned = hasUpgrade(progress, upgradeId);
+              const missing = missingForUpgrade(progress, upgradeId);
+              const locked = !owned && Object.keys(missing).length > 0;
+              const affordable = progress.coins >= price;
+              const reasons: string[] = [];
+              if (missing.milestone) reasons.push(t.store.needsMilestone(t.milestone[missing.milestone].title));
+              if (missing.gardenHarvests) reasons.push(t.store.needsHarvests(missing.gardenHarvests));
+              if (missing.upgrades) {
+                reasons.push(t.store.needsUpgrades(missing.upgrades.map((u) => t.upgrades[u].name).join(', ')));
+              }
               return (
                 <div
-                  key={herbId}
-                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-lg border border-[#8e6e53]/30 bg-[#1b1410] p-3.5"
+                  key={upgradeId}
+                  data-testid={`upgrade-row-${upgradeId}`}
+                  className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-lg border border-[#8e6e53]/30 bg-[#1b1410] p-3.5 ${
+                    locked ? 'opacity-70' : ''
+                  }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <HerbIcon herbId={herbId} className="h-5 w-5 shrink-0" />
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-[#fff2df]">{t.herbs[herbId].name}</span>
-                        <span className="font-mono text-xs tabular-nums text-[#d6c2ac]">
-                          x{count}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#bfa993]">{t.herbs[herbId].note}</p>
+                  <div className="min-w-[12rem] flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-[#fff2df]">{t.upgrades[upgradeId].name}</span>
+                      {owned && <span className="text-[11px] font-medium text-[#9ec78d]">· {t.store.upgradeOwned}</span>}
                     </div>
+                    <p className="mt-0.5 text-xs text-[#bfa993]">{t.upgrades[upgradeId].description}</p>
+                    {locked && <p className="mt-1 text-[11px] text-[#e0b48a]">{reasons.join(' ')}</p>}
                   </div>
-
                   <button
                     type="button"
-                    disabled={count < 1}
-                    onClick={() => onSellHerb(herbId)}
+                    data-testid={`upgrade-buy-${upgradeId}`}
+                    disabled={owned || locked || !affordable}
+                    onClick={() => onBuyUpgrade(upgradeId)}
                     className={`shrink-0 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap tabular-nums ${
-                      count >= 1
-                        ? 'bg-[#e6a845] text-[#1a110b] hover:bg-[#f2ba5e]'
-                        : 'cursor-not-allowed bg-[#33271f] text-[#7a6857]'
+                      owned
+                        ? 'cursor-default border border-[#8e6e53]/30 bg-[#241b15] text-[#9ec78d]'
+                        : !locked && affordable
+                          ? 'bg-[#e6a845] text-[#1a110b] hover:bg-[#f2ba5e]'
+                          : 'cursor-not-allowed bg-[#33271f] text-[#7a6857]'
                     }`}
                   >
-                    {t.store.sellOne(def.sellPrice)}
+                    {owned ? t.store.upgradeOwned : t.common.buyFor(price)}
                   </button>
                 </div>
               );
             })}
           </div>
+        ) : (
+          <div className="max-h-[58vh] space-y-2.5 overflow-y-auto px-4 sm:px-6 py-4">
+            {order && (
+              <p
+                data-testid="daily-order"
+                className={`rounded-lg border px-3.5 py-2.5 text-xs ${
+                  orderOpen ? 'border-[#e6a845]/55 bg-[#3a2a17] text-[#f8dca6]' : 'border-[#8e6e53]/30 text-[#bfa993]'
+                }`}
+              >
+                {orderOpen
+                  ? t.store.order(order.kind === 'herb' ? t.herbs[order.id].name : t.teas[order.id].name, dailyOrderPrice(order))
+                  : t.store.orderDone}
+              </p>
+            )}
+            {level >= 2 && (
+              <>
+                <h3 className="pt-1 text-xs font-semibold uppercase tracking-wide text-[#d6be9c]">{t.store.teasHeading}</h3>
+                <p className="text-xs text-[#bfa993]">{t.store.shelfNote(TEA_SHELF_MAX)}</p>
+                {shelfTeas.length === 0 && <p className="text-xs text-[#9d8a77]">{t.store.shelfEmpty}</p>}
+                {shelfTeas.map((recipe) => {
+                  const count = shelfCount(progress, recipe.id);
+                  const isOrder = orderOpen && order?.kind === 'tea' && order.id === recipe.id;
+                  return (
+                    <SellRow
+                      key={recipe.id}
+                      testId={`sell-tea-${recipe.id}`}
+                      icon={<span className="inline-block h-4 w-4 shrink-0 rounded-sm" style={{ backgroundColor: recipe.cupColorCss }} />}
+                      name={t.teas[recipe.id].name}
+                      count={count}
+                      note={t.store.shelfCount(count)}
+                      price={teaStorePrice(recipe.id)}
+                      orderBadge={isOrder ? t.store.orderBadge : null}
+                      onSell={(n) => onSellTea(recipe.id, n)}
+                    />
+                  );
+                })}
+                <h3 className="pt-2 text-xs font-semibold uppercase tracking-wide text-[#d6be9c]">{t.store.herbsHeading}</h3>
+              </>
+            )}
+            {(Object.keys(HERB_DEFINITIONS) as HerbId[]).map((herbId) => {
+              const isOrder = orderOpen && order?.kind === 'herb' && order.id === herbId;
+              return (
+                <SellRow
+                  key={herbId}
+                  testId={`sell-herb-${herbId}`}
+                  icon={<HerbIcon herbId={herbId} className="h-5 w-5 shrink-0" />}
+                  name={t.herbs[herbId].name}
+                  count={progress.herbs[herbId]}
+                  note={t.herbs[herbId].note}
+                  price={HERB_DEFINITIONS[herbId].sellPrice}
+                  orderBadge={isOrder ? t.store.orderBadge : null}
+                  onSell={(n) => onSellHerb(herbId, n)}
+                />
+              );
+            })}
+          </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** One thing to sell: a herb, or a tea from the shelf. Shift + click sells 5. */
+function SellRow({
+  testId,
+  icon,
+  name,
+  count,
+  note,
+  price,
+  orderBadge,
+  onSell,
+}: {
+  testId: string;
+  icon: ReactNode;
+  name: string;
+  count: number;
+  note: string;
+  price: number;
+  orderBadge: string | null;
+  onSell: (count: number) => void;
+}) {
+  const { t } = useI18n();
+  const enabled = 'bg-[#e6a845] text-[#1a110b] hover:bg-[#f2ba5e]';
+  const disabled = 'cursor-not-allowed bg-[#33271f] text-[#7a6857]';
+  return (
+    <div
+      data-testid={testId}
+      className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-lg border bg-[#1b1410] p-3.5 ${
+        orderBadge ? 'border-[#e6a845]/60' : 'border-[#8e6e53]/30'
+      }`}
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        {icon}
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold text-[#fff2df]">{name}</span>
+            <span className="font-mono text-xs tabular-nums text-[#d6c2ac]">x{count}</span>
+            {orderBadge && (
+              <span className="rounded bg-[#e6a845]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#f4c95d]">{orderBadge}</span>
+            )}
+          </div>
+          <p className="text-xs text-[#bfa993]">{note}</p>
+        </div>
+      </div>
+      <div className="flex shrink-0 gap-2">
+        {count >= 2 && (
+          <button
+            type="button"
+            data-testid={`${testId}-five`}
+            onClick={() => onSell(SELL_MANY)}
+            className={`rounded-lg border border-[#e6a845]/45 px-3 py-2 text-xs font-semibold text-[#f4c95d] hover:bg-[#32251d]`}
+          >
+            {t.store.sellFive}
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={count < 1}
+          onClick={(e) => onSell(e.shiftKey ? SELL_MANY : 1)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && e.shiftKey && count >= 1) {
+              e.preventDefault();
+              onSell(SELL_MANY);
+            }
+          }}
+          className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap tabular-nums ${
+            count >= 1 ? enabled : disabled
+          }`}
+        >
+          {t.store.sellOne(price)}
+        </button>
       </div>
     </div>
   );
