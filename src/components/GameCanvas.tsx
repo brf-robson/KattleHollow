@@ -26,7 +26,11 @@ import {
   upgradeColliders,
   CABIN_BOX,
   WORLD_CIRCLE_COLLIDERS,
+  BRIDGE_RAIL_BOXES,
+  decorColliders,
+  surfaceAt,
 } from '../game/worldMath';
+import { WADE_SPEED } from '../data/surfaces';
 import {
   HERB_DEFINITIONS,
   TEA_RECIPES,
@@ -127,6 +131,8 @@ interface GameCanvasProps {
 
 /** Decor spots that come with an upgrade: their plinth and marker show once it is bought. */
 const UPGRADE_SLOT_IDS = SLOT_IDS.filter((id) => slotUpgrade(id) !== null);
+/** The cabin and the footbridge rails. */
+const WORLD_BOXES = [CABIN_BOX, ...BRIDGE_RAIL_BOXES];
 const PLAY_DIST: [number, number] = [4.2, 11.5];
 const PLAY_PITCH: [number, number] = [0.14, 1.05];
 const PHOTO_DIST: [number, number] = [1.6, 22];
@@ -423,10 +429,15 @@ export function GameCanvas({
     let collidersKey = '';
     let colliders = WORLD_CIRCLE_COLLIDERS;
     const worldColliders = () => {
-      const key = progressRef.current.upgrades.join(',');
+      const placed = progressRef.current.placedArtifacts;
+      const key = `${progressRef.current.upgrades.join(',')}|${Object.values(placed).join(',')}`;
       if (key !== collidersKey) {
         collidersKey = key;
-        colliders = [...WORLD_CIRCLE_COLLIDERS, ...upgradeColliders(progressRef.current.upgrades)];
+        colliders = [
+          ...WORLD_CIRCLE_COLLIDERS,
+          ...upgradeColliders(progressRef.current.upgrades),
+          ...decorColliders(placed),
+        ];
       }
       return colliders;
     };
@@ -1198,6 +1209,9 @@ export function GameCanvas({
       }
 
       const len = Math.hypot(inputX, inputZ);
+      // Wading through the creek is slower (Phase 4.5)
+      const underfoot = surfaceAt(player.x, player.z, insideCabin);
+      if (underfoot === 'water' && player.grounded) moveSpeed *= WADE_SPEED;
 
       if (len > 0.01) {
         inputX /= len;
@@ -1222,7 +1236,7 @@ export function GameCanvas({
           );
           resolved = { x: local.x + INTERIOR.x, z: local.z + INTERIOR.z };
         } else {
-          const pushed = resolvePlayerCollision(nextX, nextZ, 0.42, [CABIN_BOX], worldColliders());
+          const pushed = resolvePlayerCollision(nextX, nextZ, 0.42, WORLD_BOXES, worldColliders());
           resolved = clampToOpenWorld(player.x, player.z, pushed.x, pushed.z, isGroveOpen(progressRef.current));
         }
         const movedDist = Math.hypot(resolved.x - player.x, resolved.z - player.z);
@@ -1239,8 +1253,10 @@ export function GameCanvas({
         stepCycleAccum += movedDist;
         if (stepCycleAccum >= 1.15 && player.grounded) {
           stepCycleAccum = 0;
-          const onPorch = insideCabin || (Math.abs(player.x) < 4.4 && player.z < -2.3 && player.z > -5.5);
-          audioRef.current.playFootstep(onPorch);
+          audioRef.current.playFootstep(underfoot);
+          if (underfoot === 'water') {
+            particles.spawnBurst(player.x, player.y + 0.12, player.z, 0xd6f1f4, 5);
+          }
         }
       }
 

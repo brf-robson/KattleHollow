@@ -1,3 +1,4 @@
+import type { Surface } from '../data/surfaces';
 import {
   musicMood,
   nextMelodyIndex,
@@ -387,24 +388,26 @@ export class CozyAudioEngine {
     this.creatureGain.connect(this.outdoorFilter);
   }
 
-  public playFootstep(onWood: boolean): void {
+  /** A soft step that sounds like what the player walks on (Phase 4.5). */
+  public playFootstep(surface: Surface): void {
     if (this.muted || !this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     const pitchVar = 0.92 + Math.random() * 0.16;
+    const look = FOOTSTEP_LOOK[surface];
 
-    osc.type = onWood ? 'triangle' : 'sine';
-    osc.frequency.setValueAtTime((onWood ? 155 : 95) * pitchVar, now);
-    osc.frequency.exponentialRampToValueAtTime(42, now + 0.065);
+    osc.type = look.wave;
+    osc.frequency.setValueAtTime(look.from * pitchVar, now);
+    osc.frequency.exponentialRampToValueAtTime(look.to, now + look.length * 0.9);
 
-    gain.gain.setValueAtTime(0.06, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    gain.gain.setValueAtTime(look.gain, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + look.length);
 
     osc.connect(gain);
     gain.connect(this.effectsBus ?? this.masterGain);
     osc.start(now);
-    osc.stop(now + 0.075);
+    osc.stop(now + look.length + 0.005);
   }
 
   public playHop(): void {
@@ -500,3 +503,11 @@ export class CozyAudioEngine {
     }
   }
 }
+
+/** Footstep tone per surface: grass is soft and low, wood knocks, stone clicks, water plops. */
+const FOOTSTEP_LOOK: Record<Surface, { wave: OscillatorType; from: number; to: number; length: number; gain: number }> = {
+  grass: { wave: 'sine', from: 95, to: 42, length: 0.07, gain: 0.06 },
+  wood: { wave: 'triangle', from: 155, to: 42, length: 0.07, gain: 0.06 },
+  stone: { wave: 'triangle', from: 260, to: 120, length: 0.045, gain: 0.05 },
+  water: { wave: 'sine', from: 180, to: 420, length: 0.11, gain: 0.05 },
+};

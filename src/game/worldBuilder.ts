@@ -13,7 +13,18 @@ import {
   createTradingStallGroup,
   createWishingWellGroup,
 } from './models';
-import { BRIDGE_Z, POND_WATER_LIFT, creekCenterX, groundHeightAt, westBankX } from './worldMath';
+import {
+  BRIDGE_X,
+  BRIDGE_Z,
+  POND_WATER_LIFT,
+  STEPPING_STONE_SPOTS,
+  creekCenterX,
+  creekMask,
+  creekWaterY,
+  groundHeightAt,
+  westBankX,
+} from './worldMath';
+import { BRIDGE, CREEK_NORTH_Z, CREEK_SOUTH_Z, STEPPING_STONE_LIFT } from '../data/surfaces';
 import { batchStaticMeshes } from './staticBatch';
 import { BUILD_PLOTS, COPSE_TREES, GROVE, HERB_SPAWNS, type WorldArea } from '../data/world';
 import { SLOT_DATA, slotUpgrade } from '../data/slots';
@@ -239,8 +250,7 @@ export function buildCozyWorld(
     const y = groundHeightAt(x, z);
     posAttr.setY(i, y);
 
-    const creekCenter = -11.5 + Math.sin(z * 0.14) * 1.8;
-    const creekDist = Math.abs(x - creekCenter);
+    const creekDist = Math.abs(x - creekCenterX(z)) / Math.max(0.01, creekMask(z));
     const distPathCabinToFire = pointToSegmentDist(x, z, 0, -2.0, 7.2, 3.4);
     const distPathCabinToStore = pointToSegmentDist(x, z, 0, -2.0, 6.2, -3.5);
     const distPathYard = pointToSegmentDist(x, z, 0, -2.0, -8.5, 1.5);
@@ -297,15 +307,21 @@ export function buildCozyWorld(
   scene.add(terrainMesh);
 
   // 2. Stylized shallow woodland creek + Wooden Footbridge + Stone Bridge Lanterns
-  const creekGeo = new THREE.PlaneGeometry(3.3, 212, 8, 106);
+  // The water runs from the spring in the north to the woods in the south and
+  // follows the hills (Phase 4.5: it used to be one flat sheet that stuck out
+  // of the slopes past the meadow).
+  const creekLength = CREEK_SOUTH_Z - CREEK_NORTH_Z;
+  const creekGeo = new THREE.PlaneGeometry(3.3, creekLength, 8, Math.round(creekLength));
   creekGeo.rotateX(-Math.PI / 2);
+  creekGeo.translate(0, 0, (CREEK_NORTH_Z + CREEK_SOUTH_Z) / 2);
   const cPos = creekGeo.attributes.position;
   for (let i = 0; i < cPos.count; i++) {
     const localX = cPos.getX(i);
     const z = cPos.getZ(i);
-    const curveX = -11.5 + Math.sin(z * 0.14) * 1.8;
-    cPos.setX(i, localX + curveX);
-    cPos.setY(i, -0.2);
+    // Narrows to a trickle where it fades into the woods
+    const width = 0.35 + 0.65 * creekMask(z);
+    cPos.setX(i, localX * width + creekCenterX(z));
+    cPos.setY(i, creekWaterY(z));
   }
   creekGeo.computeVertexNormals();
   disposableGeos.push(creekGeo);
@@ -337,6 +353,8 @@ export function buildCozyWorld(
         `#include <color_fragment>
       // Lighter, greener shallows at the banks; deeper teal mid-stream.
       float across = abs(vWaterPos.x - (-11.5 + sin(vWaterPos.z * 0.14) * 1.8));
+      // Fades out among the trees in the south
+      diffuseColor.a *= 1.0 - smoothstep(${(CREEK_SOUTH_Z - 5).toFixed(1)}, ${(CREEK_SOUTH_Z - 0.5).toFixed(1)}, vWaterPos.z);
       float shallow = smoothstep(0.6, 1.6, across);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.78, 0.7), shallow * 0.55);
       // Soft ripple bands drifting downstream.
@@ -351,7 +369,8 @@ export function buildCozyWorld(
       totalEmissiveRadiance += vec3(1.0, 0.93, 0.78) * smoothstep(0.95, 1.0, glint) * 0.3;
       // Foam line where water meets the bank.
       float bank = abs(vWaterPos.x - (-11.5 + sin(vWaterPos.z * 0.14) * 1.8));
-      totalEmissiveRadiance += vec3(0.95, 0.92, 0.85) * smoothstep(1.35, 1.6, bank) * 0.12;`,
+      totalEmissiveRadiance += vec3(0.95, 0.92, 0.85) * smoothstep(1.35, 1.6, bank) * 0.12;
+      totalEmissiveRadiance *= 1.0 - smoothstep(${(CREEK_SOUTH_Z - 7).toFixed(1)}, ${(CREEK_SOUTH_Z - 2).toFixed(1)}, vWaterPos.z);`,
       );
   };
   disposableMats.push(creekMat);
@@ -361,8 +380,9 @@ export function buildCozyWorld(
   scene.add(creekMesh);
 
   const bridgeGroup = new THREE.Group();
-  const bridgeCenterX = -11.5 + Math.sin(1.5 * 0.14) * 1.8;
-  bridgeGroup.position.set(bridgeCenterX, -0.02, 1.5);
+  const bridgeCenterX = BRIDGE_X;
+  // The deck's top matches bridgeDeckY (worldMath), so the player walks on it
+  bridgeGroup.position.set(bridgeCenterX, BRIDGE.deckY - 0.04, BRIDGE.z);
   const bridgeWoodMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: textures.woodAlbedo,
@@ -384,8 +404,9 @@ export function buildCozyWorld(
   }
   const postGeo = new THREE.BoxGeometry(0.14, 0.82, 0.14);
   disposableGeos.push(postGeo);
+  const railZ = BRIDGE.halfWidth - BRIDGE.railInset;
   for (const bx of [-1.85, 1.85]) {
-    for (const bz of [-0.75, 0.75]) {
+    for (const bz of [-railZ, railZ]) {
       const p = new THREE.Mesh(postGeo, bridgeDarkMat);
       p.position.set(bx, 0.34, bz);
       p.castShadow = true;
@@ -394,7 +415,7 @@ export function buildCozyWorld(
   }
   const railGeo = new THREE.BoxGeometry(3.85, 0.08, 0.08);
   disposableGeos.push(railGeo);
-  for (const bz of [-0.75, 0.75]) {
+  for (const bz of [-railZ, railZ]) {
     const r = new THREE.Mesh(railGeo, bridgeDarkMat);
     r.position.set(0, 0.7, bz);
     bridgeGroup.add(r);
@@ -464,6 +485,87 @@ export function buildCozyWorld(
     scene.add(lg);
   }
 
+  // The spring: a mossy rock ledge where the creek begins, with a little waterfall
+  {
+    const springY = groundHeightAt(SPRING.x, SPRING.z);
+    const waterTop = creekWaterY(CREEK_NORTH_Z + 0.6);
+    const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+    disposableGeos.push(rockGeo);
+    const rocks: [number, number, number, number, number, number][] = [
+      // x, z offsets from the spring, y, scale x/y/z
+      [0, 0, 0.5, 2.3, 1.5, 1.4],
+      [-2.0, 0.5, 0.3, 1.5, 1.1, 1.3],
+      [2.0, 0.4, 0.3, 1.6, 1.0, 1.2],
+      [-0.6, -1.4, 1.2, 1.7, 1.3, 1.2],
+      [1.1, -1.2, 1.0, 1.3, 1.0, 1.0],
+      [-2.9, 1.8, 0.1, 0.9, 0.6, 0.8],
+      [2.8, 1.7, 0.1, 0.8, 0.55, 0.8],
+    ];
+    rocks.forEach(([ox, oz, oy, sx, sy, sz], i) => {
+      const rock = new THREE.Mesh(rockGeo, i % 2 ? stoneMat : mossyStoneMat);
+      rock.position.set(SPRING.x + ox, springY + oy, SPRING.z + oz);
+      rock.scale.set(sx, sy, sz);
+      rock.rotation.set(0.2 * i, 0.7 * i, 0.1 * i);
+      rock.castShadow = true;
+      rock.receiveShadow = true;
+      scene.add(rock);
+    });
+    // Falling water: a sheet from the ledge down to the creek, with foam at its foot
+    const fallTop = springY + 1.55;
+    const fallHeight = fallTop - waterTop;
+    const fallGeo = new THREE.PlaneGeometry(1.1, fallHeight, 1, 6);
+    disposableGeos.push(fallGeo);
+    const fallMat = new THREE.MeshStandardMaterial({
+      color: 0xbfe6ea,
+      emissive: 0x6fa9b4,
+      emissiveIntensity: 0.25,
+      roughness: 0.2,
+      transparent: true,
+      opacity: 0.75,
+      side: THREE.DoubleSide,
+    });
+    fallMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = creekUniforms.uTime;
+      shader.fragmentShader = `uniform float uTime;\n${shader.fragmentShader}`.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float streak = sin(vViewPosition.x * 9.0) * 0.5 + 0.5;
+        float flow = fract(vViewPosition.y * 1.6 + uTime * 1.8);
+        diffuseColor.rgb += vec3(0.25) * smoothstep(0.7, 1.0, streak * flow);`,
+      );
+    };
+    disposableMats.push(fallMat);
+    const fall = new THREE.Mesh(fallGeo, fallMat);
+    fall.position.set(creekCenterX(CREEK_NORTH_Z + 0.4), waterTop + fallHeight / 2, CREEK_NORTH_Z + 0.4);
+    fall.rotation.x = -0.12;
+    scene.add(fall);
+    const foamGeo = new THREE.CircleGeometry(0.9, 18);
+    foamGeo.rotateX(-Math.PI / 2);
+    disposableGeos.push(foamGeo);
+    const foamMat = new THREE.MeshStandardMaterial({ color: 0xf2f7f2, transparent: true, opacity: 0.55, roughness: 0.4 });
+    disposableMats.push(foamMat);
+    const foam = new THREE.Mesh(foamGeo, foamMat);
+    foam.position.set(creekCenterX(CREEK_NORTH_Z + 0.9), waterTop + 0.03, CREEK_NORTH_Z + 0.9);
+    foam.scale.set(1.3, 1, 0.8);
+    scene.add(foam);
+  }
+
+  // The second crossing: flat stepping stones near the spring
+  {
+    const stoneTopGeo = new THREE.CylinderGeometry(1, 1.15, 0.3, 9);
+    disposableGeos.push(stoneTopGeo);
+    for (const st of STEPPING_STONE_SPOTS) {
+      const top = creekWaterY(st.z) + STEPPING_STONE_LIFT;
+      const stone = new THREE.Mesh(stoneTopGeo, mossyStoneMat);
+      stone.scale.set(st.radius, 1, st.radius * 0.9);
+      stone.position.set(st.x, top - 0.15, st.z);
+      stone.rotation.y = st.x * 3.1;
+      stone.castShadow = true;
+      stone.receiveShadow = true;
+      scene.add(stone);
+    }
+  }
+
   // 3. Woodland Cabin, Campfire, Trading Stall, Wishing Well, Garden Bed & Signpost
   const cabin = createCabinGroup(textures);
   scene.add(cabin.group);
@@ -496,7 +598,8 @@ export function buildCozyWorld(
   const keepTreeOut = (x: number, z: number): boolean => {
     if (Math.hypot(x - GROVE.x, z - GROVE.z) < GROVE.radius + 2.5) return true;
     if (BUILD_PLOTS.some((p) => Math.hypot(x - p.x, z - p.z) < p.radius + 1.5)) return true;
-    return Math.abs(x - creekCenterX(z)) < 2.6;
+    if (Math.hypot(x - SPRING.x, z - SPRING.z) < 4.5) return true;
+    return creekMask(z) > 0.05 && Math.abs(x - creekCenterX(z)) < 2.6;
   };
   const treeSpots: [number, number, number][] = [];
   // Outer tree line beyond the playable meadow
@@ -507,6 +610,13 @@ export function buildCozyWorld(
   }
   // Small copses dotted around the wider meadow (they have colliders, see worldMath)
   treeSpots.push(...COPSE_TREES);
+  // Woods closing in where the creek fades out in the south (past the walkable edge)
+  for (let k = 0; k < 14; k++) {
+    const tz = CREEK_SOUTH_Z - 7 + k * 0.9;
+    const side = k % 2 ? 1 : -1;
+    const off = tz > CREEK_SOUTH_Z - 1 ? (k % 3) - 1 : side * (2.9 + (k % 3) * 0.8);
+    treeSpots.push([creekCenterX(tz) + off, tz, 300 + k]);
+  }
   for (const [x, z, i] of treeSpots) {
     if (keepTreeOut(x, z)) continue;
 
@@ -647,8 +757,8 @@ export function buildCozyWorld(
   ];
   const isClearForFoliage = (fx: number, fz: number): boolean => {
     if (fx > -5.5 && fx < 5.5 && fz > -12.5 && fz < -1.8) return false;
-    const creekCenter = -11.5 + Math.sin(fz * 0.14) * 1.8;
-    if (Math.abs(fx - creekCenter) < 2.4) return false;
+    if (creekMask(fz) > 0.05 && Math.abs(fx - creekCenterX(fz)) < 2.4) return false;
+    if (STEPPING_STONE_SPOTS.some((st) => Math.hypot(fx - st.x, fz - st.z) < 1.0)) return false;
     for (const [kx, kz, kr] of foliageKeepOutZones) {
       if (Math.hypot(fx - kx, fz - kz) < kr) return false;
     }
@@ -904,6 +1014,47 @@ export function buildCozyWorld(
       }
     }
   }
+  // A little brook from the creek feeds the pond (shown with it)
+  {
+    const startZ = 13.4;
+    const start = new THREE.Vector2(creekCenterX(startZ) - 1.0, startZ);
+    const end = new THREE.Vector2(POND.x + POND.radius - 0.3, POND.z - 0.3);
+    const steps = 28;
+    const brookPos: number[] = [];
+    const brookIdx: number[] = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const cx = start.x + (end.x - start.x) * t;
+      const cz = start.y + (end.y - start.y) * t + Math.sin(t * Math.PI * 2) * 0.9;
+      // direction for the ribbon's sides
+      const nt = Math.min(1, t + 1 / steps);
+      const nx = start.x + (end.x - start.x) * nt - cx;
+      const nz = start.y + (end.y - start.y) * nt + Math.sin(nt * Math.PI * 2) * 0.9 - cz;
+      const nl = Math.hypot(nx, nz) || 1;
+      const half = 0.32 + 0.12 * Math.sin(t * 9);
+      for (const side of [-1, 1]) {
+        const px = cx + (-nz / nl) * half * side;
+        const pz = cz + (nx / nl) * half * side;
+        const py = Math.max(groundHeightAt(px, pz), creekWaterY(pz) + 0.01) + 0.035;
+        brookPos.push(px - westPond.position.x, py - westPond.position.y, pz - westPond.position.z);
+      }
+      if (i < steps) {
+        const k = i * 2;
+        brookIdx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+      }
+    }
+    const brookGeo = new THREE.BufferGeometry();
+    brookGeo.setAttribute('position', new THREE.Float32BufferAttribute(brookPos, 3));
+    brookGeo.setIndex(brookIdx);
+    brookGeo.computeVertexNormals();
+    disposableGeos.push(brookGeo);
+    const brookMat = pondMat.clone();
+    brookMat.side = THREE.DoubleSide;
+    disposableMats.push(brookMat);
+    const brook = new THREE.Mesh(brookGeo, brookMat);
+    brook.receiveShadow = true;
+    westPond.add(brook);
+  }
   scene.add(westPond);
 
   // 8. The grove across the creek: a ring of standing stones, a pond and glowing mushrooms
@@ -1102,6 +1253,8 @@ const GRASS_CLOVER = new THREE.Color(0x4a7038);
 const PATH_DIRT = new THREE.Color(0xb88f62);
 const PATH_DIRT_DARK = new THREE.Color(0x9a7450);
 const CREEK_BANK = new THREE.Color(0xa99272);
+/** The rocks the creek springs from, just north of where its water starts. */
+const SPRING = { x: creekCenterX(CREEK_NORTH_Z - 1.6), z: CREEK_NORTH_Z - 1.6 };
 
 /** smoothstep that also works with edge0 > edge1 (falling edge). */
 function smoothstep01(edge0: number, edge1: number, x: number): number {
