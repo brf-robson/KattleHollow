@@ -59,6 +59,7 @@ import {
   INTERIOR_WARDROBE,
   INTERIOR_SPAWN,
   BEDROOM_BED_SPOT,
+  BEDROOM_DOOR,
   BEDROOM_CAMERA,
   isInBedroom,
   resolveInteriorCollision,
@@ -87,6 +88,9 @@ import type { CozyAudioEngine } from '../game/audio';
 import { pinchZoom, resetTouchMove, touchMove, touchMoveSpeed } from '../game/touchInput';
 import { PAD_LOOK_PITCH_SPEED, PAD_LOOK_YAW_SPEED, padAnalog, resetPadAnalog } from '../game/gamepadInput';
 
+/** Middle of the doorway between the living room and the bedroom (room-local z). */
+const BEDROOM_DOOR_MID_Z = (BEDROOM_DOOR.minZ + BEDROOM_DOOR.maxZ) / 2;
+
 export interface CanvasBridgeCallbacks {
   onPromptChange: (prompt: ActivePrompt | null) => void;
   onGatherHerb: (herbId: ActivePrompt['herbId']) => void;
@@ -96,6 +100,8 @@ export interface CanvasBridgeCallbacks {
   onToggleRelax: (spot: 'campfire' | 'window') => void;
   /** Talked to the visitor waiting by the path. */
   onOpenVisitor: () => void;
+  /** Tried the closed bedroom door before the bedroom upgrade. */
+  onBedroomLocked: () => void;
   /** Tried the brambles while the far bank is still closed. */
   onBrambles: () => void;
   /** Automatic quality picked a new tier. */
@@ -887,6 +893,8 @@ export function GameCanvas({
         callbacksRef.current.onSleep(currentPrompt.action === 'nap' ? 'nap' : 'sleep');
       } else if (currentPrompt.kind === 'visitor') {
         callbacksRef.current.onOpenVisitor();
+      } else if (currentPrompt.kind === 'bedroom_door') {
+        callbacksRef.current.onBedroomLocked();
       } else if (currentPrompt.kind === 'grove_gate') {
         callbacksRef.current.onBrambles();
       } else if (currentPrompt.kind === 'garden') {
@@ -1556,6 +1564,13 @@ export function GameCanvas({
             Math.hypot(player.x - (INTERIOR.x + BEDROOM_BED_SPOT.x), player.z - (INTERIOR.z + BEDROOM_BED_SPOT.z)),
             1.1,
             { id: 'bed', kind: 'bed', action: sleepy ? 'sleep' : 'nap' },
+          );
+        } else {
+          // The closed door in the east wall: say how to open the bedroom.
+          consider(
+            Math.hypot(player.x - (INTERIOR.x + INTERIOR.halfW), player.z - (INTERIOR.z + BEDROOM_DOOR_MID_Z)),
+            1.2,
+            { id: 'bedroom_door', kind: 'bedroom_door', action: 'inspect' },
           );
         }
         (Object.keys(world.placementSlotPositions) as PlacementSlotId[]).forEach((slotId) => {

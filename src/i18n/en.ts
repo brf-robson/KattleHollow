@@ -421,6 +421,7 @@ export const en = {
     garden: 'Garden Bed',
     wardrobe: 'Wardrobe',
     bed: 'Bed',
+    bedroomDoor: 'Bedroom Door',
     actions: {
       gather: 'Gather Herb',
       open_store: 'Open Store',
@@ -843,6 +844,7 @@ export const en = {
     served: (name: string, coins: number) => `${name} sips happily (+${coins} Coins)`,
     visitorGift: (name: string, artifact: string) => `${name} left you a gift: ${artifact}`,
     brambles: 'The brambles are too thick to pass. Finish your cabin first (3 teas, 5 spots).',
+    bedroomLocked: 'The bedroom is still closed. Build it in the store, Upgrades tab (Bedroom, 300 coins).',
     seasonArrived: (season: string) => `${season} has come to the hollow`,
     harvested: (list: string) => `Harvested ${list}`,
     seedBought: (herb: string) => `Bought a ${herb} seed`,

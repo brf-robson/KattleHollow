@@ -442,5 +442,7 @@ export function describePromptTarget(prompt: ActivePrompt, t: Dictionary): strin
       return t.prompts.wardrobe;
     case 'bed':
       return t.prompts.bed;
+    case 'bedroom_door':
+      return t.prompts.bedroomDoor;
   }
 }
