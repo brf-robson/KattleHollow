@@ -176,6 +176,8 @@ export function useGamepad(actions: GamepadActions): boolean {
         if (pressed(PAD.START)) sendKey(modal ? 'Escape' : 'Enter');
         // Bumpers flip between the tabs of a dialog (settings, store, kettle...).
         if (pressed(PAD.LB) || pressed(PAD.RB)) cycleTabs(menuScope, pressed(PAD.RB) ? 1 : -1);
+        // Triggers flip between the subcategory chips under the tabs (store, decor list).
+        if (pressed(PAD.LT) || pressed(PAD.RT)) cycleSubtabs(menuScope, pressed(PAD.RT) ? 1 : -1);
         // X brews the last tea again at the kettle (R on the keyboard).
         if (pressed(PAD.X)) {
           sendKey('KeyR');
@@ -275,6 +277,16 @@ export function useGamepad(actions: GamepadActions): boolean {
 }
 
 /** Presses the next (or previous) tab button: buttons in a row that use aria-pressed. */
+/** LT / RT: the next or previous chip of the dialog's subcategory row (CategoryChips). */
+function cycleSubtabs(scope: ParentNode, step: 1 | -1): void {
+  const chips = Array.from(scope.querySelectorAll<HTMLElement>('[data-subtabs] button[aria-pressed]'));
+  if (chips.length < 2) return;
+  const current = chips.findIndex((el) => el.getAttribute('aria-pressed') === 'true');
+  const next = chips[(current + step + chips.length) % chips.length];
+  next.click();
+  focusEl(next);
+}
+
 function cycleTabs(scope: ParentNode, step: 1 | -1): void {
   const groups = new Map<Element, HTMLElement[]>();
   for (const el of Array.from(scope.querySelectorAll<HTMLElement>('button[aria-pressed], [role="tab"]'))) {

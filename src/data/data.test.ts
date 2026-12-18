@@ -193,3 +193,30 @@ test('clearing herbs: one spot near the cabin each, the rest out in the meadow, 
     for (const o of HERB_SPAWNS) if (o !== s) assert.ok(Math.hypot(s.x - o.x, s.z - o.z) > 3, `${s.id} too close to ${o.id}`);
   }
 });
+
+test('every store item has a category with a name in both languages, and each category is used', async () => {
+  const { DECOR_CATEGORIES } = await import('./decor');
+  const { UPGRADE_CATEGORIES } = await import('./upgrades');
+  const { HERB_CATEGORIES } = await import('./herbs');
+  const { CLOTHING_CATEGORIES } = await import('./wardrobe');
+  const { en } = await import('../i18n/en');
+  const { ptBR } = await import('../i18n/pt-BR');
+  const tables: [string, readonly string[], string[], keyof typeof en.categories][] = [
+    ['decor', DECOR_CATEGORIES, Object.values(DECOR_DATA).map((d) => d.category), 'decor'],
+    ['upgrades', UPGRADE_CATEGORIES, Object.values(UPGRADE_DATA).map((u) => u.category), 'upgrades'],
+    ['herbs', HERB_CATEGORIES, Object.values(HERB_DATA).map((h) => h.category), 'herbs'],
+  ];
+  for (const [name, order, used, key] of tables) {
+    for (const c of used) assert.ok(order.includes(c), `${name}: ${c} is not in its category list`);
+    for (const c of order) {
+      assert.ok(used.includes(c), `${name}: ${c} has no items`);
+      assert.ok((en.categories[key] as Record<string, string>)[c], `en ${name}.${c}`);
+      assert.ok((ptBR.categories[key] as Record<string, string>)[c], `pt-BR ${name}.${c}`);
+    }
+  }
+  for (const c of CLOTHING_CATEGORIES) assert.ok(en.categories.clothes[c] && ptBR.categories.clothes[c], c);
+  // Store furniture: every subcategory has something on sale, so no chip is empty.
+  for (const c of DECOR_CATEGORIES) {
+    assert.ok(Object.values(DECOR_DATA).some((d) => d.category === c && d.storePrice !== null), `nothing on sale in ${c}`);
+  }
+});

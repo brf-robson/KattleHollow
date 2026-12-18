@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Coins } from 'lucide-react';
 import type { ArtifactId, CozyProgressState, HerbId, TeaId, UpgradeId } from '../game/types';
 import {
@@ -20,9 +20,11 @@ import {
   storeLevel,
   teaStorePrice,
 } from '../game/cozyLoop';
-import { TEA_SHELF_MAX, UPGRADE_DATA } from '../data/upgrades';
-import { HERB_DATA } from '../data/herbs';
-import { DYE_DATA, DYE_IDS, HAT_DATA, HAT_IDS, type DyeId, type HatId } from '../data/wardrobe';
+import { TEA_SHELF_MAX, UPGRADE_CATEGORIES, UPGRADE_DATA } from '../data/upgrades';
+import { HERB_CATEGORIES, HERB_DATA } from '../data/herbs';
+import { DECOR_CATEGORIES, DECOR_DATA } from '../data/decor';
+import { CLOTHING_CATEGORIES, DYE_DATA, DYE_IDS, HAT_DATA, HAT_IDS, type DyeId, type HatId } from '../data/wardrobe';
+import { ALL_CATEGORIES, CategoryChips, CategoryHeading, groupByCategory } from './CategoryChips';
 import { HerbIcon } from './GameIcons';
 import { ArtifactThumb, ModelThumb } from './ArtifactThumb';
 import { buildDyeModel, buildHatModel, dyeThumbKey, hatThumbKey } from '../game/thumbnails';
@@ -47,6 +49,24 @@ export type StoreTab = 'buy' | 'sell' | 'seeds' | 'upgrades' | 'clothes';
 /** Sell 5 at once (button, Shift + click or Shift + Enter). */
 const SELL_MANY = 5;
 
+const SELL_CATEGORIES = ['teas', 'herbs'] as const;
+
+/** The subcategory chosen in each tab, kept while the game is open. */
+const chosenCategory: Record<StoreTab, string> = {
+  buy: ALL_CATEGORIES,
+  sell: ALL_CATEGORIES,
+  seeds: ALL_CATEGORIES,
+  upgrades: ALL_CATEGORIES,
+  clothes: ALL_CATEGORIES,
+};
+
+/** How many ids fall in each category (for the chips). */
+function countByCategory<I extends string, C extends string>(ids: readonly I[], categoryOf: (id: I) => C) {
+  const counts: Partial<Record<C, number>> = {};
+  for (const id of ids) counts[categoryOf(id)] = (counts[categoryOf(id)] ?? 0) + 1;
+  return counts;
+}
+
 export function StoreModal({
   progress,
   onBuyArtifact,
@@ -62,6 +82,14 @@ export function StoreModal({
   const { t } = useI18n();
   const dialogRef = useModalFocus();
   const [tab, setTab] = useState<StoreTab>(initialTab);
+  const [categories, setCategories] = useState<Record<StoreTab, string>>(() => ({ ...chosenCategory }));
+  const category = categories[tab];
+  const pickCategory = (value: string) => {
+    chosenCategory[tab] = value;
+    setCategories((c) => ({ ...c, [tab]: value }));
+  };
+  /** A heading per group, only when every category is shown at once. */
+  const showHeadings = category === ALL_CATEGORIES;
   // Hats are pictured in the colours the character wears now.
   const hatColor = DYE_DATA[progress.outfit.colors.hat].hex;
   const bandColor = DYE_DATA[progress.outfit.colors.scarf].hex;
@@ -74,6 +102,63 @@ export function StoreModal({
   const storeItems = (Object.keys(ARTIFACT_ITEMS) as ArtifactId[]).filter(
     (id) => ARTIFACT_ITEMS[id].storePrice !== null,
   );
+  const decorCategory = (id: ArtifactId) => DECOR_DATA[id].category;
+  const herbIds = Object.keys(HERB_DEFINITIONS) as HerbId[];
+  const herbCategory = (id: HerbId) => HERB_DATA[id].category;
+  const upgradeCategory = (id: UpgradeId) => UPGRADE_DATA[id].category;
+  const hatsForSale = HAT_IDS.filter((id) => HAT_DATA[id].price > 0);
+  const dyesForSale = DYE_IDS.filter((id) => DYE_DATA[id].price > 0);
+  const showTeas = level >= 2;
+
+  const chips =
+    tab === 'buy' ? (
+      <CategoryChips
+        categories={DECOR_CATEGORIES}
+        labels={t.categories.decor}
+        counts={countByCategory(storeItems, decorCategory)}
+        value={category as never}
+        onChange={pickCategory}
+        testId="store-cat"
+      />
+    ) : tab === 'seeds' ? (
+      <CategoryChips
+        categories={HERB_CATEGORIES}
+        labels={t.categories.herbs}
+        counts={countByCategory(herbIds, herbCategory)}
+        value={category as never}
+        onChange={pickCategory}
+        testId="store-cat"
+      />
+    ) : tab === 'upgrades' ? (
+      <CategoryChips
+        categories={UPGRADE_CATEGORIES}
+        labels={t.categories.upgrades}
+        counts={countByCategory(UPGRADE_IDS, upgradeCategory)}
+        value={category as never}
+        onChange={pickCategory}
+        testId="store-cat"
+      />
+    ) : tab === 'clothes' ? (
+      <CategoryChips
+        categories={CLOTHING_CATEGORIES}
+        labels={t.categories.clothes}
+        counts={{ hats: hatsForSale.length, dyes: dyesForSale.length }}
+        value={category as never}
+        onChange={pickCategory}
+        testId="store-cat"
+      />
+    ) : (
+      <CategoryChips
+        categories={SELL_CATEGORIES}
+        labels={t.categories.sell}
+        counts={{ teas: showTeas ? shelfTeas.length : 0, herbs: herbIds.length }}
+        value={category as never}
+        onChange={pickCategory}
+        testId="store-cat"
+      />
+    );
+  const sellShows = (c: (typeof SELL_CATEGORIES)[number]) =>
+    shelfTeas.length === 0 || category === ALL_CATEGORIES || category === c;
 
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#18120e]/70 p-4 pointer-events-auto">
@@ -135,10 +220,14 @@ export function StoreModal({
             </button>
           ))}
         </div>
+        {chips}
 
         {tab === 'buy' ? (
-          <div className="max-h-[58vh] space-y-2.5 overflow-y-auto px-4 sm:px-6 py-4">
-            {storeItems.map((artifactId) => {
+          <div className="h-[58vh] space-y-2.5 overflow-y-auto px-4 sm:px-6 py-4">
+            {groupByCategory(storeItems, decorCategory, DECOR_CATEGORIES, category).map(([cat, ids]) => (
+              <Fragment key={cat}>
+              {showHeadings && <CategoryHeading>{t.categories.decor[cat]}</CategoryHeading>}
+            {ids.map((artifactId) => {
               const item = ARTIFACT_ITEMS[artifactId];
               const price = item.storePrice ?? 0;
               const owned = progress.ownedArtifacts.includes(artifactId);
@@ -186,11 +275,16 @@ export function StoreModal({
                 </div>
               );
             })}
+              </Fragment>
+            ))}
           </div>
         ) : tab === 'seeds' ? (
-          <div className="max-h-[58vh] space-y-2.5 overflow-y-auto px-4 sm:px-6 py-4">
+          <div className="h-[58vh] space-y-2.5 overflow-y-auto px-4 sm:px-6 py-4">
             <p className="text-xs text-[#cbb8a3]">{t.store.seedNote}</p>
-            {(Object.keys(HERB_DEFINITIONS) as HerbId[]).map((herbId) => {
+            {groupByCategory(herbIds, herbCategory, HERB_CATEGORIES, category).map(([cat, ids]) => (
+              <Fragment key={cat}>
+              {showHeadings && <CategoryHeading>{t.categories.herbs[cat]}</CategoryHeading>}
+            {ids.map((herbId) => {
               const available = isSeedAvailable(progress, herbId);
               const price = seedPrice(herbId);
               const affordable = progress.coins >= price;
@@ -230,12 +324,14 @@ export function StoreModal({
                 </div>
               );
             })}
+              </Fragment>
+            ))}
           </div>
         ) : tab === 'clothes' ? (
-          <div className="max-h-[58vh] space-y-2.5 overflow-y-auto px-4 sm:px-6 py-4">
+          <div className="h-[58vh] space-y-2.5 overflow-y-auto px-4 sm:px-6 py-4">
             <p className="text-xs text-[#cbb8a3]">{t.store.clothesNote}</p>
-            <h3 className="pt-1 text-xs font-semibold uppercase tracking-wide text-[#d6be9c]">{t.store.hatsHeading}</h3>
-            {HAT_IDS.filter((id) => HAT_DATA[id].price > 0).map((hatId) => {
+            {category !== 'dyes' && showHeadings && <CategoryHeading>{t.store.hatsHeading}</CategoryHeading>}
+            {category !== 'dyes' && hatsForSale.map((hatId) => {
               const lock = hatLockedBy(progress, hatId);
               return (
                 <ClothingRow
@@ -260,8 +356,8 @@ export function StoreModal({
                 />
               );
             })}
-            <h3 className="pt-2 text-xs font-semibold uppercase tracking-wide text-[#d6be9c]">{t.store.dyesHeading}</h3>
-            {DYE_IDS.filter((id) => DYE_DATA[id].price > 0).map((dyeId) => (
+            {category !== 'hats' && showHeadings && <CategoryHeading>{t.store.dyesHeading}</CategoryHeading>}
+            {category !== 'hats' && dyesForSale.map((dyeId) => (
               <ClothingRow
                 key={dyeId}
                 testId={`dye-buy-${dyeId}`}
@@ -284,9 +380,12 @@ export function StoreModal({
             ))}
           </div>
         ) : tab === 'upgrades' ? (
-          <div className="max-h-[58vh] space-y-2.5 overflow-y-auto px-4 sm:px-6 py-4">
+          <div className="h-[58vh] space-y-2.5 overflow-y-auto px-4 sm:px-6 py-4">
             <p className="text-xs text-[#cbb8a3]">{t.store.upgradesNote}</p>
-            {UPGRADE_IDS.map((upgradeId) => {
+            {groupByCategory(UPGRADE_IDS, upgradeCategory, UPGRADE_CATEGORIES, category).map(([cat, ids]) => (
+              <Fragment key={cat}>
+              {showHeadings && <CategoryHeading>{t.categories.upgrades[cat]}</CategoryHeading>}
+            {ids.map((upgradeId) => {
               const price = UPGRADE_DATA[upgradeId].price;
               const owned = hasUpgrade(progress, upgradeId);
               const missing = missingForUpgrade(progress, upgradeId);
@@ -332,9 +431,11 @@ export function StoreModal({
                 </div>
               );
             })}
+              </Fragment>
+            ))}
           </div>
         ) : (
-          <div className="max-h-[58vh] space-y-2.5 overflow-y-auto px-4 sm:px-6 py-4">
+          <div className="h-[58vh] space-y-2.5 overflow-y-auto px-4 sm:px-6 py-4">
             {order && (
               <p
                 data-testid="daily-order"
@@ -347,7 +448,7 @@ export function StoreModal({
                   : t.store.orderDone}
               </p>
             )}
-            {level >= 2 && (
+            {showTeas && sellShows('teas') && (
               <>
                 <h3 className="pt-1 text-xs font-semibold uppercase tracking-wide text-[#d6be9c]">{t.store.teasHeading}</h3>
                 <p className="text-xs text-[#bfa993]">{t.store.shelfNote(TEA_SHELF_MAX)}</p>
@@ -369,10 +470,10 @@ export function StoreModal({
                     />
                   );
                 })}
-                <h3 className="pt-2 text-xs font-semibold uppercase tracking-wide text-[#d6be9c]">{t.store.herbsHeading}</h3>
               </>
             )}
-            {(Object.keys(HERB_DEFINITIONS) as HerbId[]).map((herbId) => {
+            {showTeas && showHeadings && <h3 className="pt-2 text-xs font-semibold uppercase tracking-wide text-[#d6be9c]">{t.store.herbsHeading}</h3>}
+            {sellShows('herbs') && herbIds.map((herbId) => {
               const isOrder = orderOpen && order?.kind === 'herb' && order.id === herbId;
               return (
                 <SellRow

@@ -534,11 +534,27 @@ export const ptBR: Dictionary = {
     place: 'Colocar',
   },
 
+  categories: {
+    all: 'Todos',
+    groupLabel: 'Categorias',
+    decor: {
+      seating: 'Assentos',
+      furniture: 'Móveis',
+      lighting: 'Iluminação',
+      garden: 'Jardim',
+      ornaments: 'Enfeites',
+    },
+    upgrades: { store: 'Loja', garden: 'Canteiro', cabin: 'Cabana', valley: 'Vale' },
+    herbs: { meadow: 'Do campo', night: 'Da noite', water: 'Da água', market: 'Do mercado' },
+    clothes: { hats: 'Chapéus', dyes: 'Tintas' },
+    sell: { teas: 'Chás', herbs: 'Ervas' },
+  },
+
   store: {
     dialogLabel: 'Loja do Mercado da Mata',
     title: 'Mercado da Mata',
     subtitle: 'Troque ervas por Moedas de Bolota e compre novos artefatos.',
-    buyTab: 'Comprar artefatos',
+    buyTab: 'Mobília e decoração',
     sellTab: 'Vender',
     sellOne: (price: number) => `Vender 1 · +${price}`,
     seedsTab: 'Sementes',
@@ -647,6 +663,7 @@ export const ptBR: Dictionary = {
       mute: 'Som ligado ou desligado',
       menuMove: 'Andar entre os botões',
       menuTabs: 'Trocar de aba',
+      menuCategories: 'Trocar de categoria',
       menuBack: 'Fechar',
       repeatTea: 'Chaleira: fazer o último chá de novo',
       sellFive: 'Loja: vender 5 de uma vez',

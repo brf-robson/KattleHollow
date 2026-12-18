@@ -8,7 +8,9 @@ import type {
   TeaId,
   VisitorId,
 } from '../game/types';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
+import { DECOR_CATEGORIES, DECOR_DATA, type DecorCategory } from '../data/decor';
+import { ALL_CATEGORIES, CategoryChips, CategoryHeading, groupByCategory } from './CategoryChips';
 import {
   ARTIFACT_ITEMS,
   HERB_IDS,
@@ -348,6 +350,12 @@ export function ArtifactPlacementModal({
   const dialogRef = useModalFocus();
   const current = progress.placedArtifacts[slotId];
   const spotLabel = t.slots[slotId];
+  const [category, setCategory] = useState<string>(placementCategory.value);
+  const all = sortedArtifacts(progress);
+  const decorCategory = (id: ArtifactId) => DECOR_DATA[id].category;
+  const counts: Partial<Record<DecorCategory, number>> = {};
+  for (const id of all) counts[decorCategory(id)] = (counts[decorCategory(id)] ?? 0) + 1;
+  const groups = groupByCategory(all, decorCategory, DECOR_CATEGORIES, category);
 
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#18120e]/70 p-4 pointer-events-auto">
@@ -379,8 +387,23 @@ export function ArtifactPlacementModal({
           </button>
         </div>
 
+        <CategoryChips
+          categories={DECOR_CATEGORIES}
+          labels={t.categories.decor}
+          counts={counts}
+          value={category as never}
+          onChange={(value) => {
+            placementCategory.value = value;
+            setCategory(value);
+          }}
+          testId="placement-cat"
+        />
+
         <div className="max-h-[62vh] space-y-2.5 overflow-y-auto px-4 sm:px-6 py-4">
-          {sortedArtifacts(progress).map((artifactId) => {
+          {groups.map(([cat, ids]) => (
+            <Fragment key={cat}>
+            {category === ALL_CATEGORIES && <CategoryHeading>{t.categories.decor[cat]}</CategoryHeading>}
+          {ids.map((artifactId) => {
             const item = ARTIFACT_ITEMS[artifactId];
             const owned = progress.ownedArtifacts.includes(artifactId);
             const active = current === artifactId;
@@ -477,11 +500,16 @@ export function ArtifactPlacementModal({
               </div>
             );
           })}
+            </Fragment>
+          ))}
         </div>
       </div>
     </div>
   );
 }
+
+/** The subcategory last picked in the placement list, kept while the game is open. */
+const placementCategory = { value: ALL_CATEGORIES as string };
 
 /** Owned pieces first, then the rest, each in data order. */
 function sortedArtifacts(progress: CozyProgressState): ArtifactId[] {
