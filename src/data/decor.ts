@@ -35,7 +35,21 @@ export const DECOR_DATA = {
   stone_lantern: { startsOwned: false, storePrice: 60, variants: ['#9A948A', '#B9B1A0', '#6F7A72'] },
   rocking_chair: { startsOwned: false, storePrice: 75, variants: ['#8A5A3C', '#C9A882', '#4B3A2E'] },
   star_lantern: { startsOwned: false, storePrice: null, variants: ['#FFE9A8', '#BFD8FF', '#F6B8D0'] },
+  // Phase 4.5: tea gifts from the new herbs
+  flower_wheelbarrow: { startsOwned: false, storePrice: null, variants: ['#C9573F', '#4F86A8', '#7A9A4F'] },
+  lotus_lamp: { startsOwned: false, storePrice: null, variants: ['#F6B8D0', '#FFF1C9', '#C9B8F6'] },
+  // Phase 4.5: sold once the store has its awning (DECOR_STORE_REQUIRES)
+  bird_house: { startsOwned: false, storePrice: 50, variants: ['#C9573F', '#5E8DB8', '#E8C14A'] },
+  tea_cart: { startsOwned: false, storePrice: 80, variants: ['#7FA27A', '#C98D4E', '#D8899A'] },
+  garden_bench: { startsOwned: false, storePrice: 65, variants: ['#8A5A3C', '#5E7C5A', '#E9DCC4'] },
 } as const satisfies Record<
   string,
   { startsOwned: boolean; storePrice: number | null; variants: readonly [string, string, string] }
 >;
+
+/** Store decor that only goes on sale after an upgrade (Phase 4.5). */
+export const DECOR_STORE_REQUIRES: Partial<Record<keyof typeof DECOR_DATA, 'stall_awning'>> = {
+  bird_house: 'stall_awning',
+  tea_cart: 'stall_awning',
+  garden_bench: 'stall_awning',
+};

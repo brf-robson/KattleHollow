@@ -11,7 +11,17 @@ import {
   herbRingOpacity,
   drinkPose,
   DRINK_DURATION,
+  BRIDGE_RAIL_BOXES,
+  BRIDGE_X,
+  STEPPING_STONE_SPOTS,
+  creekCenterX,
+  creekMask,
+  creekWaterY,
+  decorColliders,
+  surfaceAt,
 } from './worldMath';
+import { BRIDGE, CREEK_NORTH_Z, CREEK_SOUTH_Z } from '../data/surfaces';
+import { BUILD_PLOTS } from '../data/world';
 import { QUALITY_PRESETS, resolveGraphicsConfig } from './graphics';
 
 test('groundHeightAt is smooth, finite, and dips along creek channel', () => {
@@ -93,4 +103,74 @@ test('drink pose raises the cup, holds it, then hides it', () => {
   assert.ok(drinkPose(DRINK_DURATION / 2).lean > 0);
   assert.ok(drinkPose(DRINK_DURATION - 0.1).lift < 0.5);
   assert.equal(drinkPose(DRINK_DURATION).visible, false);
+});
+
+// Phase 4.5: a creek that follows the hills, a solid bridge, surfaces
+
+test('the creek water stays inside its channel along its whole length', () => {
+  for (let z = CREEK_NORTH_Z; z <= CREEK_SOUTH_Z - 10; z += 0.5) {
+    const water = creekWaterY(z);
+    const cx = creekCenterX(z);
+    // the bed is under the water (it only touches it at the footbridge), and
+    // the banks past the channel stand above it
+    assert.ok(groundHeightAt(cx, z) < water + 0.02, `bed above water at z=${z}`);
+    for (const side of [-1, 1]) {
+      assert.ok(groundHeightAt(cx + side * 4.5, z) > water - 0.05, `bank under water at z=${z}`);
+    }
+  }
+});
+
+test('the creek channel ends past the spring and in the southern woods', () => {
+  assert.equal(creekMask(CREEK_NORTH_Z - 4), 0);
+  assert.equal(creekMask(CREEK_SOUTH_Z + 1), 0);
+  assert.equal(creekMask(0), 1);
+});
+
+test('the footbridge deck arches and the player stands on it, between its rails', () => {
+  const mid = floorHeightAt(BRIDGE_X, BRIDGE.z);
+  const end = floorHeightAt(BRIDGE_X + 1.9, BRIDGE.z);
+  assert.ok(mid > groundHeightAt(BRIDGE_X, BRIDGE.z) + 0.3, 'the deck stands above the creek bed');
+  assert.ok(mid > end, 'the deck arches');
+  assert.equal(surfaceAt(BRIDGE_X, BRIDGE.z), 'wood');
+  // walking sideways off the deck stops at the rail
+  const pushed = resolvePlayerCollision(BRIDGE_X, BRIDGE.z + 0.6, 0.42, BRIDGE_RAIL_BOXES, []);
+  assert.ok(pushed.z < BRIDGE.z + 0.6, 'pushed back onto the deck');
+});
+
+test('stepping stones near the spring can be walked on, and the creek is wading water', () => {
+  const st = STEPPING_STONE_SPOTS[2];
+  assert.equal(surfaceAt(st.x, st.z), 'stone');
+  assert.ok(floorHeightAt(st.x, st.z) > creekWaterY(st.z));
+  assert.equal(surfaceAt(creekCenterX(20), 20), 'water');
+  assert.equal(surfaceAt(0, 2), 'grass');
+  assert.equal(surfaceAt(0, -3.5), 'wood');
+  assert.equal(surfaceAt(0, 2, true), 'wood');
+});
+
+test('decor on outdoor plinths blocks the player; porch and cabin decor does not', () => {
+  const c = decorColliders({ yard_garden: 'birch_stool', porch_left: 'amber_lantern', cabin_rug: 'tea_cushion', yard_well: null });
+  assert.equal(c.length, 1);
+  assert.deepEqual([c[0].x, c[0].z], [4.4, 2.8]);
+});
+
+test('build lots are level', () => {
+  for (const p of BUILD_PLOTS) {
+    const h = groundHeightAt(p.x, p.z);
+    for (let a = 0; a < 8; a++) {
+      const x = p.x + Math.cos(a) * p.radius * 0.95;
+      const z = p.z + Math.sin(a) * p.radius * 0.95;
+      assert.ok(Math.abs(groundHeightAt(x, z) - h) < 0.02, `${p.id} is not level`);
+    }
+  }
+});
+
+test('build lots stay clear of the creek', () => {
+  for (const p of BUILD_PLOTS) {
+    for (let a = 0; a < 16; a++) {
+      const x = p.x + Math.cos((a / 16) * Math.PI * 2) * p.radius;
+      const z = p.z + Math.sin((a / 16) * Math.PI * 2) * p.radius;
+      if (creekMask(z) === 0) continue;
+      assert.ok(Math.abs(x - creekCenterX(z)) > 4.5, `${p.id} reaches the creek`);
+    }
+  }
 });

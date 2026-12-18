@@ -4,6 +4,7 @@ import type { DECOR_DATA } from '../data/decor';
 import type { TASK_DATA, TaskGoal } from '../data/tasks';
 import type { SLOT_DATA } from '../data/slots';
 import type { VISITOR_DATA } from '../data/visitors';
+import type { UPGRADE_DATA } from '../data/upgrades';
 import type { GameClock } from './worldTime';
 
 export type GamePhase = 'title' | 'playing' | 'paused' | 'gameover';
@@ -16,6 +17,7 @@ export type ArtifactId = keyof typeof DECOR_DATA;
 export type JournalTaskId = keyof typeof TASK_DATA;
 export type PlacementSlotId = keyof typeof SLOT_DATA;
 export type VisitorId = keyof typeof VISITOR_DATA;
+export type UpgradeId = keyof typeof UPGRADE_DATA;
 
 export type ShadowQuality = 'off' | 'low' | 'medium' | 'high';
 export type DrawDistancePreset = 'near' | 'medium' | 'far';
@@ -111,7 +113,16 @@ export interface CozyProgressState {
   garden: (GardenPlot | null)[];
   /** Grown plants picked from the garden. */
   gardenHarvests: number;
+  /** Upgrades bought with coins (v4), in the order bought. */
+  upgrades: UpgradeId[];
+  /** Brewed cups waiting on the stall's shelf, per tea (v4, store level 2). */
+  teaShelf: Partial<Record<TeaId, number>>;
+  /** Game day on which the daily order was last filled; -1 if never (v4, store level 3). */
+  dailyOrderDay: number;
 }
+
+/** What the store asks for today (store level 3). */
+export type DailyOrder = { kind: 'herb'; id: HerbId } | { kind: 'tea'; id: TeaId };
 
 /** A seed growing in the garden bed. `growth` goes from 0 to 1 (ready). */
 export interface GardenPlot {

@@ -9,6 +9,7 @@ import type {
   JournalTaskId,
   PlacementSlotId,
   TeaId,
+  UpgradeId,
   VisitorId,
 } from './game/types';
 import { autoGraphics, loadGraphics, saveGraphics } from './game/graphics';
@@ -37,10 +38,13 @@ import {
   placeArtifact,
   recordRelaxMoment,
   sellHerb,
+  sellTea,
+  buyUpgrade,
   advanceWorld,
   buySeed,
   harvestGarden,
   plantSeed,
+  JOURNAL_TASKS,
 } from './game/cozyLoop';
 import { minutesPerRealSecond, seasonOfDay } from './game/worldTime';
 import { RELAX_TIME_MULTIPLIER } from './data/seasons';
@@ -96,6 +100,11 @@ export default function App() {
   const [photoFlash, setPhotoFlash] = useState(false);
   const [photoCaptureSignal, setPhotoCaptureSignal] = useState(0);
   const [journalOpen, setJournalOpen] = useState(false);
+  const [journalTab, setJournalTab] = useState<'tasks' | 'album'>('tasks');
+  // Phase 4.5 controls: hide the screen info, track a journal task, repeat the last tea
+  const [hudHidden, setHudHidden] = useState(false);
+  const [trackedTask, setTrackedTask] = useState<JournalTaskId | null>(null);
+  const [lastTea, setLastTea] = useState<TeaId | null>(null);
   const [titleSettingsOpen, setTitleSettingsOpen] = useState(false);
   const [relaxSpot, setRelaxSpot] = useState<'campfire' | 'window' | null>(null);
   const [toastText, setToastText] = useState<string | null>(null);
@@ -313,8 +322,34 @@ export default function App() {
         }
         if (e.code === 'KeyJ') {
           setStoreOpen(false);
+          setJournalTab('tasks');
           setJournalOpen((open) => !open);
           return;
+        }
+        if (e.code === 'KeyL') {
+          setStoreOpen(false);
+          setJournalTab('album');
+          setJournalOpen((open) => !open);
+          return;
+        }
+        if (!storeOpen && !journalOpen) {
+          if (e.code === 'KeyH') {
+            setHudHidden((h) => {
+              if (!h) showToast(tRef.current.toasts.hudHidden, 3500);
+              return !h;
+            });
+            return;
+          }
+          if (e.code === 'KeyT') {
+            const open = JOURNAL_TASKS.filter((task) => !progress.claimedTasks.includes(task.id)).map((task) => task.id);
+            const at = trackedTask ? open.indexOf(trackedTask) : -1;
+            const next = open.length === 0 ? null : at + 1 < open.length ? open[at + 1] : null;
+            setTrackedTask(next);
+            setHudHidden(false);
+            const tx = tRef.current;
+            showToast(next ? tx.toasts.tracking(tx.tasks[next].title) : open.length ? tx.toasts.trackingOff : tx.toasts.trackingNone);
+            return;
+          }
         }
       }
 
@@ -374,6 +409,9 @@ export default function App() {
     startGame,
     enterPhotoMode,
     exitPhotoMode,
+    trackedTask,
+    progress.claimedTasks,
+    showToast,
   ]);
 
   /** Sets the milestone flag and opens its screen, if this change reached one. */
@@ -541,6 +579,7 @@ export default function App() {
       setProgress((prev) => {
         const res = brewTea(prev, teaId);
         if (!res.brewed) return prev;
+        setLastTea(teaId);
         audioRef.current?.playBrewTeaChord();
         // Close the kettle so the player sees their character sip the new tea.
         const cupColor = TEA_RECIPES.find((r) => r.id === teaId)?.cupColorCss ?? '#d8a14a';
@@ -589,13 +628,49 @@ export default function App() {
     [showToast],
   );
 
+  const toastSale = useCallback(
+    (name: string, res: { earned: number; amount: number; filledOrder: boolean }, one: (n: string, c: number) => string) => {
+      const tx = tRef.current;
+      if (res.filledOrder) showToast(tx.toasts.orderFilled(res.earned));
+      else if (res.amount > 1) showToast(tx.toasts.soldMany(res.amount, name, res.earned));
+      else showToast(one(name, res.earned));
+    },
+    [showToast],
+  );
+
   const handleSellHerb = useCallback(
-    (herbId: HerbId) => {
+    (herbId: HerbId, count: number) => {
       setProgress((prev) => {
-        const res = sellHerb(prev, herbId);
+        const res = sellHerb(prev, herbId, count);
         if (!res.sold) return prev;
         audioRef.current?.playCoinChime();
-        showToast(tRef.current.toasts.sold(tRef.current.herbs[herbId].name, res.earned));
+        toastSale(tRef.current.herbs[herbId].name, res, tRef.current.toasts.sold);
+        return res.next;
+      });
+    },
+    [toastSale],
+  );
+
+  const handleSellTea = useCallback(
+    (teaId: TeaId, count: number) => {
+      setProgress((prev) => {
+        const res = sellTea(prev, teaId, count);
+        if (!res.sold) return prev;
+        audioRef.current?.playCoinChime();
+        toastSale(tRef.current.teas[teaId].name, res, tRef.current.toasts.teaSold);
+        return res.next;
+      });
+    },
+    [toastSale],
+  );
+
+  const handleBuyUpgrade = useCallback(
+    (upgradeId: UpgradeId) => {
+      setProgress((prev) => {
+        const res = buyUpgrade(prev, upgradeId);
+        if (!res.purchased) return prev;
+        audioRef.current?.playCoinChime();
+        showToast(tRef.current.toasts.upgradeBought(tRef.current.upgrades[upgradeId].name));
         return res.next;
       });
     },
@@ -820,6 +895,8 @@ export default function App() {
 
       {phase === 'playing' && !photo.active && (
         <GameHud
+          hidden={hudHidden}
+          trackedTask={trackedTask}
           progress={progress}
           filledSpots={filledSpots}
           claimableTasks={claimableTasks}
@@ -864,6 +941,7 @@ export default function App() {
           progress={progress}
           onBrew={handleBrewTea}
           onBrewMix={handleBrewMix}
+          lastTea={lastTea}
           onClose={() => setKettleOpen(false)}
         />
       )}
@@ -891,6 +969,8 @@ export default function App() {
           initialTab={storeTab}
           onBuyArtifact={handleBuyArtifact}
           onSellHerb={handleSellHerb}
+          onSellTea={handleSellTea}
+          onBuyUpgrade={handleBuyUpgrade}
           onBuySeed={handleBuySeed}
           onClose={() => {
             setStoreOpen(false);
@@ -916,6 +996,8 @@ export default function App() {
       {/* COZY TASK JOURNAL MODAL */}
       {phase === 'playing' && journalOpen && (
         <JournalModal
+          key={journalTab}
+          initialTab={journalTab}
           progress={progress}
           onClaimTask={handleClaimTask}
           onClose={() => setJournalOpen(false)}

@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HERB_DATA } from './herbs';
 import { TEA_DATA } from './teas';
-import { DECOR_DATA } from './decor';
+import { DECOR_DATA, DECOR_STORE_REQUIRES } from './decor';
+import { POND, UPGRADE_DATA } from './upgrades';
 import { TASK_DATA } from './tasks';
 import { HERB_SPAWNS, GROVE, BUILD_PLOTS, COPSE_TREES } from './world';
 import { SLOT_DATA } from './slots';
@@ -11,8 +12,10 @@ import { MILESTONES } from './milestones';
 
 const herbs = Object.keys(HERB_DATA);
 
-test('every herb grows somewhere, and spawns name real herbs with unique ids', () => {
-  for (const h of herbs) assert.ok(HERB_SPAWNS.some((s) => s.herbId === h), `${h} has no spawn`);
+test('every wild herb grows somewhere, seed-only herbs nowhere, and spawns name real herbs with unique ids', () => {
+  for (const [h, d] of Object.entries(HERB_DATA)) {
+    assert.equal(HERB_SPAWNS.some((s) => s.herbId === h), !d.seedOnly, `${h}: spawns must match seedOnly`);
+  }
   for (const s of HERB_SPAWNS) assert.ok(herbs.includes(s.herbId), s.id);
   assert.equal(new Set(HERB_SPAWNS.map((s) => s.id)).size, HERB_SPAWNS.length);
 });
@@ -95,9 +98,10 @@ test('milestones can be reached with the content there is', () => {
     assert.ok(m.teas <= Object.keys(TEA_DATA).length);
     assert.ok(m.spots <= Math.min(slots, decor));
   }
-  const notGrove = Object.values(SLOT_DATA).filter((s) => s.area !== 'grove').length;
+  const notGrove = Object.values(SLOT_DATA).filter((s) => s.area !== 'grove' && !('upgrade' in s)).length;
   assert.ok(MILESTONES.cabin.spots <= notGrove, 'the first milestone must not need grove spots');
-  const groveHerbs = new Set(HERB_SPAWNS.filter((s) => s.area === 'grove').map((s) => s.herbId));
+  const groveHerbs = new Set<string>(HERB_SPAWNS.filter((s) => s.area !== 'clearing').map((s) => s.herbId));
+  for (const [h, d] of Object.entries(HERB_DATA)) if (d.seedOnly) groveHerbs.add(h);
   const teasWithoutGrove = Object.values(TEA_DATA).filter(
     (t) => !t.secret && Object.keys(t.ingredients).every((h) => !groveHerbs.has(h as never)),
   ).length;
@@ -117,5 +121,57 @@ test('copse trees stay off the build plots, the grove and the herb spots', () =>
     assert.ok(Math.hypot(x - GROVE.x, z - GROVE.z) > GROVE.radius + 2);
     for (const h of HERB_SPAWNS) assert.ok(Math.hypot(x - h.x, z - h.z) > 2.5, `tree on ${h.id}`);
     assert.ok(Math.hypot(x, z) < 44, 'inside the walkable meadow');
+  }
+});
+
+test('pond herbs float inside the pond, within reach of its shore', () => {
+  const pondSpawns = HERB_SPAWNS.filter((s) => s.area === 'pond');
+  assert.ok(pondSpawns.length > 0);
+  for (const s of pondSpawns) {
+    const d = Math.hypot(s.x - POND.x, s.z - POND.z);
+    assert.ok(d < POND.radius, `${s.id} is outside the water`);
+    // the player stops at radius - 0.6 + 0.42 and picks herbs within 2.2 m
+    assert.ok(POND.radius - 0.6 + 0.42 - d < 2.0, `${s.id} is out of reach`);
+  }
+  const lot = BUILD_PLOTS.find((p) => p.id === 'west_bank')!;
+  assert.ok(Math.hypot(POND.x - lot.x, POND.z - lot.z) + POND.radius < lot.radius, 'the pond fits its lot');
+});
+
+test('upgrade decor spots name a real upgrade, and pond spots stand on dry ground', () => {
+  for (const [id, s] of Object.entries(SLOT_DATA)) {
+    const up = (s as { upgrade?: string }).upgrade;
+    if (up) assert.ok(up in UPGRADE_DATA, id);
+    if (up === 'pond') {
+      const p = s as { x: number; z: number };
+      assert.ok(Math.hypot(p.x - POND.x, p.z - POND.z) > POND.radius + 0.5, `${id} is in the water`);
+    }
+  }
+});
+
+test('build lots do not overlap each other and stay inside the world', () => {
+  for (const a of BUILD_PLOTS) {
+    assert.ok(Math.hypot(a.x, a.z) + a.radius < 44, `${a.id} reaches past the edge`);
+    for (const b of BUILD_PLOTS) {
+      if (a === b) continue;
+      assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > a.radius + b.radius, `${a.id} overlaps ${b.id}`);
+    }
+  }
+});
+
+test('store decor that waits for an upgrade is sold and names a real upgrade', () => {
+  for (const [id, up] of Object.entries(DECOR_STORE_REQUIRES)) {
+    assert.ok(DECOR_DATA[id as keyof typeof DECOR_DATA].storePrice !== null, id);
+    assert.ok(up! in UPGRADE_DATA, id);
+  }
+});
+
+test('every control in the Controls tab has a name in both languages', async () => {
+  const { PLAY_CONTROLS, MENU_CONTROLS } = await import('./controls');
+  const { en } = await import('../i18n/en');
+  const { ptBR } = await import('../i18n/pt-BR');
+  for (const row of [...PLAY_CONTROLS, ...MENU_CONTROLS]) {
+    assert.ok(en.settings.keys[row.action], row.action);
+    assert.ok(ptBR.settings.keys[row.action], row.action);
+    assert.ok(row.keys || row.pad, `${row.action} has no binding`);
   }
 });

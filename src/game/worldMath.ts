@@ -1,5 +1,19 @@
-import type { BoxCollider, CircleCollider } from './types';
-import { COPSE_TREES, GROVE } from '../data/world';
+import type { BoxCollider, CircleCollider, UpgradeId } from './types';
+import { BUILD_PLOTS, COPSE_TREES, GROVE } from '../data/world';
+import { POND } from '../data/upgrades';
+import { GARDEN_EXTENSIONS } from '../data/garden';
+import { SLOT_DATA } from '../data/slots';
+import {
+  BRIDGE,
+  CREEK_HALF_WIDTH,
+  CREEK_NORTH_Z,
+  CREEK_SOUTH_Z,
+  CREEK_WATER_DROP,
+  STEPPING_STONES,
+  STEPPING_STONES_Z,
+  STEPPING_STONE_LIFT,
+  type Surface,
+} from '../data/surfaces';
 
 /**
  * How far from the cabin the player can walk. Phase 2 widened it from 26 m
@@ -18,7 +32,75 @@ export function westBankX(z: number): number {
 }
 
 /** Where the footbridge crosses the creek. */
-export const BRIDGE_Z = 1.5;
+export const BRIDGE_Z = BRIDGE.z;
+/** The creek's centre (x) at the footbridge. */
+export const BRIDGE_X = -11.5 + Math.sin(BRIDGE.z * 0.14) * 1.8;
+
+/**
+ * 1 along the creek, easing to 0 past the spring (north) and where it fades
+ * into the woods (south). The channel and the water both use it.
+ */
+export function creekMask(z: number): number {
+  return smoothstep(CREEK_NORTH_Z - 3, CREEK_NORTH_Z, z) * (1 - smoothstep(CREEK_SOUTH_Z - 8, CREEK_SOUTH_Z, z));
+}
+
+/** Height of the creek's water at z: it follows the hills, a little below the banks. */
+export function creekWaterY(z: number): number {
+  // As the channel gets shallow at its ends, the water rises with its bed so
+  // it thins out over the ground instead of sinking under it.
+  const m = creekMask(z);
+  return channelBaseY(z) - CREEK_WATER_DROP * m + (1 - m) * 0.03;
+}
+
+/**
+ * The level the creek's channel is cut from at z: the lowest of the hills at
+ * its centre and on either bank, so the water never stands above a bank.
+ */
+function channelBaseY(z: number): number {
+  const cx = creekCenterX(z);
+  return Math.min(hillsAt(cx - 4.2, z), hillsAt(cx, z), hillsAt(cx + 4.2, z));
+}
+
+/** Height of the footbridge deck at x (it arches over the creek), or null off the bridge. */
+export function bridgeDeckY(x: number, z: number): number | null {
+  const dx = x - BRIDGE_X;
+  if (Math.abs(dx) > BRIDGE.halfLength || Math.abs(z - BRIDGE.z) > BRIDGE.halfWidth) return null;
+  const t = Math.min(1, Math.abs(dx) / 1.92);
+  return BRIDGE.deckY + Math.cos(t * 1.1) * BRIDGE.arch;
+}
+
+/** World centres of the stepping stones near the spring. */
+export const STEPPING_STONE_SPOTS = STEPPING_STONES.map((s) => ({
+  x: creekCenterX(STEPPING_STONES_Z) + s.dx,
+  z: STEPPING_STONES_Z + s.dz,
+  radius: s.radius,
+}));
+
+/** Top of the stepping stone under (x, z), or null. */
+export function steppingStoneY(x: number, z: number): number | null {
+  for (const s of STEPPING_STONE_SPOTS) {
+    if (Math.hypot(x - s.x, z - s.z) <= s.radius + 0.12) return creekWaterY(s.z) + STEPPING_STONE_LIFT;
+  }
+  return null;
+}
+
+/** The footbridge's rails: the player walks between them, not through them. */
+export const BRIDGE_RAIL_BOXES: BoxCollider[] = [-1, 1].map((side) => {
+  const zr = BRIDGE.z + side * (BRIDGE.halfWidth - BRIDGE.railInset);
+  return { minX: BRIDGE_X - 1.92, maxX: BRIDGE_X + 1.92, minZ: zr - 0.05, maxZ: zr + 0.05 };
+});
+
+/** What the player stands on, for footstep sounds and wading speed. */
+export function surfaceAt(x: number, z: number, insideCabin = false): Surface {
+  if (insideCabin) return 'wood';
+  if (bridgeDeckY(x, z) !== null) return 'wood';
+  if (x >= PORCH_BOUNDS.minX && x <= PORCH_BOUNDS.maxX && z >= PORCH_BOUNDS.minZ - 1.0 && z <= PORCH_BOUNDS.maxZ) {
+    return 'wood';
+  }
+  if (steppingStoneY(x, z) !== null) return 'stone';
+  if (creekMask(z) > 0.5 && Math.abs(x - creekCenterX(z)) < CREEK_HALF_WIDTH) return 'water';
+  return 'grass';
+}
 
 /**
  * Stops the player from walking onto the far bank while it is closed. They
@@ -75,43 +157,118 @@ export const WORLD_CIRCLE_COLLIDERS: CircleCollider[] = [
   { x: -13.8, z: 6.4, radius: 1.2 },
   // Trees in the meadow copses
   ...COPSE_TREES.map(([x, z]) => ({ x, z, radius: 0.4 })),
+  // Stone lanterns at both ends of the footbridge
+  { x: BRIDGE_X + 2.2, z: 0.3, radius: 0.3 },
+  { x: BRIDGE_X - 2.2, z: 2.7, radius: 0.3 },
 ];
+
+/** Decor standing on a yard or grove plinth: the player walks round it, not through it. */
+export const DECOR_COLLIDER_RADIUS = 0.5;
+
+/** Colliders for decor placed on outdoor plinths (porch and cabin decor sit out of the way). */
+export function decorColliders(placed: Readonly<Record<string, string | null>>): CircleCollider[] {
+  const out: CircleCollider[] = [];
+  for (const [slotId, artifact] of Object.entries(placed)) {
+    if (!artifact) continue;
+    const d = (SLOT_DATA as Record<string, { area: string; x?: number; z?: number }>)[slotId];
+    if (!d || (d.area !== 'yard' && d.area !== 'grove') || d.x === undefined || d.z === undefined) continue;
+    out.push({ x: d.x, z: d.z, radius: DECOR_COLLIDER_RADIUS });
+  }
+  return out;
+}
 
 /**
  * Deterministic terrain height function used identically by terrain vertex generation,
  * prop placement, and player grounding so nothing floats or sinks.
  */
 export function groundHeightAt(x: number, z: number): number {
-  const distFromCenter = Math.hypot(x, z);
+  let h = rollingGroundHeightAt(x, z);
+  // Build lots are levelled to the height at their centre, blending out over
+  // LOT_BLEND metres, so buildings and the pond sit flat (Phase 4.5).
+  for (let i = 0; i < BUILD_PLOTS.length; i++) {
+    const p = BUILD_PLOTS[i];
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (d >= p.radius + LOT_BLEND) continue;
+    const mask = 1 - smoothstep(p.radius, p.radius + LOT_BLEND, d);
+    h += (lotCentreHeight(i) - h) * mask;
+  }
+  return h;
+}
 
+/** Metres over which a levelled build lot blends back into the hills. */
+export const LOT_BLEND = 2.5;
+
+const lotHeights: number[] = [];
+function lotCentreHeight(i: number): number {
+  if (lotHeights[i] === undefined) lotHeights[i] = rollingGroundHeightAt(BUILD_PLOTS[i].x, BUILD_PLOTS[i].z);
+  return lotHeights[i];
+}
+
+/** How far the pond's water sits above the levelled lot. */
+export const POND_WATER_LIFT = 0.06;
+
+/** The terrain before build lots are levelled. */
+function rollingGroundHeightAt(x: number, z: number): number {
+  // Creek channel running along x ≈ -11.5 with a soft curve, from the spring
+  // in the north to where it fades into the woods in the south
+  const creekCenter = creekCenterX(z);
+  const creekDist = Math.abs(x - creekCenter);
+  const creekDip = (1 - smoothstep(1.2, 4.2, creekDist)) * -0.58 * creekMask(z);
+
+  // The footbridge crossing near z = 1.5 raises the creek floor slightly
+  const bridgeMask = 1 - smoothstep(1.4, 3.2, Math.abs(z - 1.5));
+  const adjustedCreekDip = creekDip * (1 - bridgeMask * 0.65);
+
+  // The hills follow the creek's centre line across the channel, so its
+  // water lies level from bank to bank. Where the hills slope away from the
+  // creek, a low bank (levee) keeps the water in.
+  let hills = hillsAt(x, z);
+  const mask = creekMask(z);
+  if (creekDist < 9 && mask > 0) {
+    const base = channelBaseY(z);
+    if (creekDist < 4.2) hills = lerp(base, hills, Math.max(smoothstep(1.6, 4.2, creekDist), 1 - mask));
+    const levee = base + 0.02 - smoothstep(4.5, 9, creekDist) * 3 - (1 - mask) * 3;
+    hills = Math.max(hills, levee);
+  }
+  return hills + adjustedCreekDip;
+}
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+/** Outer rolling woodland hills beyond the meadow (no creek, no levelled lots). */
+function hillsAt(x: number, z: number): number {
+  const distFromCenter = Math.hypot(x, z);
   // Keep the wide meadow around the cabin gently level (room to build later).
   const clearingMask = smoothstep(16.0, 40.0, distFromCenter);
   // The grove across the creek is a flat glade.
   const groveMask = 1 - smoothstep(GROVE.radius, GROVE.radius + 3.5, Math.hypot(x - GROVE.x, z - GROVE.z));
-
-  // Creek channel running along x ≈ -11.5 with a soft curve
-  const creekCenter = creekCenterX(z);
-  const creekDist = Math.abs(x - creekCenter);
-  const creekDip = (1 - smoothstep(1.2, 4.2, creekDist)) * -0.58;
-
-  // Stepping stone crossing near z = 1.5 raises the creek floor slightly
-  const bridgeMask = 1 - smoothstep(1.4, 3.2, Math.abs(z - 1.5));
-  const adjustedCreekDip = creekDip * (1 - bridgeMask * 0.65);
-
-  // Outer rolling woodland hills beyond playable radius
-  const outerHills =
+  return (
     clearingMask *
     (1 - groveMask) *
     (Math.sin(x * 0.085) * Math.cos(z * 0.085) * 1.45 +
       Math.sin((x + z) * 0.055) * 0.9 +
-      smoothstep(40, 64, distFromCenter) * 2.8);
-
-  return outerHills + adjustedCreekDip;
+      smoothstep(40, 64, distFromCenter) * 2.8)
+  );
 }
 
 export function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);
+}
+
+/**
+ * Obstacles that appear with upgrades (Phase 4.5): the extra garden bed
+ * stretches, the stall's tea shelf and the pond (the player stops at its edge).
+ */
+export function upgradeColliders(upgrades: readonly UpgradeId[]): CircleCollider[] {
+  const out: CircleCollider[] = [];
+  const stretches = upgrades.includes('garden_eight') ? 2 : upgrades.includes('garden_six') ? 1 : 0;
+  for (const [x, z] of GARDEN_EXTENSIONS.slice(0, stretches)) out.push({ x, z, radius: 0.6 });
+  if (upgrades.includes('stall_awning')) out.push({ x: 7.82, z: -3.57, radius: 0.45 });
+  if (upgrades.includes('pond')) out.push({ x: POND.x, z: POND.z, radius: POND.radius - 0.6 });
+  return out;
 }
 
 /**
@@ -201,6 +358,11 @@ export function floorHeightAt(x: number, z: number): number {
     const t = 1 - (z - -2.4) / 1.0;
     return Math.max(terrainY, t * 0.34);
   }
+  // The footbridge deck and the stepping stones (Phase 4.5)
+  const deck = bridgeDeckY(x, z);
+  if (deck !== null) return Math.max(terrainY, deck);
+  const stone = steppingStoneY(x, z);
+  if (stone !== null) return Math.max(terrainY, stone);
   return terrainY;
 }
 

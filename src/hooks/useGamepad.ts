@@ -176,6 +176,17 @@ export function useGamepad(actions: GamepadActions): boolean {
         if (pressed(PAD.START)) sendKey(modal ? 'Escape' : 'Enter');
         // Bumpers flip between the tabs of a dialog (settings, store, kettle...).
         if (pressed(PAD.LB) || pressed(PAD.RB)) cycleTabs(menuScope, pressed(PAD.RB) ? 1 : -1);
+        // X brews the last tea again at the kettle (R on the keyboard).
+        if (pressed(PAD.X)) {
+          sendKey('KeyR');
+          sendKey('KeyR', 'keyup');
+        }
+        // Y is the row's second action: sell 5 at the store (Shift + Enter on the keyboard).
+        if (pressed(PAD.Y)) {
+          const active = document.activeElement as HTMLElement | null;
+          const alt = active?.closest<HTMLElement>('[data-pad-row]')?.querySelector<HTMLElement>('[data-pad-y]');
+          if (alt && !(alt as HTMLButtonElement).disabled) alt.click();
+        }
       } else if (ctx === 'play' || ctx === 'photo') {
         prevDir = null;
         padAnalog.moveX = move.x;
@@ -204,6 +215,14 @@ export function useGamepad(actions: GamepadActions): boolean {
           if (pressed(PAD.LB)) sendKey('KeyB');
           if (pressed(PAD.RB) || pressed(PAD.BACK)) sendKey('KeyJ');
           if (pressed(PAD.START)) sendKey('Escape');
+          // Phase 4.5: D-pad shortcuts and the right stick click
+          if (pressed(PAD.UP)) sendKey('KeyL');
+          if (pressed(PAD.DOWN)) sendKey('KeyH');
+          if (pressed(PAD.LEFT) || pressed(PAD.RIGHT)) sendKey('KeyT');
+          if (pressed(PAD.R3)) {
+            sendKey('KeyV');
+            sendKey('KeyV', 'keyup');
+          }
         }
       } else {
         resetPadAnalog();

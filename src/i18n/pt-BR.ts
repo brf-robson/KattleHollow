@@ -61,6 +61,18 @@ export const ptBR: Dictionary = {
       note: 'Flores brancas como estrelas que só abrem depois do pôr do sol.',
       where: 'a leste da cabana, no prado oeste e nas pedras do leste, depois do pôr do sol',
     },
+    calendula: {
+      name: 'Calêndula',
+      short: 'Calêndula',
+      note: 'Pétalas laranja bem vivas que só nascem de sementes do Mercadinho.',
+      where: 'só no canteiro: sementes no Mercadinho',
+    },
+    lotus: {
+      name: 'Flor-de-lótus',
+      short: 'Lótus',
+      note: 'Uma flor cor-de-rosa que boia no laguinho.',
+      where: 'no laguinho da margem oeste (uma melhoria)',
+    },
   },
 
   teas: {
@@ -99,6 +111,14 @@ export const ptBR: Dictionary = {
     midnight_jasmine: {
       name: 'Jasmim da Meia-Noite',
       description: 'Jasmim que floresce à noite, suavizado com camomila do sol.',
+    },
+    sunny_calendula: {
+      name: 'Calêndula Ensolarada',
+      description: 'Calêndula do canteiro com camomila: uma xícara de fim de tarde.',
+    },
+    serene_lotus: {
+      name: 'Lótus Sereno',
+      description: 'Lótus do laguinho com um toque de lavanda, calmo como água parada.',
     },
   },
 
@@ -196,6 +216,26 @@ export const ptBR: Dictionary = {
       name: 'Lanterna Estrela',
       description: 'Uma estrelinha de vidro num poste. Brilha mais depois que escurece.',
     },
+    flower_wheelbarrow: {
+      name: 'Carrinho de Flores',
+      description: 'Um carrinho de mão antigo transbordando de calêndulas.',
+    },
+    lotus_lamp: {
+      name: 'Luminária de Lótus',
+      description: 'Uma lótus que brilha e se abre um pouco mais à noite.',
+    },
+    bird_house: {
+      name: 'Casinha de Passarinho',
+      description: 'Uma casinha num poste para os passarinhos do vale.',
+    },
+    tea_cart: {
+      name: 'Carrinho de Chá',
+      description: 'Um carrinho com rodinhas, chaleira e xícaras.',
+    },
+    garden_bench: {
+      name: 'Banco de Jardim',
+      description: 'Um banco de madeira para dois, perfeito para ver o pôr do sol.',
+    },
   },
 
   slots: {
@@ -213,6 +253,12 @@ export const ptBR: Dictionary = {
     cabin_rug: 'Tapete da cabana',
     grove_shrine: 'Círculo de pedras do bosque',
     grove_pond: 'Beira do lago do bosque',
+    yard_lane: 'Pedestal da trilha do campo',
+    yard_pasture: 'Pedestal do pasto',
+    cabin_sideboard_left: 'Aparador (esquerda)',
+    cabin_sideboard_right: 'Aparador (direita)',
+    pond_reeds: 'Juncos do laguinho',
+    pond_willow: 'Margem do salgueiro',
   },
 
   visitors: {
@@ -315,6 +361,7 @@ export const ptBR: Dictionary = {
   },
 
   hud: {
+    tracking: 'Acompanhando',
     teas: (done: number, total: number) => `Chás ${done}/${total}`,
     artifacts: (done: number, total: number) => `Artefatos ${done}/${total}`,
     visitors: (done: number, total: number) => `Visitas ${done}/${total}`,
@@ -429,6 +476,8 @@ export const ptBR: Dictionary = {
     secretsFound: (found: number, total: number) => `Receitas secretas encontradas: ${found}/${total}`,
     outOfSeason: 'Fora de época: só um pé cresce na natureza agora. O canteiro pode plantar mais.',
     nightOnly: 'Só abre à noite.',
+    onShelf: (n: number) => `${n} na prateleira`,
+    repeatHint: (tea: string) => `Aperte R (X no controle) para fazer ${tea} de novo.`,
   },
 
   visitor: {
@@ -438,6 +487,7 @@ export const ptBR: Dictionary = {
     giftProgress: (cups: number, total: number) => `Xícaras servidas: ${cups}/${total} · um presente depois de ${total}`,
     giftGiven: 'Já deixou um presente para você. Mas ainda adora um chá!',
     serve: 'Preparar e servir',
+    fromShelf: (n: number) => `Você tem ${n} na prateleira: servir uma xícara de lá poupa suas ervas.`,
     notNow: 'Agora não',
   },
 
@@ -463,12 +513,28 @@ export const ptBR: Dictionary = {
     title: 'Mercado da Mata',
     subtitle: 'Troque ervas por Moedas de Bolota e compre novos artefatos.',
     buyTab: 'Comprar artefatos',
-    sellTab: 'Vender ervas',
+    sellTab: 'Vender',
     sellOne: (price: number) => `Vender 1 · +${price}`,
     seedsTab: 'Sementes',
     seedNote: 'Sementes das ervas que você já colheu. Plante no canteiro ao lado da fogueira: elas crescem em qualquer estação.',
+    seedNeedsMarket: 'Estas sementes chegam com o Mercadinho (melhoria da loja).',
     seedLocked: 'Colha esta erva na natureza uma vez para liberar as sementes.',
     seedOwned: (n: number) => `Na bolsa: ${n}`,
+    upgradesTab: 'Melhorias',
+    upgradesNote: 'Cada melhoria muda algo que você vê no vale.',
+    upgradeOwned: 'Feito',
+    needsMilestone: (milestone: string) => `Abre com “${milestone}”.`,
+    needsHarvests: (n: number) => (n === 1 ? 'Colha o canteiro uma vez antes.' : `Colha o canteiro mais ${n} vezes antes.`),
+    needsUpgrades: (list: string) => `Antes: ${list}.`,
+    herbsHeading: 'Ervas',
+    teasHeading: 'Chás na prateleira',
+    shelfNote: (max: number) => `Cada xícara que você prepara espera aqui, até ${max} de cada.`,
+    shelfEmpty: 'Nada na prateleira ainda. Prepare chás na chaleira de cobre.',
+    shelfCount: (n: number) => `Na prateleira: ${n}`,
+    sellFive: 'Vender 5',
+    order: (item: string, price: number) => `Pedido do dia: ${item}. O primeiro paga ${price}.`,
+    orderDone: 'O pedido de hoje já foi atendido. Amanhã vem outro.',
+    orderBadge: 'Pedido do dia',
   },
 
   journal: {
@@ -487,6 +553,36 @@ export const ptBR: Dictionary = {
     subtitle: 'Ajuste visual, áudio e câmera, ou consulte o guia de ervas.',
     optionsTab: 'Opções',
     guideTab: 'Guia de Campo',
+    keysTab: 'Controles',
+    keysIntro: 'Todas as teclas e botões do controle do jogo. Os controles de toque aparecem na tela.',
+    keysAction: 'Ação',
+    keysKeyboard: 'Teclado e mouse',
+    keysPad: 'Controle',
+    keysInMenu: 'Nos menus',
+    keyWords: { Mouse: 'Mouse', Wheel: 'Rodinha', Space: 'Espaço' },
+    keys: {
+      move: 'Andar',
+      jog: 'Correr',
+      look: 'Girar a câmera',
+      cameraTurn: 'Girar a câmera para os lados',
+      recenter: 'Câmera atrás de você',
+      zoom: 'Zoom',
+      hop: 'Pular',
+      interact: 'Colher, conversar, usar',
+      store: 'Loja',
+      journal: 'Diário',
+      album: 'Álbum',
+      track: 'Acompanhar um objetivo na tela',
+      hideHud: 'Esconder ou mostrar as informações da tela',
+      photo: 'Modo foto',
+      pause: 'Pausa e configurações',
+      mute: 'Som ligado ou desligado',
+      menuMove: 'Andar entre os botões',
+      menuTabs: 'Trocar de aba',
+      menuBack: 'Fechar',
+      repeatTea: 'Chaleira: fazer o último chá de novo',
+      sellFive: 'Loja: vender 5 de uma vez',
+    },
     audioTab: 'Áudio e câmera',
     masterVolume: 'Volume geral',
     ambienceVolume: 'Ambiente',
@@ -650,6 +746,10 @@ export const ptBR: Dictionary = {
   },
 
   toasts: {
+    tracking: (task: string) => `Acompanhando “${task}” na tela. T (direcional para os lados) passa para a próxima.`,
+    trackingOff: 'Nenhum objetivo acompanhado.',
+    trackingNone: 'Todas as tarefas do diário estão feitas. Nada para acompanhar.',
+    hudHidden: 'Informações da tela escondidas. H (direcional para baixo) mostra de novo.',
     saveExported: 'Save exportado para um arquivo.',
     saveImported: 'Save carregado. Bem-vindo de volta ao vale!',
     saveImportFailed: 'Esse arquivo não é um save do KattleHollow.',
@@ -680,5 +780,44 @@ export const ptBR: Dictionary = {
     photoSaved: 'Foto salva',
     photoReady: 'Foto pronta para compartilhar',
     photoFailed: 'Não deu para salvar a foto',
+    upgradeBought: (name: string) => `Pronto: ${name}`,
+    teaSold: (tea: string, coins: number) => `Você vendeu ${tea} por +${coins} moedas`,
+    soldMany: (n: number, item: string, coins: number) => `Você vendeu ${n} × ${item} por +${coins} moedas`,
+    orderFilled: (coins: number) => `Pedido do dia atendido (+${coins} moedas)`,
+  },
+
+  upgrades: {
+    stall_awning: {
+      name: 'Barraca reformada',
+      description: 'Toldo novo e uma prateleira de chás. Cada xícara que você prepara espera ali, e a barraca compra chás.',
+    },
+    garden_six: {
+      name: 'Canteiro maior',
+      description: 'Mais dois lugares ao lado do canteiro (6 no total).',
+    },
+    watering_can: {
+      name: 'Regador de cobre',
+      description: 'As plantas do canteiro crescem 25% mais rápido, com chuva ou sol.',
+    },
+    meadow_plinths: {
+      name: 'Pedestais do campo',
+      description: 'Dois pedestais de pedra novos no campo para enfeites.',
+    },
+    cabin_shelf: {
+      name: 'Aparador da cabana',
+      description: 'Um aparador dentro da cabana com lugar para dois enfeites em cima.',
+    },
+    pond: {
+      name: 'Laguinho',
+      description: 'Cave um laguinho na margem oeste. Nele nasce a flor-de-lótus, e a beira tem dois lugares para enfeites.',
+    },
+    stall_market: {
+      name: 'Mercadinho',
+      description: 'A barraca vira um mercadinho. Todo dia ele pede uma erva ou um chá e paga 50% a mais por ele.',
+    },
+    garden_eight: {
+      name: 'Segunda fileira do canteiro',
+      description: 'Mais dois lugares no canteiro (8 no total).',
+    },
   },
 };

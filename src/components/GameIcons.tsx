@@ -159,6 +159,27 @@ export function HerbIcon({ herbId, className = 'w-5 h-5' }: { herbId: HerbId; cl
       </svg>
     );
   }
+  if (herbId === 'calendula') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+        <path d="M12 21V12" stroke="#3c5e36" strokeWidth="2.2" strokeLinecap="round" />
+        {[0, 40, 80, 120, 160, 200, 240, 280, 320].map((a) => (
+          <ellipse key={a} cx="12" cy="4.2" rx="1.7" ry="3.2" fill="#f29a2e" stroke="#2d1f14" strokeWidth="0.9" transform={`rotate(${a} 12 8.5)`} />
+        ))}
+        <circle cx="12" cy="8.5" r="2.4" fill="#9a4a1c" stroke="#2d1f14" strokeWidth="1" />
+      </svg>
+    );
+  }
+  if (herbId === 'lotus') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+        <ellipse cx="12" cy="18.5" rx="9" ry="3" fill="#4f8a4a" stroke="#213825" strokeWidth="1.3" />
+        <path d="M12 16 C7 15, 5 11, 6 8 C9 9, 11 12, 12 16 Z" fill="#f3a6c4" stroke="#2d1f14" strokeWidth="1.2" />
+        <path d="M12 16 C17 15, 19 11, 18 8 C15 9, 13 12, 12 16 Z" fill="#f3a6c4" stroke="#2d1f14" strokeWidth="1.2" />
+        <path d="M12 16 C9.5 12, 10 7, 12 4.5 C14 7, 14.5 12, 12 16 Z" fill="#f8c3d8" stroke="#2d1f14" strokeWidth="1.2" />
+      </svg>
+    );
+  }
   if (herbId === 'ginger') {
     return (
       <svg viewBox="0 0 24 24" className={className} aria-hidden="true">

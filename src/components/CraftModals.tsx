@@ -8,7 +8,7 @@ import type {
   TeaId,
   VisitorId,
 } from '../game/types';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ARTIFACT_ITEMS,
   HERB_IDS,
@@ -20,9 +20,13 @@ import {
   isTeaKnown,
   secretTeasFound,
   visitorReward,
+  canServeVisitor,
+  shelfCount,
+  storeLevel,
 } from '../game/cozyLoop';
 import { EXPERIMENT_HERB_COUNT } from '../data/teas';
 import { VISITOR_DATA, VISITOR_GIFT_AFTER } from '../data/visitors';
+import { ArtifactThumb } from './ArtifactThumb';
 import { HerbIcon } from './GameIcons';
 import { useI18n } from '../i18n';
 import { useModalFocus } from '../hooks/useModalFocus';
@@ -33,13 +37,29 @@ interface KettleModalProps {
   /** Brew from a free mix of herbs; only called when the mix matches a recipe. */
   onBrewMix: (mix: HerbId[]) => void;
   onClose: () => void;
+  /** The last tea brewed: R (or X on a controller) brews it again (Phase 4.5). */
+  lastTea?: TeaId | null;
 }
 
-export function KettleModal({ progress, onBrew, onBrewMix, onClose }: KettleModalProps) {
+export function KettleModal({ progress, onBrew, onBrewMix, onClose, lastTea = null }: KettleModalProps) {
   const { t } = useI18n();
   const dialogRef = useModalFocus();
   const [tab, setTab] = useState<'recipes' | 'experiment'>('recipes');
   const secretsTotal = TEA_RECIPES.filter((r) => r.secret).length;
+  const canRepeat = lastTea !== null && canBrewTea(progress, lastTea);
+
+  useEffect(() => {
+    if (!canRepeat || !lastTea) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyR' || e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select')) return;
+      e.preventDefault();
+      onBrew(lastTea);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canRepeat, lastTea, onBrew]);
 
   const tabButton = (id: 'recipes' | 'experiment', label: string) => (
     <button
@@ -93,6 +113,11 @@ export function KettleModal({ progress, onBrew, onBrewMix, onClose }: KettleModa
           </div>
           <span className="text-[11px] text-[#bfa993]">{t.kettle.secretsFound(secretTeasFound(progress), secretsTotal)}</span>
         </div>
+        {canRepeat && lastTea && (
+          <p className="px-4 sm:px-6 pt-2 text-[11px] text-[#e0c49a]" data-testid="kettle-repeat-hint">
+            {t.kettle.repeatHint(t.teas[lastTea].name)}
+          </p>
+        )}
 
         {tab === 'recipes' ? (
           <div className="max-h-[60vh] space-y-3 overflow-y-auto px-4 sm:px-6 py-4">
@@ -146,6 +171,11 @@ function RecipeRow({
           <span className="truncate text-sm font-semibold text-[#fff2df]">{t.teas[recipe.id].name}</span>
           {recipe.secret && <span className="text-[11px] font-medium text-[#c9a8f0]">· {t.kettle.secretFound}</span>}
           {alreadyBrewed && <span className="text-[11px] font-medium text-[#9ec78d]">· {t.kettle.brewed}</span>}
+          {storeLevel(progress) >= 2 && shelfCount(progress, recipe.id) > 0 && (
+            <span className="text-[11px] font-medium text-[#d6be9c]">
+              · {t.kettle.onShelf(shelfCount(progress, recipe.id))}
+            </span>
+          )}
         </div>
         <p className="mt-1 text-xs text-[#bfa993]">{t.teas[recipe.id].description}</p>
         <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
@@ -364,12 +394,13 @@ export function ArtifactPlacementModal({
                     : 'border-[#8e6e53]/30 bg-[#1b1410]'
                 }`}
               >
-                <div className="min-w-0">
+                <ArtifactThumb
+                  artifactId={artifactId}
+                  color={artifactColor(progress, artifactId)}
+                  locked={!owned}
+                />
+                <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span
-                      className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: artifactColor(progress, artifactId) }}
-                    />
                     <span className="text-sm font-semibold text-[#fff2df]">{t.artifacts[artifactId].name}</span>
                     {active && (
                       <span className="text-[11px] font-medium text-[#f4c95d]">· {t.placement.placedHere}</span>
@@ -479,7 +510,8 @@ export function VisitorModal({ progress, onServe, onClose }: VisitorModalProps) 
   const v = progress.visitor;
   if (!v) return null;
   const recipe = TEA_RECIPES.find((r) => r.id === v.tea)!;
-  const ready = canBrewTea(progress, v.tea);
+  const onShelf = shelfCount(progress, v.tea);
+  const ready = canServeVisitor(progress);
   const name = t.visitors[v.id].name;
   const cups = progress.visitorVisits[v.id];
   const giftGiven = progress.ownedArtifacts.includes(VISITOR_DATA[v.id].gift);
@@ -513,6 +545,11 @@ export function VisitorModal({ progress, onServe, onClose }: VisitorModalProps) 
           ))}
           <span className="text-[#f4c95d]">· {t.visitor.reward(visitorReward(v.tea))}</span>
         </div>
+        {onShelf > 0 && (
+          <p className="mt-1.5 text-[11px] text-[#a5d395]" data-testid="visitor-from-shelf">
+            {t.visitor.fromShelf(onShelf)}
+          </p>
+        )}
         {!ready && (
           <ul className="mt-1.5 space-y-0.5 text-[11px] text-[#c9a58f]">
             {(Object.entries(recipe.ingredients) as [HerbId, number][])

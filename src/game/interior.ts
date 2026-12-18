@@ -23,6 +23,8 @@ export const INTERIOR_BOXES: BoxCollider[] = [
   { minX: 3.05, maxX: 3.5, minZ: -0.7, maxZ: 0.7 }, // bookshelf
 ];
 export const INTERIOR_CIRCLES: CircleCollider[] = [{ x: -1.5, z: 0.6, radius: 0.48 }]; // table
+/** The sideboard on the west wall, under the picture (upgrade cabin_shelf). */
+export const INTERIOR_SIDEBOARD: BoxCollider = { minX: -3.5, maxX: -3.02, minZ: -1.6, maxZ: -0.2 };
 
 /** Cabin decor spots, room-local. */
 export type CabinSlotId = { [K in keyof typeof SLOT_DATA]: (typeof SLOT_DATA)[K]['area'] extends 'cabin' ? K : never }[keyof typeof SLOT_DATA];
@@ -31,10 +33,15 @@ export const CABIN_SLOT_IDS = (Object.keys(SLOT_DATA) as (keyof typeof SLOT_DATA
 ) as CabinSlotId[];
 
 /** Keeps a room-local position inside the walls and out of the furniture. */
-export function resolveInteriorCollision(x: number, z: number, radius: number): { x: number; z: number } {
+export function resolveInteriorCollision(
+  x: number,
+  z: number,
+  radius: number,
+  withSideboard = false,
+): { x: number; z: number } {
   let px = x;
   let pz = z;
-  for (const b of INTERIOR_BOXES) {
+  for (const b of withSideboard ? [...INTERIOR_BOXES, INTERIOR_SIDEBOARD] : INTERIOR_BOXES) {
     const cx = Math.max(b.minX, Math.min(px, b.maxX));
     const cz = Math.max(b.minZ, Math.min(pz, b.maxZ));
     const dx = px - cx;
@@ -71,6 +78,8 @@ export function resolveInteriorCollision(x: number, z: number, radius: number): 
 export interface InteriorHandles {
   group: THREE.Group;
   slotPositions: Record<CabinSlotId, THREE.Vector3>;
+  /** The sideboard (upgrade cabin_shelf); hidden until bought. */
+  sideboard: THREE.Group;
   /** Room-local spots where the warm lights go while the player is inside. */
   fireLightLocal: THREE.Vector3;
   lampLightLocal: THREE.Vector3;
@@ -224,14 +233,37 @@ export function buildCabinInterior(
   disposableMats.push(backdropMat);
   add(new THREE.BoxGeometry(halfW * 2 + 6, height + 8, halfD * 2 + 16), backdropMat, 0, height / 2, 3);
 
+  // Sideboard under the picture (upgrade cabin_shelf): two doors, a top for decor
+  const sideboard = new THREE.Group();
+  sideboard.visible = false;
+  const sb = INTERIOR_SIDEBOARD;
+  const sbW = sb.maxX - sb.minX;
+  const sbD = sb.maxZ - sb.minZ;
+  const sbX = (sb.minX + sb.maxX) / 2;
+  const sbZ = (sb.minZ + sb.maxZ) / 2;
+  const sbParts: [THREE.BufferGeometry, THREE.Material, number, number, number][] = [
+    [new THREE.BoxGeometry(sbW, 0.78, sbD), woodMat, sbX, 0.43, sbZ],
+    [new THREE.BoxGeometry(sbW + 0.06, 0.06, sbD + 0.08), beamMat, sbX, 0.85, sbZ],
+    [new THREE.BoxGeometry(0.02, 0.6, sbD / 2 - 0.08), beamMat, sb.maxX + 0.01, 0.45, sbZ - sbD / 4],
+    [new THREE.BoxGeometry(0.02, 0.6, sbD / 2 - 0.08), beamMat, sb.maxX + 0.01, 0.45, sbZ + sbD / 4],
+  ];
+  for (const [geo, m, px, py, pz] of sbParts) {
+    disposableGeos.push(geo);
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.position.set(px, py, pz);
+    sideboard.add(mesh);
+  }
+  group.add(sideboard);
+
   const slotPositions = {} as Record<CabinSlotId, THREE.Vector3>;
   for (const id of CABIN_SLOT_IDS) {
-    const s = SLOT_DATA[id] as { x: number; z: number };
-    slotPositions[id] = new THREE.Vector3(INTERIOR.x + s.x, INTERIOR.y + 0.02, INTERIOR.z + s.z);
+    const s = SLOT_DATA[id] as { x: number; z: number; y?: number };
+    slotPositions[id] = new THREE.Vector3(INTERIOR.x + s.x, INTERIOR.y + (s.y ?? 0) + 0.02, INTERIOR.z + s.z);
   }
   return {
     group,
     slotPositions,
+    sideboard,
     fireLightLocal: new THREE.Vector3(0, 0.75, -halfD + 1.0),
     lampLightLocal: new THREE.Vector3(0.2, height - 0.75, -0.6),
   };

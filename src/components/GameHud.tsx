@@ -21,16 +21,20 @@ import {
 } from 'lucide-react';
 import { clockParts, dayOfSeason, periodOfMinute, seasonOfDay, weatherAt } from '../game/worldTime';
 import { isStandaloneDisplay, useFullscreen } from '../hooks/useFullscreen';
-import type { ActivePrompt, CozyProgressState, HerbId } from '../game/types';
+import type { ActivePrompt, CozyProgressState, HerbId, JournalTaskId } from '../game/types';
 import type { Dictionary } from '../i18n/en';
 import type { TutorialStep } from '../game/tutorial';
-import { HERB_DEFINITIONS, currentMilestone } from '../game/cozyLoop';
+import { HERB_DEFINITIONS, JOURNAL_TASKS, currentMilestone, getJournalTaskProgress } from '../game/cozyLoop';
 import { MILESTONES } from '../data/milestones';
 import { HerbIcon } from './GameIcons';
 import { useI18n } from '../i18n';
 
 interface GameHudProps {
   progress: CozyProgressState;
+  /** H hides the screen info (the interaction prompt stays). */
+  hidden?: boolean;
+  /** Journal task shown on screen (T cycles through them). */
+  trackedTask?: JournalTaskId | null;
   filledSpots: number;
   claimableTasks: number;
   toastText: string | null;
@@ -60,6 +64,8 @@ interface GameHudProps {
 /** In-game overlay: satchel and coins, utility buttons, interaction prompt. */
 export function GameHud({
   progress,
+  hidden = false,
+  trackedTask = null,
   filledSpots,
   claimableTasks,
   toastText,
@@ -103,7 +109,7 @@ export function GameHud({
           : { dawn: Sunrise, day: Sun, dusk: Sunset, night: Moon }[period];
   const iconButton =
     'flex h-10 w-10 short:h-8 short:w-8 items-center justify-center rounded-lg border border-[#8e6e53]/40 bg-[#221914]/88 text-[#f7efe4] transition-colors hover:bg-[#32251d]';
-  const tip = tutorialStep && !modalOpen && (
+  const tip = tutorialStep && !modalOpen && !hidden && (
     <div
       role="status"
       data-testid="tutorial-tip"
@@ -136,7 +142,10 @@ export function GameHud({
       <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 sm:p-5 short:p-2.5">
         {/* Left column: satchel, coins and goal, then toast (and the tip on smaller screens) */}
         <div className="flex min-w-0 max-w-full flex-1 flex-col items-start gap-2 short:gap-1.5">
-          <div className="max-w-full rounded-lg border border-[#8e6e53]/40 bg-[#221914]/88 px-3 py-2 shadow-md sm:px-4 sm:py-2.5 short:px-2.5 short:py-1.5">
+          <div
+            data-testid="hud-info"
+            className={`max-w-full rounded-lg border border-[#8e6e53]/40 bg-[#221914]/88 px-3 py-2 shadow-md sm:px-4 sm:py-2.5 short:px-2.5 short:py-1.5 ${hidden ? 'hidden' : ''}`}
+          >
             <div
               data-testid="hud-clock"
               className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-[#ffe6be] short:mb-0.5 short:text-[10px]"
@@ -181,6 +190,19 @@ export function GameHud({
                 </>
               )}
             </div>
+            {trackedTask && (
+              <div
+                data-testid="hud-tracked-task"
+                className="mt-1 flex items-center gap-1.5 text-[11px] font-medium text-[#ffe6be] short:mt-0.5 short:text-[10px]"
+              >
+                <span className="text-[#e6a845]">{t.hud.tracking}:</span>
+                <span>{t.tasks[trackedTask].title}</span>
+                <span className="tabular-nums text-[#d4bfa9]">
+                  {Math.min(getJournalTaskProgress(progress, trackedTask), JOURNAL_TASKS.find((j) => j.id === trackedTask)?.target ?? 0)}/
+                  {JOURNAL_TASKS.find((j) => j.id === trackedTask)?.target ?? 0}
+                </span>
+              </div>
+            )}
           </div>
 
           {toastText && (

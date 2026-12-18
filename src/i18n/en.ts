@@ -63,6 +63,18 @@ export const en = {
       note: 'Starry white blossoms that only open after dusk.',
       where: 'east of the cabin, in the west meadow and by the east boulders, after dusk',
     },
+    calendula: {
+      name: 'Calendula',
+      short: 'Calendula',
+      note: 'Bright orange petals that only grow from Market seeds.',
+      where: 'only in the garden: seeds at the Little Market',
+    },
+    lotus: {
+      name: 'Lotus Flower',
+      short: 'Lotus',
+      note: 'A pink water flower that floats on the pond.',
+      where: 'on the pond by the west bank (an upgrade)',
+    },
   },
 
   teas: {
@@ -101,6 +113,14 @@ export const en = {
     midnight_jasmine: {
       name: 'Midnight Jasmine',
       description: 'Night-blooming jasmine softened with sunny chamomile.',
+    },
+    sunny_calendula: {
+      name: 'Sunny Calendula',
+      description: 'Garden calendula and chamomile: a cup of late sunshine.',
+    },
+    serene_lotus: {
+      name: 'Serene Lotus',
+      description: 'Pond lotus with a touch of lavender, calm as still water.',
     },
   },
 
@@ -198,6 +218,26 @@ export const en = {
       name: 'Star Lantern',
       description: 'A little glass star on a post. It glows brighter after dark.',
     },
+    flower_wheelbarrow: {
+      name: 'Flower Wheelbarrow',
+      description: 'An old wheelbarrow brimming with calendula.',
+    },
+    lotus_lamp: {
+      name: 'Lotus Lamp',
+      description: 'A glowing lotus that opens a little wider at night.',
+    },
+    bird_house: {
+      name: 'Bird House',
+      description: 'A tiny house on a pole for the valley birds.',
+    },
+    tea_cart: {
+      name: 'Tea Cart',
+      description: 'A little wheeled cart with a kettle and cups.',
+    },
+    garden_bench: {
+      name: 'Garden Bench',
+      description: 'A wooden bench for two, just right for watching the sunset.',
+    },
   },
 
   slots: {
@@ -215,6 +255,12 @@ export const en = {
     cabin_rug: 'Cabin Rug',
     grove_shrine: 'Grove Stone Circle',
     grove_pond: 'Grove Pond Bank',
+    yard_lane: 'Meadow Lane Plinth',
+    yard_pasture: 'Pasture Plinth',
+    cabin_sideboard_left: 'Sideboard (left)',
+    cabin_sideboard_right: 'Sideboard (right)',
+    pond_reeds: 'Pond Reeds',
+    pond_willow: 'Pond Willow Bank',
   },
 
   visitors: {
@@ -317,6 +363,7 @@ export const en = {
   },
 
   hud: {
+    tracking: 'Tracking',
     teas: (done: number, total: number) => `Teas ${done}/${total}`,
     artifacts: (done: number, total: number) => `Artifacts ${done}/${total}`,
     visitors: (done: number, total: number) => `Guests ${done}/${total}`,
@@ -431,6 +478,8 @@ export const en = {
     secretsFound: (found: number, total: number) => `Secret blends found: ${found}/${total}`,
     outOfSeason: 'Out of season: only one plant grows wild now. The garden bed can grow more.',
     nightOnly: 'It opens only at night.',
+    onShelf: (n: number) => `${n} on the shelf`,
+    repeatHint: (tea: string) => `Press R (X on a controller) to brew ${tea} again.`,
   },
 
   visitor: {
@@ -440,6 +489,7 @@ export const en = {
     giftProgress: (cups: number, total: number) => `Cups served: ${cups}/${total} · a gift after ${total}`,
     giftGiven: 'Already left you a gift. Still loves a cup!',
     serve: 'Brew & serve',
+    fromShelf: (n: number) => `You have ${n} on the shelf: serving one keeps your herbs.`,
     notNow: 'Not now',
   },
 
@@ -465,12 +515,28 @@ export const en = {
     title: 'Woodland Market',
     subtitle: 'Trade herbs for Acorn Coins and buy new yard artifacts.',
     buyTab: 'Buy Artifacts',
-    sellTab: 'Sell Herbs',
+    sellTab: 'Sell',
     sellOne: (price: number) => `Sell 1 · +${price}`,
     seedsTab: 'Seeds',
     seedNote: 'Seeds of herbs you have picked. Plant them in the garden bed next to the campfire: they grow in any season.',
+    seedNeedsMarket: 'These seeds come with the Little Market (store upgrade).',
     seedLocked: 'Pick this herb in the wild once to unlock its seeds.',
     seedOwned: (n: number) => `In satchel: ${n}`,
+    upgradesTab: 'Upgrades',
+    upgradesNote: 'Each upgrade changes something you can see in the hollow.',
+    upgradeOwned: 'Built',
+    needsMilestone: (milestone: string) => `Opens with “${milestone}”.`,
+    needsHarvests: (n: number) => (n === 1 ? 'Harvest the garden bed once first.' : `Harvest the garden bed ${n} more times first.`),
+    needsUpgrades: (list: string) => `First: ${list}.`,
+    herbsHeading: 'Herbs',
+    teasHeading: 'Teas on the shelf',
+    shelfNote: (max: number) => `Every cup you brew waits here, up to ${max} of each.`,
+    shelfEmpty: 'Nothing on the shelf yet. Brew at the copper kettle.',
+    shelfCount: (n: number) => `On the shelf: ${n}`,
+    sellFive: 'Sell 5',
+    order: (item: string, price: number) => `Today's order: ${item}. The first one pays ${price}.`,
+    orderDone: "Today's order is filled. A new one comes tomorrow.",
+    orderBadge: "Today's order",
   },
 
   journal: {
@@ -489,6 +555,36 @@ export const en = {
     subtitle: 'Adjust visuals, audio and camera, or browse the herbalist field guide.',
     optionsTab: 'Options',
     guideTab: 'Field Guide',
+    keysTab: 'Controls',
+    keysIntro: 'Every key and controller button in the game. The touch controls are on screen.',
+    keysAction: 'Action',
+    keysKeyboard: 'Keyboard and mouse',
+    keysPad: 'Controller',
+    keysInMenu: 'In menus',
+    keyWords: { Mouse: 'Mouse', Wheel: 'Wheel', Space: 'Space' },
+    keys: {
+      move: 'Walk',
+      jog: 'Jog',
+      look: 'Turn the camera',
+      cameraTurn: 'Turn the camera left or right',
+      recenter: 'Camera behind you',
+      zoom: 'Zoom',
+      hop: 'Hop',
+      interact: 'Pick, talk, use',
+      store: 'Store',
+      journal: 'Journal',
+      album: 'Album',
+      track: 'Track an objective on screen',
+      hideHud: 'Hide or show screen info',
+      photo: 'Photo mode',
+      pause: 'Pause and settings',
+      mute: 'Sound on or off',
+      menuMove: 'Move between buttons',
+      menuTabs: 'Change tab',
+      menuBack: 'Close',
+      repeatTea: 'Kettle: brew the last tea again',
+      sellFive: 'Store: sell 5 at once',
+    },
     audioTab: 'Audio & Camera',
     masterVolume: 'Main volume',
     ambienceVolume: 'Ambience',
@@ -653,6 +749,10 @@ export const en = {
   },
 
   toasts: {
+    tracking: (task: string) => `Tracking “${task}” on screen. T (D-pad left or right) for the next one.`,
+    trackingOff: 'No objective tracked.',
+    trackingNone: 'Every journal task is done. Nothing left to track.',
+    hudHidden: 'Screen info hidden. H (D-pad down) brings it back.',
     saveExported: 'Save exported to a file.',
     saveImported: 'Save loaded. Welcome back to the hollow!',
     saveImportFailed: 'That file is not a KattleHollow save.',
@@ -683,6 +783,45 @@ export const en = {
     photoSaved: 'Photo saved',
     photoReady: 'Photo ready to share',
     photoFailed: 'Could not save the photo',
+    upgradeBought: (name: string) => `Built: ${name}`,
+    teaSold: (tea: string, coins: number) => `Sold ${tea} for +${coins} Coins`,
+    soldMany: (n: number, item: string, coins: number) => `Sold ${n} ${item} for +${coins} Coins`,
+    orderFilled: (coins: number) => `Today's order filled (+${coins} Coins)`,
+  },
+
+  upgrades: {
+    stall_awning: {
+      name: 'Refurbished Stall',
+      description: 'A new awning and a tea shelf. Every cup you brew waits there, and the stall buys teas.',
+    },
+    garden_six: {
+      name: 'Bigger Garden Bed',
+      description: 'Two more plots next to the garden bed (6 in all).',
+    },
+    watering_can: {
+      name: 'Copper Watering Can',
+      description: 'Garden plants grow 25% faster, rain or shine.',
+    },
+    stall_market: {
+      name: 'Little Market',
+      description: 'The stall grows into a market. Each day it asks for one herb or tea and pays 50% more for it.',
+    },
+    garden_eight: {
+      name: 'Second Garden Row',
+      description: 'Two more plots (8 in all).',
+    },
+    meadow_plinths: {
+      name: 'Meadow Plinths',
+      description: 'Two new stone plinths in the meadow for decor.',
+    },
+    cabin_shelf: {
+      name: 'Cabin Sideboard',
+      description: 'A sideboard inside the cabin with room for two pieces on top.',
+    },
+    pond: {
+      name: 'Little Pond',
+      description: 'Dig a pond on the west bank. Lotus flowers grow on it, and its shore has two decor spots.',
+    },
   },
 };
 

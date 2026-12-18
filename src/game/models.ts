@@ -537,7 +537,11 @@ export function createHerbCluster(herbId: HerbId): THREE.Group {
                 ? 0xd9a35b
                 : herbId === 'jasmine'
                   ? 0xf6f1dc
-                  : 0xd96b52;
+                  : herbId === 'calendula'
+                    ? 0xf29a2e
+                    : herbId === 'lotus'
+                      ? 0xf3a6c4
+                      : 0xd96b52;
 
   const blossomMat = new THREE.MeshStandardMaterial({
     color: blossomColor,
@@ -564,6 +568,37 @@ export function createHerbCluster(herbId: HerbId): THREE.Group {
       blade.rotation.x = Math.sin(a) * 0.32;
       g.add(blade);
     }
+    return g;
+  }
+
+  if (herbId === 'lotus') {
+    // Floating lily pads with a cupped pink flower; the group sits on the water
+    const padMat = new THREE.MeshStandardMaterial({ color: 0x4f8a4a, roughness: 0.6, side: THREE.DoubleSide });
+    const pads: [number, number, number][] = [
+      [0, 0, 0.3],
+      [0.26, 0.14, 0.2],
+      [-0.22, 0.18, 0.18],
+    ];
+    for (const [x, z, r] of pads) {
+      const pad = new THREE.Mesh(new THREE.CircleGeometry(r, 14, 0.4, Math.PI * 2 - 0.5), padMat);
+      pad.rotation.x = -Math.PI / 2;
+      pad.position.set(x, 0.02, z);
+      g.add(pad);
+    }
+    for (let p = 0; p < 8; p++) {
+      const pa = (p / 8) * Math.PI * 2;
+      const petal = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 5), blossomMat);
+      petal.scale.set(0.55, 1, 0.35);
+      petal.position.set(Math.cos(pa) * 0.07, 0.11, Math.sin(pa) * 0.07);
+      petal.rotation.set(Math.sin(pa) * 0.5, -pa, -Math.cos(pa) * 0.5);
+      g.add(petal);
+    }
+    const heart = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.035, 0.04, 0.05, 8),
+      new THREE.MeshStandardMaterial({ color: 0xf6d26b, emissive: 0xf6d26b, emissiveIntensity: 0.3 }),
+    );
+    heart.position.y = 0.12;
+    g.add(heart);
     return g;
   }
 
@@ -654,6 +689,21 @@ export function createHerbCluster(herbId: HerbId): THREE.Group {
       );
       stamen.position.set(ox, h + 0.1, oz);
       g.add(stamen);
+    } else if (herbId === 'calendula') {
+      // A flat orange daisy: a ring of petals round a darker centre
+      for (let p = 0; p < 9; p++) {
+        const pa = (p / 9) * Math.PI * 2;
+        const petal = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.012, 0.03), blossomMat);
+        petal.position.set(ox + Math.cos(pa) * 0.055, h + 0.02, oz + Math.sin(pa) * 0.055);
+        petal.rotation.y = -pa;
+        g.add(petal);
+      }
+      const eye = new THREE.Mesh(
+        new THREE.SphereGeometry(0.03, 6, 5),
+        new THREE.MeshStandardMaterial({ color: 0x9a4a1c, roughness: 0.7 }),
+      );
+      eye.position.set(ox, h + 0.03, oz);
+      g.add(eye);
     } else if (herbId === 'mint') {
       const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09, 0), blossomMat);
       crown.position.set(ox, h + 0.02, oz);
@@ -674,6 +724,10 @@ export function createHerbCluster(herbId: HerbId): THREE.Group {
 export function createTradingStallGroup(textures: ProceduralTextureSet): {
   group: THREE.Group;
   position: THREE.Vector3;
+  /** Tea shelf and bunting (store level 2); hidden until bought. */
+  level2: THREE.Group;
+  /** Back cabinet, hanging sign and string lights (store level 3); hidden until bought. */
+  level3: THREE.Group;
 } {
   const group = new THREE.Group();
   const position = new THREE.Vector3(6.4, 0, -4.2);
@@ -752,7 +806,113 @@ export function createTradingStallGroup(textures: ProceduralTextureSet): {
   halo.scale.setScalar(1.3);
   group.add(halo);
 
-  return { group, position };
+  const { level2, level3 } = createStallUpgradeParts(woodMat, darkWoodMat);
+  group.add(level2, level3);
+
+  return { group, position, level2, level3 };
+}
+
+/** Bright colours for cups, flags and jars on the upgraded stall. */
+const STALL_COLOURS = [0xe6a845, 0x7bb68d, 0x9d84c9, 0xc8405a, 0xc9c76a, 0xd9a35b, 0xe9dfb4];
+
+/**
+ * What the stall gains with each store level (Phase 4.5). Level 2: a tea
+ * shelf on the right with cups in every tea colour, and flags between the
+ * posts. Level 3: a tall cabinet of seed jars behind the counter, a hanging
+ * sign and a string of small lights.
+ */
+function createStallUpgradeParts(
+  woodMat: THREE.Material,
+  darkWoodMat: THREE.Material,
+): { level2: THREE.Group; level3: THREE.Group } {
+  const level2 = new THREE.Group();
+  level2.name = 'stallLevel2';
+  level2.visible = false;
+  const colourMats = STALL_COLOURS.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 }));
+
+  // Two-shelf tea rack beside the counter
+  const rack = new THREE.Group();
+  rack.position.set(1.55, 0, 0.1);
+  for (const sx of [-0.36, 0.36]) {
+    const side = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.25, 0.42), darkWoodMat);
+    side.position.set(sx, 0.62, 0);
+    side.castShadow = true;
+    rack.add(side);
+  }
+  const cupGeo = new THREE.CylinderGeometry(0.07, 0.055, 0.12, 8);
+  for (const [k, sy] of [0.42, 0.86, 1.22].entries()) {
+    const board = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.05, 0.42), woodMat);
+    board.position.set(0, sy, 0);
+    board.castShadow = true;
+    board.receiveShadow = true;
+    rack.add(board);
+    if (k === 2) continue;
+    for (let i = 0; i < 4; i++) {
+      const cup = new THREE.Mesh(cupGeo, colourMats[(i + k * 3) % colourMats.length]);
+      cup.position.set(-0.24 + i * 0.16, sy + 0.085, 0.04 * (i % 2));
+      rack.add(cup);
+    }
+  }
+  level2.add(rack);
+
+  // Bunting between the canopy posts
+  const flagGeo = new THREE.ConeGeometry(0.075, 0.17, 3);
+  for (let i = 0; i < 9; i++) {
+    const x = -0.85 + i * 0.2125;
+    const sag = 0.1 * Math.sin((i / 8) * Math.PI);
+    const flag = new THREE.Mesh(flagGeo, colourMats[i % colourMats.length]);
+    flag.position.set(x, 1.98 - sag, 0.62);
+    flag.rotation.z = Math.PI;
+    level2.add(flag);
+  }
+
+  const level3 = new THREE.Group();
+  level3.name = 'stallLevel3';
+  level3.visible = false;
+
+  // Tall cabinet of seed jars behind the counter
+  const cabinet = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.55, 0.36), woodMat);
+  cabinet.position.set(0, 0.78, -0.82);
+  cabinet.castShadow = true;
+  cabinet.receiveShadow = true;
+  level3.add(cabinet);
+  const jarGeo = new THREE.CylinderGeometry(0.07, 0.075, 0.16, 8);
+  for (let row = 0; row < 2; row++) {
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.04, 0.14), darkWoodMat);
+    shelf.position.set(0, 0.98 + row * 0.38, -0.6);
+    level3.add(shelf);
+    for (let i = 0; i < 7; i++) {
+      const jar = new THREE.Mesh(jarGeo, colourMats[(i + row * 2) % colourMats.length]);
+      jar.position.set(-0.66 + i * 0.22, 1.08 + row * 0.38, -0.6);
+      level3.add(jar);
+    }
+  }
+
+  // Hanging sign over the front
+  const signBoard = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.3, 0.05), darkWoodMat);
+  signBoard.position.set(0, 1.66, 0.66);
+  signBoard.castShadow = true;
+  const signFace = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.18, 0.02), colourMats[0]);
+  signFace.position.set(0, 1.66, 0.695);
+  level3.add(signBoard, signFace);
+  const ropeGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.3, 4);
+  for (const rx of [-0.42, 0.42]) {
+    const rope = new THREE.Mesh(ropeGeo, darkWoodMat);
+    rope.position.set(rx, 1.95, 0.66);
+    level3.add(rope);
+  }
+
+  // String of little lights under the awning edge
+  const bulbMat = new THREE.MeshStandardMaterial({ color: 0xffe6a8, emissive: 0xffb24a, emissiveIntensity: 1.2 });
+  const bulbGeo = new THREE.SphereGeometry(0.035, 6, 5);
+  for (let i = 0; i < 11; i++) {
+    const x = -1.1 + i * 0.22;
+    const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+    bulb.position.set(x, 2.02 - 0.06 * Math.sin((i / 10) * Math.PI), 0.86);
+    level3.add(bulb);
+  }
+
+  return { level2, level3 };
 }
 
 /**
@@ -848,6 +1008,26 @@ export function createGardenBedGroup(textures: ProceduralTextureSet): THREE.Grou
   group.add(frame, soil);
 
   // The plants in the bed are the player's garden (Phase 3), built in GameCanvas.
+  return group;
+}
+
+/**
+ * One extra stretch of garden bed with room for two plants (Phase 4.5
+ * upgrades). Centred on x/z; hidden until bought.
+ */
+export function createGardenExtensionGroup(textures: ProceduralTextureSet, x: number, z: number): THREE.Group {
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  group.visible = false;
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: textures.woodAlbedo, roughness: 0.8 });
+  const soilMat = new THREE.MeshStandardMaterial({ color: 0x453122, roughness: 0.95 });
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.36, 1.15), woodMat);
+  frame.position.y = 0.18;
+  frame.castShadow = true;
+  frame.receiveShadow = true;
+  const soil = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.06, 0.96), soilMat);
+  soil.position.y = 0.35;
+  group.add(frame, soil);
   return group;
 }
 

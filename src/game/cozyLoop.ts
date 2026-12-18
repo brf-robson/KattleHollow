@@ -2,6 +2,7 @@ import type {
   ArtifactId,
   ArtifactItem,
   CozyProgressState,
+  DailyOrder,
   GardenPlot,
   HerbDefinition,
   HerbId,
@@ -10,24 +11,34 @@ import type {
   PlacementSlotId,
   TeaId,
   TeaRecipe,
+  UpgradeId,
   VisitorId,
   VisitorRequest,
 } from './types';
 import { HERB_DATA } from '../data/herbs';
 import { TEA_DATA } from '../data/teas';
-import { DECOR_DATA } from '../data/decor';
+import { DECOR_DATA, DECOR_STORE_REQUIRES } from '../data/decor';
 import { TASK_DATA, type TaskGoal } from '../data/tasks';
-import { SLOT_DATA, type SlotArea } from '../data/slots';
+import { SLOT_DATA, slotUpgrade, type SlotArea } from '../data/slots';
 import { VISITOR_BASE_REWARD, VISITOR_DATA, VISITOR_GIFT_AFTER } from '../data/visitors';
 import { MILESTONES } from '../data/milestones';
 import {
   GARDEN_GROW_MINUTES,
   GARDEN_HARVEST_YIELD,
   GARDEN_MIN_SEED_PRICE,
-  GARDEN_PLOT_COUNT,
   GARDEN_RAIN_BONUS,
   GARDEN_SEED_DISCOUNT,
 } from '../data/garden';
+import {
+  DAILY_ORDER_MULTIPLIER,
+  GARDEN_PLOTS_BASE,
+  GARDEN_PLOTS_EIGHT,
+  GARDEN_PLOTS_SIX,
+  TEA_SHELF_MAX,
+  TEA_STORE_BONUS,
+  UPGRADE_DATA,
+  WATERING_CAN_SPEED,
+} from '../data/upgrades';
 import { advanceClock, createStartClock, weatherAt, MINUTES_PER_DAY, type GameClock } from './worldTime';
 
 // Content tables, built from the data files in src/data.
@@ -75,9 +86,18 @@ export function slotArea(slotId: PlacementSlotId): SlotArea {
   return SLOT_DATA[slotId].area;
 }
 
-/** Spots the player can reach now: grove spots wait for the grove to open. */
+/**
+ * Spots the player can use now: grove spots wait for the grove to open, and
+ * upgrade spots (Phase 4.5) for their upgrade.
+ */
 export function availableSlots(state: CozyProgressState): PlacementSlotId[] {
-  return SLOT_IDS.filter((id) => slotArea(id) !== 'grove' || isGroveOpen(state));
+  return SLOT_IDS.filter((id) => isSlotAvailable(state, id));
+}
+
+export function isSlotAvailable(state: CozyProgressState, slotId: PlacementSlotId): boolean {
+  if (slotArea(slotId) === 'grove' && !isGroveOpen(state)) return false;
+  const upgrade = slotUpgrade(slotId);
+  return upgrade === null || hasUpgrade(state, upgrade);
 }
 
 /** The grove across the creek opens with the first milestone. */
@@ -111,8 +131,11 @@ export function createInitialProgress(): CozyProgressState {
     visitorsServed: 0,
     clock: createStartClock(),
     seeds: zeroHerbs(),
-    garden: Array.from({ length: GARDEN_PLOT_COUNT }, () => null),
+    garden: Array.from({ length: GARDEN_PLOTS_BASE }, () => null),
     gardenHarvests: 0,
+    upgrades: [],
+    teaShelf: {},
+    dailyOrderDay: -1,
   };
 }
 
@@ -225,6 +248,9 @@ export function brewTea(
     ? state.ownedArtifacts
     : [...state.ownedArtifacts, recipe.unlocksDecor];
 
+  // With the store's shelf (level 2) every brewed cup also waits there to be sold.
+  const shelved = storeLevel(state) >= 2 ? Math.min(TEA_SHELF_MAX, (state.teaShelf[teaId] ?? 0) + 1) : null;
+
   return {
     next: {
       ...state,
@@ -232,6 +258,7 @@ export function brewTea(
       brewedTeas: nextBrewed,
       ownedArtifacts: nextOwned,
       serenityMoments: state.serenityMoments + 1,
+      teaShelf: shelved === null ? state.teaShelf : { ...state.teaShelf, [teaId]: shelved },
     },
     brewed: true,
     newlyUnlockedArtifact: alreadyOwned ? null : recipe.unlocksDecor,
@@ -273,12 +300,25 @@ export function artifactColor(state: CozyProgressState, artifactId: ArtifactId):
   return item.variants[state.artifactVariants[artifactId] ?? 0] ?? item.variants[0];
 }
 
+/** The upgrade a store decor piece waits for, or null when it is on sale from the start. */
+export function artifactStoreRequirement(artifactId: ArtifactId): UpgradeId | null {
+  return DECOR_STORE_REQUIRES[artifactId] ?? null;
+}
+
+/** Sold at the store and, for Phase 4.5 pieces, the store upgrade is bought. */
+export function isArtifactForSale(state: CozyProgressState, artifactId: ArtifactId): boolean {
+  const item = ARTIFACT_ITEMS[artifactId];
+  if (!item || item.storePrice === null) return false;
+  const needs = artifactStoreRequirement(artifactId);
+  return needs === null || hasUpgrade(state, needs);
+}
+
 export function buyArtifact(
   state: CozyProgressState,
   artifactId: ArtifactId,
 ): { next: CozyProgressState; purchased: boolean } {
   const item = ARTIFACT_ITEMS[artifactId];
-  if (!item || item.storePrice === null) {
+  if (!item || item.storePrice === null || !isArtifactForSale(state, artifactId)) {
     return { next: state, purchased: false };
   }
   if (state.ownedArtifacts.includes(artifactId) || state.coins < item.storePrice) {
@@ -294,26 +334,189 @@ export function buyArtifact(
   };
 }
 
+/**
+ * Sells up to `count` of a herb. If it is today's open order (store level 3),
+ * the first one pays DAILY_ORDER_MULTIPLIER times its price.
+ */
 export function sellHerb(
   state: CozyProgressState,
   herbId: HerbId,
-): { next: CozyProgressState; sold: boolean; earned: number } {
-  if ((state.herbs[herbId] ?? 0) < 1) {
-    return { next: state, sold: false, earned: 0 };
+  count: number = 1,
+): { next: CozyProgressState; sold: boolean; earned: number; amount: number; filledOrder: boolean } {
+  const amount = Math.min(Math.max(0, Math.floor(count)), state.herbs[herbId] ?? 0);
+  if (amount < 1) {
+    return { next: state, sold: false, earned: 0, amount: 0, filledOrder: false };
   }
-  const earned = HERB_DEFINITIONS[herbId].sellPrice;
+  const price = HERB_DEFINITIONS[herbId].sellPrice;
+  const filledOrder = isOpenDailyOrder(state, { kind: 'herb', id: herbId });
+  const earned = price * amount + (filledOrder ? orderBonus(price) : 0);
   return {
     next: {
       ...state,
       coins: state.coins + earned,
       herbs: {
         ...state.herbs,
-        [herbId]: state.herbs[herbId] - 1,
+        [herbId]: state.herbs[herbId] - amount,
       },
+      dailyOrderDay: filledOrder ? state.clock.day : state.dailyOrderDay,
     },
     sold: true,
     earned,
+    amount,
+    filledOrder,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Upgrades, the tea shelf and the daily order (Phase 4.5)
+// ---------------------------------------------------------------------------
+
+export const UPGRADE_IDS = Object.keys(UPGRADE_DATA) as UpgradeId[];
+
+export function hasUpgrade(state: CozyProgressState, id: UpgradeId): boolean {
+  return state.upgrades.includes(id);
+}
+
+/** 1 = the starting stall, 2 = refurbished (sells teas), 3 = market (daily order). */
+export function storeLevel(state: CozyProgressState): 1 | 2 | 3 {
+  if (hasUpgrade(state, 'stall_market')) return 3;
+  if (hasUpgrade(state, 'stall_awning')) return 2;
+  return 1;
+}
+
+export function gardenPlotCount(upgrades: readonly UpgradeId[]): number {
+  if (upgrades.includes('garden_eight')) return GARDEN_PLOTS_EIGHT;
+  if (upgrades.includes('garden_six')) return GARDEN_PLOTS_SIX;
+  return GARDEN_PLOTS_BASE;
+}
+
+/** What is still missing before an upgrade can be bought (empty when it is unlocked). */
+export function missingForUpgrade(
+  state: CozyProgressState,
+  id: UpgradeId,
+): { milestone?: 'cabin' | 'bloom'; gardenHarvests?: number; upgrades?: UpgradeId[] } {
+  const req: { milestone?: 'cabin' | 'bloom'; gardenHarvests?: number; upgrades?: readonly string[] } =
+    UPGRADE_DATA[id].requires;
+  const missing: { milestone?: 'cabin' | 'bloom'; gardenHarvests?: number; upgrades?: UpgradeId[] } = {};
+  if (req.milestone === 'cabin' && !state.milestoneShown) missing.milestone = 'cabin';
+  if (req.milestone === 'bloom' && !state.bloomShown) missing.milestone = 'bloom';
+  if (req.gardenHarvests !== undefined && state.gardenHarvests < req.gardenHarvests) {
+    missing.gardenHarvests = req.gardenHarvests - state.gardenHarvests;
+  }
+  const ups = (req.upgrades ?? []).filter((u) => !hasUpgrade(state, u as UpgradeId)) as UpgradeId[];
+  if (ups.length > 0) missing.upgrades = ups;
+  return missing;
+}
+
+export function isUpgradeUnlocked(state: CozyProgressState, id: UpgradeId): boolean {
+  return Object.keys(missingForUpgrade(state, id)).length === 0;
+}
+
+export function buyUpgrade(state: CozyProgressState, id: UpgradeId): { next: CozyProgressState; purchased: boolean } {
+  const price = UPGRADE_DATA[id].price;
+  if (hasUpgrade(state, id) || !isUpgradeUnlocked(state, id) || state.coins < price) {
+    return { next: state, purchased: false };
+  }
+  const upgrades = [...state.upgrades, id];
+  const plots = gardenPlotCount(upgrades);
+  const garden =
+    plots > state.garden.length
+      ? [...state.garden, ...Array.from({ length: plots - state.garden.length }, () => null)]
+      : state.garden;
+  return { next: { ...state, coins: state.coins - price, upgrades, garden }, purchased: true };
+}
+
+/** What a tea's herbs would sell for. */
+export function teaHerbValue(teaId: TeaId): number {
+  const recipe = TEA_RECIPES.find((r) => r.id === teaId)!;
+  let value = 0;
+  for (const [h, n] of Object.entries(recipe.ingredients) as [HerbId, number][]) {
+    value += HERB_DEFINITIONS[h].sellPrice * n;
+  }
+  return value;
+}
+
+/** A cup sold at the store: always a little less than a visitor pays for it. */
+export function teaStorePrice(teaId: TeaId): number {
+  return teaHerbValue(teaId) + TEA_STORE_BONUS;
+}
+
+export function shelfCount(state: CozyProgressState, teaId: TeaId): number {
+  return state.teaShelf[teaId] ?? 0;
+}
+
+/** Sells up to `count` cups from the shelf; today's open order pays extra for the first. */
+export function sellTea(
+  state: CozyProgressState,
+  teaId: TeaId,
+  count: number = 1,
+): { next: CozyProgressState; sold: boolean; earned: number; amount: number; filledOrder: boolean } {
+  const amount = Math.min(Math.max(0, Math.floor(count)), shelfCount(state, teaId));
+  if (storeLevel(state) < 2 || amount < 1) {
+    return { next: state, sold: false, earned: 0, amount: 0, filledOrder: false };
+  }
+  const price = teaStorePrice(teaId);
+  const filledOrder = isOpenDailyOrder(state, { kind: 'tea', id: teaId });
+  const earned = price * amount + (filledOrder ? orderBonus(price) : 0);
+  const left = shelfCount(state, teaId) - amount;
+  const teaShelf = { ...state.teaShelf };
+  if (left > 0) teaShelf[teaId] = left;
+  else delete teaShelf[teaId];
+  return {
+    next: {
+      ...state,
+      coins: state.coins + earned,
+      teaShelf,
+      dailyOrderDay: filledOrder ? state.clock.day : state.dailyOrderDay,
+    },
+    sold: true,
+    earned,
+    amount,
+    filledOrder,
+  };
+}
+
+/** Extra coins the daily order adds on top of the usual price. */
+function orderBonus(price: number): number {
+  return Math.round(price * DAILY_ORDER_MULTIPLIER) - price;
+}
+
+/** A small, stable hash so the same day always asks for the same thing. */
+function dayHash(day: number): number {
+  let h = (day + 1) * 2654435761;
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h ^= h >>> 12;
+  return h >>> 0;
+}
+
+/**
+ * Today's order at the market (store level 3), or null. It asks for a herb the
+ * player has picked or a tea they have brewed, so it can always be filled.
+ */
+export function dailyOrder(state: CozyProgressState): DailyOrder | null {
+  if (storeLevel(state) < 3) return null;
+  const options: DailyOrder[] = [
+    ...HERB_IDS.filter((h) => state.herbCountsById[h] > 0).map((id) => ({ kind: 'herb' as const, id })),
+    ...TEA_RECIPES.filter((r) => state.brewedTeas.includes(r.id)).map((r) => ({ kind: 'tea' as const, id: r.id })),
+  ];
+  if (options.length === 0) return null;
+  return options[dayHash(state.clock.day) % options.length];
+}
+
+/** The order is open until filled once today. */
+export function isDailyOrderOpen(state: CozyProgressState): boolean {
+  return dailyOrder(state) !== null && state.dailyOrderDay !== state.clock.day;
+}
+
+function isOpenDailyOrder(state: CozyProgressState, item: DailyOrder): boolean {
+  const order = dailyOrder(state);
+  return order !== null && order.kind === item.kind && order.id === item.id && state.dailyOrderDay !== state.clock.day;
+}
+
+/** What today's order pays for one (price with the bonus). */
+export function dailyOrderPrice(order: DailyOrder): number {
+  const price = order.kind === 'herb' ? HERB_DEFINITIONS[order.id].sellPrice : teaStorePrice(order.id);
+  return price + orderBonus(price);
 }
 
 export function getJournalTaskProgress(state: CozyProgressState, taskId: JournalTaskId): number {
@@ -442,12 +645,13 @@ export function pickVisitor(
 }
 
 export function visitorReward(teaId: TeaId): number {
-  const recipe = TEA_RECIPES.find((r) => r.id === teaId)!;
-  let value = VISITOR_BASE_REWARD;
-  for (const [h, n] of Object.entries(recipe.ingredients) as [HerbId, number][]) {
-    value += HERB_DEFINITIONS[h].sellPrice * n;
-  }
-  return value;
+  return VISITOR_BASE_REWARD + teaHerbValue(teaId);
+}
+
+/** A visitor can be served from the basket or, when there is one, a cup on the shelf. */
+export function canServeVisitor(state: CozyProgressState): boolean {
+  const v = state.visitor;
+  return v !== null && (shelfCount(state, v.tea) > 0 || canBrewTea(state, v.tea));
 }
 
 /**
@@ -461,10 +665,19 @@ export function serveVisitor(state: CozyProgressState): {
   gift: ArtifactId | null;
 } {
   const v = state.visitor;
-  if (!v || !canBrewTea(state, v.tea)) return { next: state, served: false, reward: 0, gift: null };
+  if (!v || !canServeVisitor(state)) return { next: state, served: false, reward: 0, gift: null };
   const recipe = TEA_RECIPES.find((r) => r.id === v.tea)!;
+  // A cup already on the shelf is served first, so the basket is kept.
+  const fromShelf = shelfCount(state, v.tea) > 0;
   const herbs = { ...state.herbs };
-  for (const [h, n] of Object.entries(recipe.ingredients) as [HerbId, number][]) herbs[h] -= n;
+  const teaShelf = { ...state.teaShelf };
+  if (fromShelf) {
+    const left = shelfCount(state, v.tea) - 1;
+    if (left > 0) teaShelf[v.tea] = left;
+    else delete teaShelf[v.tea];
+  } else {
+    for (const [h, n] of Object.entries(recipe.ingredients) as [HerbId, number][]) herbs[h] -= n;
+  }
 
   const visits = state.visitorVisits[v.id] + 1;
   const giftId = VISITOR_DATA[v.id].gift as ArtifactId;
@@ -474,6 +687,7 @@ export function serveVisitor(state: CozyProgressState): {
     next: {
       ...state,
       herbs,
+      teaShelf: fromShelf ? teaShelf : state.teaShelf,
       coins: state.coins + reward,
       visitor: null,
       visitorVisits: { ...state.visitorVisits, [v.id]: visits },
@@ -497,7 +711,10 @@ export function serveVisitor(state: CozyProgressState): {
 export function advanceWorld(state: CozyProgressState, minutes: number): CozyProgressState {
   if (!(minutes > 0)) return state;
   const weather = weatherAt(state.clock);
-  const rate = (minutes / GARDEN_GROW_MINUTES) * (weather === 'rain' ? GARDEN_RAIN_BONUS : 1);
+  const rate =
+    (minutes / GARDEN_GROW_MINUTES) *
+    (weather === 'rain' ? GARDEN_RAIN_BONUS : 1) *
+    (hasUpgrade(state, 'watering_can') ? WATERING_CAN_SPEED : 1);
   let gardenChanged = false;
   const garden = state.garden.map((plot) => {
     if (!plot || plot.growth >= 1) return plot;
@@ -507,8 +724,12 @@ export function advanceWorld(state: CozyProgressState, minutes: number): CozyPro
   return { ...state, clock: advanceClock(state.clock, minutes), garden: gardenChanged ? garden : state.garden };
 }
 
-/** Seeds are sold for herbs the player has picked at least once. */
+/**
+ * Seeds are sold for herbs the player has picked at least once. Herbs that
+ * never grow wild (seedOnly, like calendula) come with the Market (store level 3).
+ */
 export function isSeedAvailable(state: CozyProgressState, herbId: HerbId): boolean {
+  if (HERB_DATA[herbId].seedOnly) return storeLevel(state) >= 3;
   return state.herbCountsById[herbId] > 0;
 }
 
@@ -566,9 +787,14 @@ export function readyPlotCount(state: CozyProgressState): number {
 }
 
 /** Real minutes left for a plot at normal speed in clear weather (rounded up). */
-export function plotMinutesLeft(plot: GardenPlot, minutesPerRealSecond: number): number {
+export function plotMinutesLeft(plot: GardenPlot, minutesPerRealSecond: number, speed: number = 1): number {
   if (plot.growth >= 1 || minutesPerRealSecond <= 0) return 0;
-  return Math.ceil(((1 - plot.growth) * GARDEN_GROW_MINUTES) / minutesPerRealSecond / 60);
+  return Math.ceil(((1 - plot.growth) * GARDEN_GROW_MINUTES) / speed / minutesPerRealSecond / 60);
+}
+
+/** How fast the garden grows in clear weather (1, or more with the watering can). */
+export function gardenSpeed(state: CozyProgressState): number {
+  return hasUpgrade(state, 'watering_can') ? WATERING_CAN_SPEED : 1;
 }
 
 // ---------------------------------------------------------------------------
@@ -605,7 +831,7 @@ export function albumProgress(state: CozyProgressState): {
 export const SAVE_KEY = 'kettlehollow-save-v1';
 
 /** Bump when CozyProgressState changes shape, and handle the old shape in migrateSave. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export interface SaveFile {
   version: number;
@@ -671,6 +897,16 @@ function gardenValue(v: unknown, fallback: (GardenPlot | null)[]): (GardenPlot |
   });
 }
 
+function shelfRecord(v: unknown): Partial<Record<TeaId, number>> {
+  const out: Partial<Record<TeaId, number>> = {};
+  if (!isObject(v)) return out;
+  for (const r of TEA_RECIPES) {
+    const n = v[r.id];
+    if (typeof n === 'number' && Number.isFinite(n) && n >= 1) out[r.id] = Math.min(TEA_SHELF_MAX, Math.floor(n));
+  }
+  return out;
+}
+
 function visitorRequest(v: unknown): VisitorRequest | null {
   if (!isObject(v)) return null;
   const id = v.id;
@@ -693,6 +929,8 @@ function visitorRequest(v: unknown): VisitorRequest | null {
  *   fields simply start fresh; restReady is dropped.
  * - v3: adds clock, seeds, garden and gardenHarvests (Phase 3). Older saves
  *   start on the first summer afternoon with an empty garden.
+ * - v4: adds upgrades, teaShelf and dailyOrderDay (Phase 4.5). The garden has
+ *   as many plots as the upgrades give (4, 6 or 8).
  */
 export function migrateSave(raw: unknown): CozyProgressState {
   const fresh = createInitialProgress();
@@ -717,6 +955,8 @@ export function migrateSave(raw: unknown): CozyProgressState {
     }
   }
 
+  const upgrades = knownList<UpgradeId>(s.upgrades, UPGRADE_IDS, fresh.upgrades);
+
   return {
     coins: num(s.coins, fresh.coins),
     herbs: herbRecord(s.herbs, fresh.herbs),
@@ -736,8 +976,14 @@ export function migrateSave(raw: unknown): CozyProgressState {
     visitorsServed: num(s.visitorsServed, fresh.visitorsServed),
     clock: clockValue(s.clock, fresh.clock),
     seeds: herbRecord(s.seeds, fresh.seeds),
-    garden: gardenValue(s.garden, fresh.garden),
+    garden: gardenValue(s.garden, Array.from({ length: gardenPlotCount(upgrades) }, () => null)),
     gardenHarvests: Math.floor(num(s.gardenHarvests, fresh.gardenHarvests)),
+    upgrades,
+    teaShelf: shelfRecord(s.teaShelf),
+    dailyOrderDay:
+      typeof s.dailyOrderDay === 'number' && Number.isInteger(s.dailyOrderDay) && s.dailyOrderDay >= -1
+        ? s.dailyOrderDay
+        : fresh.dailyOrderDay,
   };
 }
 
@@ -768,7 +1014,7 @@ const SAVE_FIELDS = ['coins', 'herbs', 'brewedTeas', 'ownedArtifacts', 'placedAr
 
 /**
  * Reads an imported file. Accepts an exported file, or the raw text of any
- * stored save (v0 bare object, v1, v2, v3), and runs it through migrateSave.
+ * stored save (v0 bare object, v1 to v4), and runs it through migrateSave.
  * Returns null when the text is not a KattleHollow save at all.
  */
 export function parseSaveFile(text: string): CozyProgressState | null {

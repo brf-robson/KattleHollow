@@ -104,6 +104,7 @@ test('night herbs show only at night; out of season only the first plant stays',
 
 test('every herb grows wild in summer, so a new game has everything', () => {
   for (const h of Object.keys(HERB_DATA) as HerbId[]) {
+    if (HERB_DATA[h].seedOnly) continue; // grown from Market seeds, not found wild
     assert.ok((HERB_DATA[h].seasons as readonly string[]).includes('summer'), h);
   }
 });

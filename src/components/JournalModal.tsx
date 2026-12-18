@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Coins, Check, Moon } from 'lucide-react';
 import type { CozyProgressState, JournalTaskId } from '../game/types';
 import {
+  ARTIFACT_ITEMS,
   HERB_IDS,
   TEA_RECIPES,
   VISITOR_IDS,
@@ -10,6 +11,7 @@ import {
   canClaimJournalTask,
   getJournalTaskProgress,
 } from '../game/cozyLoop';
+import { ArtifactThumb } from './ArtifactThumb';
 import { useI18n } from '../i18n';
 import { useModalFocus } from '../hooks/useModalFocus';
 import { HerbIcon } from './GameIcons';
@@ -233,12 +235,20 @@ function AlbumView({
                   style={{ background: found ? r.cupColorCss : '#3a2c22' }}
                   aria-hidden="true"
                 />
-                <div className="min-w-0 text-xs text-[#bfa993]">
+                <div className="min-w-0 flex-1 text-xs text-[#bfa993]">
                   <div className="text-sm font-semibold text-[#fff2df]">
                     {found ? t.teas[r.id].name : t.album.unknown}
                   </div>
                   <div>{found ? t.teas[r.id].description : r.secret ? t.album.secretTea : t.album.teaNotBrewed}</div>
+                  {found && <div className="mt-0.5 text-[#d6be9c]">{t.kettle.unlocks(t.artifacts[r.unlocksDecor].name)}</div>}
                 </div>
+                {found && (
+                  <ArtifactThumb
+                    artifactId={r.unlocksDecor}
+                    color={ARTIFACT_ITEMS[r.unlocksDecor].variants[progress.artifactVariants[r.unlocksDecor] ?? 0]}
+                    className="h-11 w-11"
+                  />
+                )}
               </div>
             );
           })}
