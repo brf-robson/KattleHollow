@@ -24,7 +24,7 @@ import {
   clampToOpenWorld,
   HERB_GATHER_RADIUS,
   herbRingOpacity,
-  drinkPose,
+  DRINK_DURATION,
   upgradeColliders,
   CABIN_BOX,
   WORLD_CIRCLE_COLLIDERS,
@@ -71,7 +71,8 @@ import {
   shouldCaptureMouse,
 } from '../game/pointerCapture';
 import { createProceduralTextures } from '../game/textures';
-import { createPlayerRig } from '../game/models';
+import { applyPlayerPose, createPlayerRig } from '../game/playerRig';
+import { PlayerAnimator, type AnimInput } from '../game/playerAnim';
 import { createArtifactMesh } from '../game/artifactModels';
 import { CozyParticlePool } from '../game/particles';
 import { buildCozyWorld } from '../game/worldBuilder';
@@ -322,6 +323,18 @@ export function GameCanvas({
 
     const playerRig = createPlayerRig(textures);
     scene.add(playerRig.root);
+    const animator = new PlayerAnimator();
+    /** Dev only: forces parts of the character's input (rain, night...) for screenshots. */
+    const animOverride: Partial<AnimInput> = {};
+    /** The garden screen was opened from the bed: the character tends it while it is open. */
+    let tendingGarden = false;
+    const tendTarget = new THREE.Vector3();
+    let seenCoins = progressRef.current.coins;
+    let seenMilestones = Number(progressRef.current.milestoneShown) + Number(progressRef.current.bloomShown);
+    let pendingCheer = false;
+    let lastHorizSpeed = 0;
+    let canDripTimer = 0;
+    const _spoutPos = new THREE.Vector3();
 
     const player: PlayerMotionState = {
       x: 0.4,
@@ -562,6 +575,9 @@ export function GameCanvas({
         enterCabin: () => enterCabin(),
         world,
         player,
+        animator,
+        animOverride,
+        drink: (colorCss = '#d8a14a') => startDrinkRef.current?.(colorCss),
       };
     }
 
@@ -833,8 +849,7 @@ export function GameCanvas({
           const herbDef = HERB_DEFINITIONS[node.herbId];
           particles.spawnBurst(node.position.x, node.position.y + 0.4, node.position.z, herbDef.colorHex, 12);
           audioRef.current.playGatherChime();
-          player.squashX = 1.18;
-          player.squashY = 0.84;
+          animator.gather();
           callbacksRef.current.onGatherHerb(node.herbId);
         }
       } else if (currentPrompt.kind === 'kettle') {
@@ -864,8 +879,16 @@ export function GameCanvas({
           audioRef.current.playGatherChime();
           player.squashX = 1.18;
           player.squashY = 0.84;
+          animator.harvest();
           callbacksRef.current.onHarvestGarden();
         } else {
+          tendingGarden = true;
+          // Face the nearest stretch of the bed while tending it.
+          let best = world.gardenBedPos as THREE.Vector3;
+          for (const ext of world.gardenExtensions) {
+            if (ext.visible && ext.position.distanceToSquared(playerRig.root.position) < best.distanceToSquared(playerRig.root.position)) best = ext.position;
+          }
+          tendTarget.set(best.x, 0, best.z);
           callbacksRef.current.onOpenGarden();
         }
       }
@@ -941,6 +964,8 @@ export function GameCanvas({
     const INTERIOR_SUN = new THREE.Color(0xffcc88);
     let lampLevel = 1;
     let fireflyWeather = true;
+    /** 0..1, read by the character (lantern, yawns). */
+    let lookNight = 0;
 
     function updateWorldLook(dt: number, elapsedSec: number) {
       const clock = progressRef.current.clock;
@@ -957,6 +982,7 @@ export function GameCanvas({
       displayMinute = (displayMinute + diff * (1 - Math.exp(-dt * 2.5)) + 1440) % 1440;
       sampleLighting(displayMinute, light);
       const nightness = light.stars;
+      lookNight = onTitle ? 0 : nightness;
 
       // Weather fades in over a few seconds, except on the very first frame.
       const ease = seasonSnapped ? 1 - Math.exp(-dt * 0.45) : 1;
@@ -1225,6 +1251,7 @@ export function GameCanvas({
       }
 
       const len = Math.hypot(inputX, inputZ);
+      let horizSpeed = 0;
       // Wading through the creek is slower (Phase 4.5)
       const underfoot = surfaceAt(player.x, player.z, insideCabin);
       if (underfoot === 'water' && player.grounded) moveSpeed *= WADE_SPEED;
@@ -1256,6 +1283,7 @@ export function GameCanvas({
           resolved = clampToOpenWorld(player.x, player.z, pushed.x, pushed.z, isGroveOpen(progressRef.current));
         }
         const movedDist = Math.hypot(resolved.x - player.x, resolved.z - player.z);
+        horizSpeed = dt > 0 ? movedDist / dt : 0;
         player.x = resolved.x;
         player.z = resolved.z;
         player.walkDistance += movedDist;
@@ -1313,30 +1341,62 @@ export function GameCanvas({
       player.squashX = THREE.MathUtils.damp(player.squashX, 1, 14, dt);
       player.squashY = THREE.MathUtils.damp(player.squashY, 1, 14, dt);
 
-      const walkPhase = player.walkDistance * 3.4;
-      const activeMove = len > 0.01 && player.grounded ? 1 : 0;
-      const bootSwing = Math.sin(walkPhase) * 0.38 * activeMove;
-      playerRig.leftBoot.rotation.x = bootSwing;
-      playerRig.rightBoot.rotation.x = -bootSwing;
-      playerRig.bodyGroup.position.y = Math.abs(Math.sin(walkPhase)) * 0.055 * activeMove;
-      playerRig.bodyGroup.scale.set(player.squashX, player.squashY, player.squashX);
-      playerRig.lanternCharm.rotation.z = Math.sin(elapsedSec * 2.5 + player.walkDistance) * 0.1;
-
+      // ---- The character's pose (face, arms, actions) ---------------------
+      if (!modalOpenRef.current) tendingGarden = false;
+      const progressNow = progressRef.current;
+      if (progressNow.coins > seenCoins) animator.happy();
+      seenCoins = progressNow.coins;
+      const milestones = Number(progressNow.milestoneShown) + Number(progressNow.bloomShown);
+      if (milestones > seenMilestones) pendingCheer = true;
+      seenMilestones = milestones;
+      // The milestone screen covers the game: cheer once it is closed.
+      if (pendingCheer && !modalOpenRef.current) {
+        pendingCheer = false;
+        animator.cheer();
+        particles.spawnBurst(player.x, player.y + 1.5, player.z, 0xffe597, 16);
+      }
+      // Sit facing the fire; tend facing the garden bed.
+      const faceTarget = relaxMode === 'campfire' ? world.campfire.position : tendingGarden ? tendTarget : null;
+      if (faceTarget) {
+        const toTarget = Math.atan2(faceTarget.x - player.x, faceTarget.z - player.z);
+        let d = toTarget - player.yaw;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        player.yaw += d * (1 - Math.exp(-6 * dt));
+      }
       if (drinkTime >= 0) {
         drinkTime += dt;
-        const pose = drinkPose(drinkTime);
-        playerRig.teacup.visible = pose.visible;
-        // The character faces +z in its own space: the cup starts at chest height in front and rises to the mouth.
-        playerRig.teacup.position.set(0.06, 0.78 + pose.lift * 0.22, 0.24 - pose.lift * 0.04);
-        playerRig.teacup.rotation.x = -pose.lift * 0.55;
-        playerRig.bodyGroup.rotation.x = -pose.lean;
-        if (pose.lift > 0.95 && Math.random() < dt * 6) {
-          const p = playerRig.root.position;
-          particles.spawnBurst(p.x, p.y + 1.3, p.z, 0xfff2df, 1);
-        }
-        if (!pose.visible) {
-          drinkTime = -1;
-          playerRig.bodyGroup.rotation.x = 0;
+        if (drinkTime >= DRINK_DURATION) drinkTime = -1;
+      }
+      lastHorizSpeed = THREE.MathUtils.damp(lastHorizSpeed, horizSpeed, 12, dt);
+      const pose = animator.update({
+        dt,
+        elapsed: elapsedSec,
+        speed: lastHorizSpeed,
+        grounded: player.grounded,
+        vy: player.vy,
+        wading: underfoot === 'water' && player.grounded,
+        indoors: insideCabin,
+        sitting: relaxMode !== null,
+        tending: tendingGarden,
+        hasWateringCan: hasUpgrade(progressNow, 'watering_can'),
+        rain: weatherMix.rain,
+        night: lookNight,
+        cold: Math.max(seasonNow.snow, weatherMix.snow),
+        drinkTime,
+        ...animOverride,
+      });
+      applyPlayerPose(playerRig, pose, player.squashX, player.squashY);
+      if (pose.items.cup && pose.items.cupTip > 0.95 && Math.random() < dt * 6) {
+        const p = playerRig.root.position;
+        particles.spawnBurst(p.x, p.y + 1.3, p.z, 0xfff2df, 1);
+      }
+      if (pose.items.can && pose.items.canTip > 0.7) {
+        canDripTimer -= dt;
+        if (canDripTimer <= 0) {
+          canDripTimer = 0.08;
+          playerRig.canSpout.getWorldPosition(_spoutPos);
+          particles.spawnBurst(_spoutPos.x, _spoutPos.y, _spoutPos.z, 0xbfe6f2, 1);
         }
       }
 
