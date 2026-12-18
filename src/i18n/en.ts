@@ -536,11 +536,27 @@ export const en = {
     place: 'Place',
   },
 
+  categories: {
+    all: 'All',
+    groupLabel: 'Categories',
+    decor: {
+      seating: 'Seating',
+      furniture: 'Furniture',
+      lighting: 'Lighting',
+      garden: 'Garden',
+      ornaments: 'Ornaments',
+    },
+    upgrades: { store: 'Store', garden: 'Garden', cabin: 'Cabin', valley: 'Valley' },
+    herbs: { meadow: 'Wild', night: 'Night', water: 'Water', market: 'Market' },
+    clothes: { hats: 'Hats', dyes: 'Dyes' },
+    sell: { teas: 'Teas', herbs: 'Herbs' },
+  },
+
   store: {
     dialogLabel: 'Woodland Market Store',
     title: 'Woodland Market',
     subtitle: 'Trade herbs for Acorn Coins and buy new yard artifacts.',
-    buyTab: 'Buy Artifacts',
+    buyTab: 'Furniture & Decor',
     sellTab: 'Sell',
     sellOne: (price: number) => `Sell 1 · +${price}`,
     seedsTab: 'Seeds',
@@ -649,6 +665,7 @@ export const en = {
       mute: 'Sound on or off',
       menuMove: 'Move between buttons',
       menuTabs: 'Change tab',
+      menuCategories: 'Change category',
       menuBack: 'Close',
       repeatTea: 'Kettle: brew the last tea again',
       sellFive: 'Store: sell 5 at once',

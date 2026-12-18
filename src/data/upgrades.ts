@@ -7,31 +7,37 @@
  * - `milestone`: 'cabin' (first milestone) or 'bloom' (second)
  * - `gardenHarvests`: plants picked from the garden so far
  * - `upgrades`: other upgrades bought first
+ * `category` groups it in the Upgrades tab (UPGRADE_CATEGORIES).
  * To add one: an entry here, its name and description in both dictionaries
  * (upgrades), and what it does in cozyLoop.ts.
  */
+/** Groups of the Upgrades tab, in chip order; labels in categories.upgrades. */
+export const UPGRADE_CATEGORIES = ['store', 'garden', 'cabin', 'valley'] as const;
+export type UpgradeCategory = (typeof UPGRADE_CATEGORIES)[number];
+
 export const UPGRADE_DATA = {
   /** Store level 2: teas can be sold, and brewed cups wait on a shelf. */
-  stall_awning: { price: 150, requires: { milestone: 'cabin' } },
+  stall_awning: { category: 'store', price: 150, requires: { milestone: 'cabin' } },
   /** Two more garden plots (6). */
-  garden_six: { price: 120, requires: { gardenHarvests: 1 } },
+  garden_six: { category: 'garden', price: 120, requires: { gardenHarvests: 1 } },
   /** Garden plants grow faster. */
-  watering_can: { price: 180, requires: { upgrades: ['garden_six'] } },
+  watering_can: { category: 'garden', price: 180, requires: { upgrades: ['garden_six'] } },
   /** Store level 3: a daily order that pays extra. */
-  stall_market: { price: 400, requires: { milestone: 'bloom', upgrades: ['stall_awning'] } },
+  stall_market: { category: 'store', price: 400, requires: { milestone: 'bloom', upgrades: ['stall_awning'] } },
   /** Two more garden plots (8). */
-  garden_eight: { price: 250, requires: { upgrades: ['garden_six', 'stall_market'] } },
+  garden_eight: { category: 'garden', price: 250, requires: { upgrades: ['garden_six', 'stall_market'] } },
   /** Two new stone plinths in the meadow (decor spots yard_lane and yard_pasture). */
-  meadow_plinths: { price: 80, requires: { milestone: 'cabin' } },
+  meadow_plinths: { category: 'valley', price: 80, requires: { milestone: 'cabin' } },
   /** A sideboard in the cabin with two decor spots on top. */
-  cabin_shelf: { price: 150, requires: { upgrades: ['stall_awning'] } },
+  cabin_shelf: { category: 'cabin', price: 150, requires: { upgrades: ['stall_awning'] } },
   /** A pond on the west bank: lotus grows there, and two decor spots on its shore. */
-  pond: { price: 350, requires: { upgrades: ['stall_market'] } },
+  pond: { category: 'valley', price: 350, requires: { upgrades: ['stall_market'] } },
   /** A bedroom through a door in the cabin's east wall: a bed to sleep in and five decor spots (v0.6.0). */
-  cabin_bedroom: { price: 300, requires: { upgrades: ['cabin_shelf'] } },
+  cabin_bedroom: { category: 'cabin', price: 300, requires: { upgrades: ['cabin_shelf'] } },
 } as const satisfies Record<
   string,
   {
+    category: UpgradeCategory;
     price: number;
     requires: { milestone?: 'cabin' | 'bloom'; gardenHarvests?: number; upgrades?: readonly string[] };
   }

@@ -50,6 +50,14 @@ export const DYE_DATA = {
 } as const satisfies Record<string, { hex: string; price: number }>;
 
 export type DyeId = keyof typeof DYE_DATA;
+
+/**
+ * Groups of the store's Clothes tab, in chip order (labels in
+ * categories.clothes). Each is its own table above (HAT_DATA, DYE_DATA); a new
+ * kind of clothing gets its own table and an id here.
+ */
+export const CLOTHING_CATEGORIES = ['hats', 'dyes'] as const;
+export type ClothingCategory = (typeof CLOTHING_CATEGORIES)[number];
 export const DYE_IDS = Object.keys(DYE_DATA) as DyeId[];
 
 export const OUTFIT_PARTS = ['hat', 'scarf', 'cloak', 'sweater'] as const;

@@ -24,7 +24,7 @@ export type ControlAction =
   | 'pause'
   | 'mute';
 
-export type MenuAction = 'menuMove' | 'menuTabs' | 'menuBack' | 'repeatTea' | 'sellFive';
+export type MenuAction = 'menuMove' | 'menuTabs' | 'menuCategories' | 'menuBack' | 'repeatTea' | 'sellFive';
 
 export const PLAY_CONTROLS: readonly { action: ControlAction; keys: string; pad: string }[] = [
   { action: 'move', keys: 'W A S D / ↑ ← ↓ →', pad: 'L' },
@@ -48,6 +48,7 @@ export const PLAY_CONTROLS: readonly { action: ControlAction; keys: string; pad:
 export const MENU_CONTROLS: readonly { action: MenuAction; keys: string; pad: string }[] = [
   { action: 'menuMove', keys: 'Tab', pad: 'D-pad / L' },
   { action: 'menuTabs', keys: '', pad: 'LB / RB' },
+  { action: 'menuCategories', keys: '', pad: 'LT / RT' },
   { action: 'menuBack', keys: 'Esc', pad: 'B' },
   { action: 'repeatTea', keys: 'R', pad: 'X' },
   { action: 'sellFive', keys: 'Shift + Enter', pad: 'Y' },

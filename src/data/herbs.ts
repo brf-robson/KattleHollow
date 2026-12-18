@@ -14,19 +14,28 @@
  */
 import type { Season } from './seasons';
 
+/**
+ * Where a herb comes from, used to group the Seeds tab (in chip order):
+ * meadow = grows wild in the valley, night = only opens at night,
+ * water = grows in water, market = seeds bought at the Market.
+ * Labels in categories.herbs.
+ */
+export const HERB_CATEGORIES = ['meadow', 'night', 'water', 'market'] as const;
+export type HerbCategory = (typeof HERB_CATEGORIES)[number];
+
 export const HERB_DATA = {
-  chamomile: { color: '#F4C95D', sellPrice: 5, seasons: ['summer', 'spring'], night: false, seedOnly: false },
-  mint: { color: '#76B889', sellPrice: 6, seasons: ['summer', 'autumn', 'spring'], night: false, seedOnly: false },
-  lavender: { color: '#A48BD1', sellPrice: 7, seasons: ['summer', 'spring'], night: false, seedOnly: false },
-  rosehip: { color: '#D96B52', sellPrice: 6, seasons: ['summer', 'autumn', 'winter'], night: false, seedOnly: false },
-  hibiscus: { color: '#C8405A', sellPrice: 8, seasons: ['summer', 'autumn'], night: false, seedOnly: false },
-  lemongrass: { color: '#B8C45A', sellPrice: 7, seasons: ['summer', 'autumn'], night: false, seedOnly: false },
-  ginger: { color: '#D9A35B', sellPrice: 9, seasons: ['summer', 'autumn', 'winter', 'spring'], night: false, seedOnly: false },
-  jasmine: { color: '#F2EEDC', sellPrice: 9, seasons: ['summer', 'autumn', 'winter', 'spring'], night: true, seedOnly: false },
+  chamomile: { category: 'meadow', color: '#F4C95D', sellPrice: 5, seasons: ['summer', 'spring'], night: false, seedOnly: false },
+  mint: { category: 'meadow', color: '#76B889', sellPrice: 6, seasons: ['summer', 'autumn', 'spring'], night: false, seedOnly: false },
+  lavender: { category: 'meadow', color: '#A48BD1', sellPrice: 7, seasons: ['summer', 'spring'], night: false, seedOnly: false },
+  rosehip: { category: 'meadow', color: '#D96B52', sellPrice: 6, seasons: ['summer', 'autumn', 'winter'], night: false, seedOnly: false },
+  hibiscus: { category: 'meadow', color: '#C8405A', sellPrice: 8, seasons: ['summer', 'autumn'], night: false, seedOnly: false },
+  lemongrass: { category: 'meadow', color: '#B8C45A', sellPrice: 7, seasons: ['summer', 'autumn'], night: false, seedOnly: false },
+  ginger: { category: 'meadow', color: '#D9A35B', sellPrice: 9, seasons: ['summer', 'autumn', 'winter', 'spring'], night: false, seedOnly: false },
+  jasmine: { category: 'night', color: '#F2EEDC', sellPrice: 9, seasons: ['summer', 'autumn', 'winter', 'spring'], night: true, seedOnly: false },
   // Phase 4.5: calendula from Market seeds, lotus from the pond
-  calendula: { color: '#F29A2E', sellPrice: 8, seasons: ['autumn', 'spring'], night: false, seedOnly: true },
-  lotus: { color: '#F3A6C4', sellPrice: 11, seasons: ['summer', 'spring'], night: false, seedOnly: false },
+  calendula: { category: 'market', color: '#F29A2E', sellPrice: 8, seasons: ['autumn', 'spring'], night: false, seedOnly: true },
+  lotus: { category: 'water', color: '#F3A6C4', sellPrice: 11, seasons: ['summer', 'spring'], night: false, seedOnly: false },
 } as const satisfies Record<
   string,
-  { color: string; sellPrice: number; seasons: readonly Season[]; night: boolean; seedOnly: boolean }
+  { category: HerbCategory; color: string; sellPrice: number; seasons: readonly Season[]; night: boolean; seedOnly: boolean }
 >;
