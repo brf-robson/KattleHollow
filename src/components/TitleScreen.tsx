@@ -70,6 +70,8 @@ export function TitleScreen({
         [['A'], c.interact],
         [['LB'], c.store],
         [['RB'], c.journal],
+        [['R3'], c.recenter],
+        [['D-pad ↑'], c.album],
         [['Y'], c.photo],
         [['Start'], c.pause],
       ]
@@ -83,11 +85,16 @@ export function TitleScreen({
       ]
     : [
         [['W', 'A', 'S', 'D'], c.move],
+        [['Shift'], c.jog],
         [[t.title.drag], c.look],
+        [['V'], c.recenter],
         [[t.title.space], c.hop],
         [['E'], c.interact],
         [['B'], c.store],
         [['J'], c.journal],
+        [['L'], c.album],
+        [['T'], c.track],
+        [['H'], c.hideHud],
         [['C'], c.photo],
         [['Esc'], c.pause],
       ];

@@ -19,6 +19,9 @@ import {
   creekWaterY,
   decorColliders,
   surfaceAt,
+  pullCameraInFromObstacles,
+  cameraMinYNearBridge,
+  BRIDGE_Z,
 } from './worldMath';
 import { BRIDGE, CREEK_NORTH_Z, CREEK_SOUTH_Z } from '../data/surfaces';
 import { BUILD_PLOTS } from '../data/world';
@@ -173,4 +176,47 @@ test('build lots stay clear of the creek', () => {
       assert.ok(Math.abs(x - creekCenterX(z)) > 4.5, `${p.id} reaches the creek`);
     }
   }
+});
+
+test('the creek only flows downhill, from the spring to the woods', () => {
+  let prev = Infinity;
+  for (let z = CREEK_NORTH_Z; z <= CREEK_SOUTH_Z; z += 0.5) {
+    const w = creekWaterY(z);
+    assert.ok(w <= prev + 1e-9, `water climbs at z=${z}`);
+    prev = w;
+  }
+  assert.ok(creekWaterY(CREEK_NORTH_Z) > creekWaterY(0) + 0.5, 'the spring sits higher than the meadow');
+});
+
+test('the land beside the creek is a flat valley', () => {
+  for (let z = CREEK_NORTH_Z; z <= CREEK_SOUTH_Z - 4; z += 2) {
+    const cx = creekCenterX(z);
+    const bank = creekWaterY(z) + 0.2;
+    for (const side of [-1, 1]) {
+      const h = groundHeightAt(cx + side * 5, z);
+      // build lots may level a bank a little, never below the water
+      assert.ok(h > creekWaterY(z), `bank under water at z=${z}`);
+      if (!BUILD_PLOTS.some((p) => Math.hypot(cx + side * 5 - p.x, z - p.z) < p.radius + 2.5)) {
+        assert.ok(Math.abs(h - bank) < 0.05, `bank not level at z=${z}`);
+      }
+    }
+  }
+});
+
+test('the camera stops in front of a tree instead of inside it', () => {
+  const tree = { x: 0, z: 4, radius: 1, base: -0.5, top: 6 };
+  const cam = pullCameraInFromObstacles(0, 1.25, 0, 0, 3, 8, [tree]);
+  assert.ok(cam.z < 3, `camera at z ${cam.z} should be in front of the crown`);
+  assert.ok(cam.z > 0);
+  // A tree off to the side, or one the player stands in, changes nothing.
+  assert.deepEqual(pullCameraInFromObstacles(0, 1.25, 0, 0, 3, 8, [{ ...tree, x: 5 }]), { x: 0, y: 3, z: 8 });
+  assert.deepEqual(pullCameraInFromObstacles(0, 1.25, 4, 0, 3, 12, [tree]), { x: 0, y: 3, z: 12 });
+  // A camera line that passes over the top of the tree is left alone.
+  assert.deepEqual(pullCameraInFromObstacles(0, 7, 0, 0, 9, 8, [tree]), { x: 0, y: 9, z: 8 });
+});
+
+test('the camera stays above the footbridge rails', () => {
+  assert.ok(cameraMinYNearBridge(BRIDGE_X, BRIDGE_Z) > 0.9);
+  assert.ok(cameraMinYNearBridge(BRIDGE_X + 2.3, BRIDGE_Z) > 0.9);
+  assert.equal(cameraMinYNearBridge(BRIDGE_X + 6, BRIDGE_Z), -Infinity);
 });

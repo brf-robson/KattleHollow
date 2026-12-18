@@ -344,6 +344,11 @@ export const ptBR: Dictionary = {
       journal: 'Diário',
       pause: 'Pausar',
       photo: 'Foto',
+      jog: 'Correr',
+      recenter: 'Câmera atrás de você',
+      album: 'Álbum',
+      track: 'Acompanhar objetivo',
+      hideHud: 'Esconder o painel',
     },
     controlsLabel: 'Controles',
     drag: 'Arrastar',
@@ -361,6 +366,8 @@ export const ptBR: Dictionary = {
   },
 
   hud: {
+    collapse: 'Diminuir o painel',
+    expand: 'Mostrar o painel inteiro',
     tracking: 'Acompanhando',
     teas: (done: number, total: number) => `Chás ${done}/${total}`,
     artifacts: (done: number, total: number) => `Artefatos ${done}/${total}`,

@@ -18,6 +18,8 @@ import {
   TreePine,
   Volume2,
   VolumeX,
+  ArrowDownLeft,
+  ArrowUpRight,
 } from 'lucide-react';
 import { clockParts, dayOfSeason, periodOfMinute, seasonOfDay, weatherAt } from '../game/worldTime';
 import { isStandaloneDisplay, useFullscreen } from '../hooks/useFullscreen';
@@ -33,6 +35,9 @@ interface GameHudProps {
   progress: CozyProgressState;
   /** H hides the screen info (the interaction prompt stays). */
   hidden?: boolean;
+  /** The info panel is folded down to clock and coins; the arrow button toggles it. */
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
   /** Journal task shown on screen (T cycles through them). */
   trackedTask?: JournalTaskId | null;
   filledSpots: number;
@@ -65,6 +70,8 @@ interface GameHudProps {
 export function GameHud({
   progress,
   hidden = false,
+  collapsed = false,
+  onToggleCollapsed,
   trackedTask = null,
   filledSpots,
   claimableTasks,
@@ -144,18 +151,47 @@ export function GameHud({
         <div className="flex min-w-0 max-w-full flex-1 flex-col items-start gap-2 short:gap-1.5">
           <div
             data-testid="hud-info"
-            className={`max-w-full rounded-lg border border-[#8e6e53]/40 bg-[#221914]/88 px-3 py-2 shadow-md sm:px-4 sm:py-2.5 short:px-2.5 short:py-1.5 ${hidden ? 'hidden' : ''}`}
+            data-collapsed={collapsed ? 'true' : 'false'}
+            className={`relative max-w-full rounded-lg border border-[#8e6e53]/40 bg-[#221914]/88 py-2 pl-3 pr-10 shadow-md sm:py-2.5 sm:pl-4 sm:pr-11 short:py-1.5 short:pl-2.5 short:pr-9 ${hidden ? 'hidden' : ''}`}
           >
+            {onToggleCollapsed && (
+              <button
+                type="button"
+                data-testid="hud-collapse"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onToggleCollapsed();
+                }}
+                aria-expanded={!collapsed}
+                aria-label={collapsed ? t.hud.expand : t.hud.collapse}
+                title={collapsed ? t.hud.expand : t.hud.collapse}
+                className="pointer-events-auto absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-md border border-[#e6a845]/70 text-[#ffe6be] transition-colors hover:bg-[#3a2a1f] short:right-1 short:top-1 short:h-6 short:w-6"
+              >
+                {collapsed ? (
+                  <ArrowUpRight className="h-4 w-4 short:h-3.5 short:w-3.5" aria-hidden="true" />
+                ) : (
+                  <ArrowDownLeft className="h-4 w-4 short:h-3.5 short:w-3.5" aria-hidden="true" />
+                )}
+              </button>
+            )}
             <div
               data-testid="hud-clock"
-              className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-[#ffe6be] short:mb-0.5 short:text-[10px]"
+              className={`flex items-center gap-1.5 text-[11px] font-medium text-[#ffe6be] short:text-[10px] ${collapsed ? 'min-h-7 short:min-h-6' : 'mb-1.5 short:mb-0.5'}`}
             >
               <SeasonIcon className="h-3.5 w-3.5 shrink-0 text-[#e6a845] short:h-3 short:w-3" aria-hidden="true" />
               <span className="tabular-nums">
                 {t.time.clock(t.seasons[season], dayOfSeason(clock.day), t.time.format(hours, minutes))}
               </span>
               <SkyIcon className="h-3.5 w-3.5 shrink-0 text-[#cbb8a3] short:h-3 short:w-3" aria-label={t.weather[weather]} />
+              {collapsed && (
+                <span className="ml-1.5 flex items-center gap-1 border-l border-[#8e6e53]/35 pl-2 text-[#f4c95d]" title={t.common.coins}>
+                  <Coins className="h-3.5 w-3.5 shrink-0 short:h-3 short:w-3" />
+                  <span className="font-mono text-xs font-semibold tabular-nums short:text-[11px]">{progress.coins}</span>
+                </span>
+              )}
             </div>
+            {!collapsed && (
+              <>
             <div className="grid grid-cols-5 gap-x-3 gap-y-1 sm:flex sm:flex-wrap sm:items-center sm:gap-4 short:gap-2.5">
               {(Object.keys(HERB_DEFINITIONS) as HerbId[]).map((herbId) => (
                 <div key={herbId} className="flex items-center gap-1.5" title={t.herbs[herbId].name}>
@@ -190,6 +226,8 @@ export function GameHud({
                 </>
               )}
             </div>
+              </>
+            )}
             {trackedTask && (
               <div
                 data-testid="hud-tracked-task"

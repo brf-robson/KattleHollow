@@ -346,6 +346,11 @@ export const en = {
       journal: 'Journal',
       pause: 'Pause',
       photo: 'Photo',
+      jog: 'Jog',
+      recenter: 'Camera behind you',
+      album: 'Album',
+      track: 'Track a goal',
+      hideHud: 'Hide the panel',
     },
     controlsLabel: 'Controls',
     drag: 'Drag',
@@ -363,6 +368,8 @@ export const en = {
   },
 
   hud: {
+    collapse: 'Make the panel smaller',
+    expand: 'Show the whole panel',
     tracking: 'Tracking',
     teas: (done: number, total: number) => `Teas ${done}/${total}`,
     artifacts: (done: number, total: number) => `Artifacts ${done}/${total}`,

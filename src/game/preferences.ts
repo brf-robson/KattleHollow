@@ -21,6 +21,8 @@ export interface PlayerPreferences {
   tutorialHidden: boolean;
   /** Photo mode was opened once (its tip is no longer needed). */
   photoTried: boolean;
+  /** The screen info panel is folded down to clock and coins (arrow button). */
+  hudCollapsed: boolean;
   /** Small FPS / draw-call counter in the corner. */
   showFps: boolean;
   /** On-screen joystick and buttons: auto shows them on touch screens. */
@@ -40,6 +42,7 @@ export const DEFAULT_PREFERENCES: PlayerPreferences = {
   mouseCapture: true,
   tutorialHidden: false,
   photoTried: false,
+  hudCollapsed: false,
   showFps: false,
   touchControls: 'auto',
   timeFlow: 'normal',
@@ -70,6 +73,7 @@ export function sanitizePreferences(raw: unknown): PlayerPreferences {
     mouseCapture: bool(r.mouseCapture, d.mouseCapture),
     tutorialHidden: bool(r.tutorialHidden, d.tutorialHidden),
     photoTried: bool(r.photoTried, d.photoTried),
+    hudCollapsed: bool(r.hudCollapsed, d.hudCollapsed),
     showFps: bool(r.showFps, d.showFps),
     touchControls:
       r.touchControls === 'on' || r.touchControls === 'off' || r.touchControls === 'auto'
