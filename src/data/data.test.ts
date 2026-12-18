@@ -175,3 +175,21 @@ test('every control in the Controls tab has a name in both languages', async () 
     assert.ok(row.keys || row.pad, `${row.action} has no binding`);
   }
 });
+
+test('clearing herbs: one spot near the cabin each, the rest out in the meadow, clear of lots, creek and each other', async () => {
+  const { creekCenterX, PLAYABLE_RADIUS } = await import('../game/worldMath');
+  const CABIN = { x: 0, z: -8 };
+  const clearing = HERB_SPAWNS.filter((s) => s.area === 'clearing');
+  const far = clearing.filter((s) => Math.hypot(s.x - CABIN.x, s.z - CABIN.z) > 16);
+  assert.ok(far.length >= clearing.length / 2, `only ${far.length} of ${clearing.length} herbs are away from the cabin`);
+  for (const h of new Set(clearing.map((s) => s.herbId))) {
+    const first = clearing.find((s) => s.herbId === h)!;
+    assert.ok(Math.hypot(first.x - CABIN.x, first.z - CABIN.z) < 24, `${h}: its first (off-season) spot should stay near the cabin`);
+  }
+  for (const s of clearing) {
+    assert.ok(s.x > creekCenterX(s.z) + 2, `${s.id} is in the creek or across it`);
+    assert.ok(Math.hypot(s.x, s.z) < PLAYABLE_RADIUS - 6, `${s.id} is at the edge of the world`);
+    for (const p of BUILD_PLOTS) assert.ok(Math.hypot(s.x - p.x, s.z - p.z) > p.radius + 1, `${s.id} is on lot ${p.id}`);
+    for (const o of HERB_SPAWNS) if (o !== s) assert.ok(Math.hypot(s.x - o.x, s.z - o.z) > 3, `${s.id} too close to ${o.id}`);
+  }
+});

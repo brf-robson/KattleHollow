@@ -24,7 +24,8 @@ import { TEA_SHELF_MAX, UPGRADE_DATA } from '../data/upgrades';
 import { HERB_DATA } from '../data/herbs';
 import { DYE_DATA, DYE_IDS, HAT_DATA, HAT_IDS, type DyeId, type HatId } from '../data/wardrobe';
 import { HerbIcon } from './GameIcons';
-import { ArtifactThumb } from './ArtifactThumb';
+import { ArtifactThumb, ModelThumb } from './ArtifactThumb';
+import { buildDyeModel, buildHatModel, dyeThumbKey, hatThumbKey } from '../game/thumbnails';
 import { useI18n } from '../i18n';
 import { useModalFocus } from '../hooks/useModalFocus';
 
@@ -61,6 +62,9 @@ export function StoreModal({
   const { t } = useI18n();
   const dialogRef = useModalFocus();
   const [tab, setTab] = useState<StoreTab>(initialTab);
+  // Hats are pictured in the colours the character wears now.
+  const hatColor = DYE_DATA[progress.outfit.colors.hat].hex;
+  const bandColor = DYE_DATA[progress.outfit.colors.scarf].hex;
 
   const level = storeLevel(progress);
   const order = dailyOrder(progress);
@@ -238,6 +242,15 @@ export function StoreModal({
                   key={hatId}
                   testId={`hat-buy-${hatId}`}
                   name={t.wardrobe.hats[hatId]}
+                  thumb={
+                    <ModelThumb
+                      thumbKey={hatThumbKey(hatId, hatColor, bandColor)}
+                      build={() => buildHatModel(hatId, hatColor, bandColor)}
+                      fallbackColor={hatColor}
+                      locked={lock !== null && !progress.ownedHats.includes(hatId)}
+                      testId={`thumb-hat-${hatId}`}
+                    />
+                  }
                   note={lock ? t.store.needsMilestone(t.milestone[lock].title) : null}
                   price={HAT_DATA[hatId].price}
                   owned={progress.ownedHats.includes(hatId)}
@@ -252,7 +265,14 @@ export function StoreModal({
               <ClothingRow
                 key={dyeId}
                 testId={`dye-buy-${dyeId}`}
-                swatch={DYE_DATA[dyeId].hex}
+                thumb={
+                  <ModelThumb
+                    thumbKey={dyeThumbKey(DYE_DATA[dyeId].hex)}
+                    build={() => buildDyeModel(DYE_DATA[dyeId].hex)}
+                    fallbackColor={DYE_DATA[dyeId].hex}
+                    testId={`thumb-dye-${dyeId}`}
+                  />
+                }
                 name={t.wardrobe.dyes[dyeId]}
                 note={null}
                 price={DYE_DATA[dyeId].price}
@@ -457,7 +477,7 @@ function ClothingRow({
   testId,
   name,
   note,
-  swatch,
+  thumb,
   price,
   owned,
   locked,
@@ -467,7 +487,7 @@ function ClothingRow({
   testId: string;
   name: string;
   note: string | null;
-  swatch?: string;
+  thumb: ReactNode;
   price: number;
   owned: boolean;
   locked: boolean;
@@ -480,10 +500,8 @@ function ClothingRow({
     <div
       className={`flex items-center justify-between gap-4 rounded-lg border border-[#8e6e53]/30 bg-[#1b1410] p-3 ${locked ? 'opacity-70' : ''}`}
     >
-      <div className="flex min-w-0 items-center gap-2.5">
-        {swatch && (
-          <span className="inline-block h-5 w-5 shrink-0 rounded-full border border-[#fff2df]/30" style={{ backgroundColor: swatch }} />
-        )}
+      <div className="flex min-w-0 items-center gap-3">
+        {thumb}
         <div className="min-w-0">
           <span className="text-sm font-semibold text-[#fff2df]">{name}</span>
           {note && <p className="mt-0.5 text-[11px] text-[#e0b48a]">{note}</p>}

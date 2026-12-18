@@ -236,6 +236,14 @@ export const ptBR: Dictionary = {
       name: 'Banco de Jardim',
       description: 'Um banco de madeira para dois, perfeito para ver o pôr do sol.',
     },
+    yarn_basket: { name: 'Cesto de Lã', description: 'Cesto de vime cheio de novelos macios e uma agulha de tricô.' },
+    round_rug: { name: 'Tapete Redondo', description: 'Um tapete redondo tecido, quentinho para os pés.' },
+    side_table: { name: 'Mesinha de Canto', description: 'Uma mesinha redonda com um vaso de flores e um livro.' },
+    floor_lamp: { name: 'Luminária de Chão', description: 'Luminária alta com cúpula de tecido que brilha de leve.' },
+    teddy_bear: { name: 'Ursinho de Pelúcia', description: 'Um ursinho fofo com laço vermelho. Fica melhor perto da cama.' },
+    dresser: { name: 'Cômoda', description: 'Cômoda de três gavetas com um espelhinho em cima.' },
+    loveseat: { name: 'Sofazinho', description: 'Um sofá pequeno para dois, com almofadas.' },
+    grandfather_clock: { name: 'Relógio de Pé', description: 'Relógio alto com pêndulo de latão que marca as horas.' },
   },
 
   slots: {
@@ -259,6 +267,11 @@ export const ptBR: Dictionary = {
     cabin_sideboard_right: 'Aparador (direita)',
     pond_reeds: 'Juncos do laguinho',
     pond_willow: 'Margem do salgueiro',
+    bedroom_corner: 'Canto do quartinho',
+    bedroom_nightstand: 'Criado-mudo',
+    bedroom_window: 'Janela do quartinho',
+    bedroom_rug: 'Tapete do quartinho',
+    bedroom_nook: 'Cantinho do quartinho',
   },
 
   visitors: {
@@ -405,6 +418,7 @@ export const ptBR: Dictionary = {
     brambles: 'Espinheiro Fechado',
     garden: 'Canteiro',
     wardrobe: 'Guarda-roupa',
+    bed: 'Cama',
     actions: {
       gather: 'Colher erva',
       open_store: 'Abrir loja',
@@ -421,6 +435,8 @@ export const ptBR: Dictionary = {
       tend_garden: 'Cuidar do Canteiro',
       harvest_garden: 'Colher',
       open_wardrobe: 'Trocar de roupa',
+      sleep: 'Dormir até de manhã',
+      nap: 'Cochilar até a noite',
     },
   },
 
@@ -559,7 +575,15 @@ export const ptBR: Dictionary = {
     reset: 'Roupa inicial',
     moreAtStore: 'Mais na loja',
     parts: { hat: 'Chapéu', scarf: 'Cachecol', cloak: 'Capa', sweater: 'Suéter' },
-    hats: { pointed: 'Gorro da Floresta', beanie: 'Touca de Pompom', sunhat: 'Chapéu de Sol', flowercrown: 'Coroa de Flores' },
+    hats: {
+      pointed: 'Gorro da Floresta',
+      beanie: 'Touca de Pompom',
+      sunhat: 'Chapéu de Sol',
+      flowercrown: 'Coroa de Flores',
+      beret: 'Boina',
+      bucket: 'Chapéu de Pescador',
+      mushroom: 'Chapéu de Cogumelo',
+    },
     dyes: {
       bark: 'Casca',
       rust: 'Ferrugem',
@@ -573,6 +597,10 @@ export const ptBR: Dictionary = {
       plum: 'Ameixa',
       pine: 'Pinheiro',
       midnight: 'Meia-noite',
+      mint: 'Hortelã',
+      coral: 'Coral',
+      snow: 'Neve',
+      charcoal: 'Carvão',
     },
   },
 
@@ -821,6 +849,8 @@ export const ptBR: Dictionary = {
     photoFailed: 'Não deu para salvar a foto',
     upgradeBought: (name: string) => `Pronto: ${name}`,
     clothingBought: (name: string) => `Novo no guarda-roupa: ${name}`,
+    sleptTillMorning: 'Bom dia! Que noite bem dormida.',
+    nappedTillEvening: 'Você acorda com o sol se pondo.',
     teaSold: (tea: string, coins: number) => `Você vendeu ${tea} por +${coins} moedas`,
     soldMany: (n: number, item: string, coins: number) => `Você vendeu ${n} × ${item} por +${coins} moedas`,
     orderFilled: (coins: number) => `Pedido do dia atendido (+${coins} moedas)`,
@@ -850,6 +880,10 @@ export const ptBR: Dictionary = {
     pond: {
       name: 'Laguinho',
       description: 'Cave um laguinho na margem oeste. Nele nasce a flor-de-lótus, e a beira tem dois lugares para enfeites.',
+    },
+    cabin_bedroom: {
+      name: 'Quartinho',
+      description: 'Um quartinho aconchegante atrás de uma porta na cabana: uma cama para dormir até de manhã e cinco lugares novos para enfeites.',
     },
     stall_market: {
       name: 'Mercadinho',

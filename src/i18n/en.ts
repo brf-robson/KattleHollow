@@ -238,6 +238,14 @@ export const en = {
       name: 'Garden Bench',
       description: 'A wooden bench for two, just right for watching the sunset.',
     },
+    yarn_basket: { name: 'Yarn Basket', description: 'Wicker basket full of soft balls of wool and a knitting needle.' },
+    round_rug: { name: 'Round Rug', description: 'A woven round rug, warm under bare feet.' },
+    side_table: { name: 'Side Table', description: 'A little round table with a vase of flowers and a book.' },
+    floor_lamp: { name: 'Floor Lamp', description: 'Tall lamp with a fabric shade that glows softly.' },
+    teddy_bear: { name: 'Teddy Bear', description: 'A cuddly bear with a red bow. Best kept by the bed.' },
+    dresser: { name: 'Dresser', description: 'Three-drawer dresser with a little mirror on top.' },
+    loveseat: { name: 'Loveseat', description: 'A small sofa for two, with cushions and a pillow.' },
+    grandfather_clock: { name: 'Grandfather Clock', description: 'Tall clock with a brass pendulum that ticks the hours away.' },
   },
 
   slots: {
@@ -261,6 +269,11 @@ export const en = {
     cabin_sideboard_right: 'Sideboard (right)',
     pond_reeds: 'Pond Reeds',
     pond_willow: 'Pond Willow Bank',
+    bedroom_corner: 'Bedroom Corner',
+    bedroom_nightstand: 'Nightstand',
+    bedroom_window: 'Bedroom Window',
+    bedroom_rug: 'Bedroom Rug',
+    bedroom_nook: 'Bedroom Nook',
   },
 
   visitors: {
@@ -407,6 +420,7 @@ export const en = {
     brambles: 'Thick Brambles',
     garden: 'Garden Bed',
     wardrobe: 'Wardrobe',
+    bed: 'Bed',
     actions: {
       gather: 'Gather Herb',
       open_store: 'Open Store',
@@ -423,6 +437,8 @@ export const en = {
       tend_garden: 'Tend Garden',
       harvest_garden: 'Harvest',
       open_wardrobe: 'Change Clothes',
+      sleep: 'Sleep Until Morning',
+      nap: 'Nap Until Evening',
     },
   },
 
@@ -561,7 +577,15 @@ export const en = {
     reset: 'Starting clothes',
     moreAtStore: 'More at the store',
     parts: { hat: 'Hat', scarf: 'Scarf', cloak: 'Cloak', sweater: 'Sweater' },
-    hats: { pointed: 'Woodland Cap', beanie: 'Pompom Beanie', sunhat: 'Sun Hat', flowercrown: 'Flower Crown' },
+    hats: {
+      pointed: 'Woodland Cap',
+      beanie: 'Pompom Beanie',
+      sunhat: 'Sun Hat',
+      flowercrown: 'Flower Crown',
+      beret: 'Beret',
+      bucket: 'Bucket Hat',
+      mushroom: 'Mushroom Cap',
+    },
     dyes: {
       bark: 'Bark Brown',
       rust: 'Rust',
@@ -575,6 +599,10 @@ export const en = {
       plum: 'Plum',
       pine: 'Pine',
       midnight: 'Midnight',
+      mint: 'Mint',
+      coral: 'Coral',
+      snow: 'Snow',
+      charcoal: 'Charcoal',
     },
   },
 
@@ -824,6 +852,8 @@ export const en = {
     photoFailed: 'Could not save the photo',
     upgradeBought: (name: string) => `Built: ${name}`,
     clothingBought: (name: string) => `New in the wardrobe: ${name}`,
+    sleptTillMorning: 'Good morning! You slept well.',
+    nappedTillEvening: 'You wake up as the sun goes down.',
     teaSold: (tea: string, coins: number) => `Sold ${tea} for +${coins} Coins`,
     soldMany: (n: number, item: string, coins: number) => `Sold ${n} ${item} for +${coins} Coins`,
     orderFilled: (coins: number) => `Today's order filled (+${coins} Coins)`,
@@ -861,6 +891,10 @@ export const en = {
     pond: {
       name: 'Little Pond',
       description: 'Dig a pond on the west bank. Lotus flowers grow on it, and its shore has two decor spots.',
+    },
+    cabin_bedroom: {
+      name: 'Little Bedroom',
+      description: 'A cosy bedroom through a door in the cabin: a bed to sleep in until morning, and five new decor spots.',
     },
   },
 };

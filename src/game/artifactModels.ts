@@ -624,6 +624,109 @@ function createPhase2Artifact(
       }
       return g;
     }
+    // v0.6.0: furniture for the living room and the bedroom
+    case 'floor_lamp': {
+      g.add(cyl(0.16, 0.2, 0.06, darkWoodMat, 0, 0.03, 0, 12));
+      g.add(cyl(0.025, 0.03, 1.25, darkWoodMat, 0, 0.65, 0, 6));
+      const shade = new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 0.5, roughness: 0.8, side: THREE.DoubleSide });
+      const s = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 0.26, 14, 1, true), shade);
+      s.position.y = 1.32;
+      const bulb = new THREE.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffc06a, emissiveIntensity: 1.6 });
+      g.add(s, ball(0.06, bulb, 0, 1.26, 0));
+      return g;
+    }
+    case 'side_table': {
+      const top = cyl(0.3, 0.3, 0.05, woodMat, 0, 0.55, 0, 16);
+      g.add(top, cyl(0.04, 0.05, 0.5, darkWoodMat, 0, 0.28, 0, 8), cyl(0.18, 0.2, 0.04, darkWoodMat, 0, 0.02, 0, 12));
+      const vase = cyl(0.06, 0.08, 0.18, accentMat, -0.06, 0.67, 0, 10);
+      const leaf = new THREE.MeshStandardMaterial({ color: 0x6b8a4e, roughness: 0.85 });
+      const bloom = new THREE.MeshStandardMaterial({ color: 0xf4c95d, roughness: 0.7 });
+      g.add(vase, ball(0.07, leaf, -0.06, 0.82, 0), ball(0.035, bloom, -0.02, 0.88, 0.03), ball(0.03, bloom, -0.1, 0.86, -0.02));
+      g.add(box(0.14, 0.03, 0.1, darkWoodMat, 0.13, 0.59, 0.04));
+      return g;
+    }
+    case 'round_rug': {
+      const rug = new THREE.MeshStandardMaterial({ color: accent, map: textures?.rugAlbedo ?? null, roughness: 0.95 });
+      const r = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.025, 28), rug);
+      r.position.y = 0.012;
+      r.receiveShadow = true;
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.56, 0.025, 6, 28),
+        new THREE.MeshStandardMaterial({ color: accent.clone().offsetHSL(0, -0.05, 0.15), roughness: 0.95 }),
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.026;
+      g.add(r, ring);
+      return g;
+    }
+    case 'dresser': {
+      const paint = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.75 });
+      g.add(box(0.86, 0.72, 0.42, paint, 0, 0.44, 0), box(0.92, 0.04, 0.46, darkWoodMat, 0, 0.82, 0));
+      for (let i = 0; i < 3; i++) {
+        g.add(box(0.76, 0.18, 0.02, woodMat, 0, 0.22 + i * 0.22, 0.215));
+        g.add(ball(0.025, darkWoodMat, -0.18, 0.22 + i * 0.22, 0.235), ball(0.025, darkWoodMat, 0.18, 0.22 + i * 0.22, 0.235));
+      }
+      for (const x of [-0.38, 0.38]) for (const z of [-0.16, 0.16]) g.add(cyl(0.03, 0.025, 0.08, darkWoodMat, x, 0.04, z, 6));
+      const mirror = new THREE.MeshStandardMaterial({ color: 0xcfe3ea, metalness: 0.6, roughness: 0.15 });
+      g.add(box(0.5, 0.42, 0.04, darkWoodMat, 0, 1.08, -0.17), box(0.42, 0.34, 0.02, mirror, 0, 1.08, -0.145));
+      return g;
+    }
+    case 'loveseat': {
+      const fabric = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.9 });
+      g.add(box(1.1, 0.24, 0.6, fabric, 0, 0.26, 0), box(1.1, 0.5, 0.16, fabric, 0, 0.58, -0.24));
+      g.add(box(0.14, 0.34, 0.62, fabric, -0.55, 0.42, 0), box(0.14, 0.34, 0.62, fabric, 0.55, 0.42, 0));
+      const cushion = new THREE.MeshStandardMaterial({ color: accent.clone().offsetHSL(0, 0, 0.1), roughness: 0.9 });
+      g.add(box(0.46, 0.08, 0.46, cushion, -0.24, 0.42, 0.04), box(0.46, 0.08, 0.46, cushion, 0.24, 0.42, 0.04));
+      const pillow = box(0.26, 0.24, 0.08, new THREE.MeshStandardMaterial({ color: 0xf1e6d2, roughness: 0.95 }), 0.3, 0.58, -0.12);
+      pillow.rotation.z = 0.2;
+      g.add(pillow);
+      for (const x of [-0.52, 0.52]) for (const z of [-0.24, 0.24]) g.add(cyl(0.03, 0.025, 0.14, darkWoodMat, x, 0.07, z, 6));
+      return g;
+    }
+    case 'grandfather_clock': {
+      const paint = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.7 });
+      g.add(box(0.4, 0.3, 0.3, paint, 0, 0.15, 0), box(0.32, 0.95, 0.24, paint, 0, 0.77, 0), box(0.44, 0.46, 0.32, paint, 0, 1.47, 0));
+      g.add(box(0.48, 0.06, 0.36, darkWoodMat, 0, 1.73, 0), box(0.46, 0.04, 0.34, darkWoodMat, 0, 1.24, 0));
+      const face = new THREE.MeshStandardMaterial({ color: 0xf2ead8, roughness: 0.5 });
+      const dial = cyl(0.16, 0.16, 0.02, face, 0, 1.48, 0.165, 20);
+      dial.rotation.x = Math.PI / 2;
+      g.add(dial, box(0.012, 0.11, 0.01, darkWoodMat, 0, 1.52, 0.18), box(0.08, 0.012, 0.01, darkWoodMat, 0.035, 1.48, 0.18));
+      const brass = new THREE.MeshStandardMaterial({ color: 0xd8a54a, metalness: 0.7, roughness: 0.3 });
+      const glass = new THREE.MeshStandardMaterial({ color: 0x2a201a, roughness: 0.2 });
+      g.add(box(0.2, 0.7, 0.02, glass, 0, 0.8, 0.12), cyl(0.008, 0.008, 0.46, brass, 0, 0.9, 0.125, 4), ball(0.05, brass, 0, 0.66, 0.13));
+      return g;
+    }
+    case 'teddy_bear': {
+      const fur = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.95 });
+      const belly = new THREE.MeshStandardMaterial({ color: accent.clone().offsetHSL(0, -0.1, 0.18), roughness: 0.95 });
+      const body = ball(0.16, fur, 0, 0.2, 0, 12);
+      body.scale.set(1, 1.1, 0.9);
+      const tummy = ball(0.1, belly, 0, 0.19, 0.08, 10);
+      tummy.scale.z = 0.6;
+      g.add(body, tummy, ball(0.12, fur, 0, 0.42, 0.01, 12));
+      g.add(ball(0.045, fur, -0.09, 0.52, 0), ball(0.045, fur, 0.09, 0.52, 0), ball(0.05, belly, 0, 0.4, 0.1, 8));
+      const eye = new THREE.MeshStandardMaterial({ color: 0x2b1d16, roughness: 0.4 });
+      g.add(ball(0.016, eye, -0.04, 0.45, 0.105), ball(0.016, eye, 0.04, 0.45, 0.105), ball(0.018, eye, 0, 0.41, 0.145));
+      g.add(ball(0.06, fur, -0.15, 0.24, 0.03), ball(0.06, fur, 0.15, 0.24, 0.03), ball(0.065, fur, -0.08, 0.06, 0.08), ball(0.065, fur, 0.08, 0.06, 0.08));
+      const bow = new THREE.MeshStandardMaterial({ color: 0xc96444, roughness: 0.8 });
+      g.add(box(0.12, 0.05, 0.03, bow, 0, 0.32, 0.12));
+      return g;
+    }
+    case 'yarn_basket': {
+      const wicker = new THREE.MeshStandardMaterial({ color: 0xb98a55, roughness: 0.95 });
+      g.add(cyl(0.24, 0.19, 0.24, wicker, 0, 0.12, 0, 14));
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.025, 6, 18), wicker);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 0.24;
+      g.add(rim);
+      const yarnB = new THREE.MeshStandardMaterial({ color: accent.clone().offsetHSL(0.12, 0, 0.05), roughness: 0.95 });
+      const yarnC = new THREE.MeshStandardMaterial({ color: 0xf1e6d2, roughness: 0.95 });
+      g.add(ball(0.1, accentMat, -0.07, 0.28, 0.02, 10), ball(0.09, yarnB, 0.09, 0.27, -0.04, 10), ball(0.08, yarnC, 0.02, 0.3, 0.1, 10));
+      const needle = cyl(0.008, 0.008, 0.34, darkWoodMat, 0.0, 0.36, 0, 5);
+      needle.rotation.z = 0.6;
+      g.add(needle);
+      return g;
+    }
     default:
       return g;
   }

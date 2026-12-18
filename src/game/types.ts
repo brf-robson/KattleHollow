@@ -147,7 +147,8 @@ export type InteractableKind =
   | 'visitor'
   | 'grove_gate'
   | 'garden'
-  | 'wardrobe';
+  | 'wardrobe'
+  | 'bed';
 
 export type PromptAction =
   | 'gather'
@@ -164,7 +165,9 @@ export type PromptAction =
   | 'inspect'
   | 'tend_garden'
   | 'harvest_garden'
-  | 'open_wardrobe';
+  | 'open_wardrobe'
+  | 'sleep'
+  | 'nap';
 
 /** What the player can do right now. Text is looked up from the dictionary when shown. */
 export interface ActivePrompt {
