@@ -391,5 +391,5 @@ test('v2 saves load with a start clock and empty garden; v3 keeps them and drops
   assert.deepEqual(v3.garden, [{ herb: 'mint', growth: 0.4 }, null, { herb: 'ginger', growth: 1 }, null]);
   assert.equal(v3.gardenHarvests, 4);
   assert.deepEqual(migrateSave({ version: 3, state: { clock: { day: -1, minute: 5 } } }).clock, createInitialProgress().clock);
-  assert.equal(SAVE_VERSION, 4);
+  assert.equal(SAVE_VERSION, 5);
 });

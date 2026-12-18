@@ -23,6 +23,20 @@ import { SLOT_DATA, slotUpgrade, type SlotArea } from '../data/slots';
 import { VISITOR_BASE_REWARD, VISITOR_DATA, VISITOR_GIFT_AFTER } from '../data/visitors';
 import { MILESTONES } from '../data/milestones';
 import {
+  DEFAULT_OUTFIT,
+  DYE_DATA,
+  DYE_IDS,
+  FREE_DYES,
+  FREE_HATS,
+  HAT_DATA,
+  HAT_IDS,
+  OUTFIT_PARTS,
+  type DyeId,
+  type HatId,
+  type Outfit,
+  type OutfitPart,
+} from '../data/wardrobe';
+import {
   GARDEN_GROW_MINUTES,
   GARDEN_HARVEST_YIELD,
   GARDEN_MIN_SEED_PRICE,
@@ -136,6 +150,9 @@ export function createInitialProgress(): CozyProgressState {
     upgrades: [],
     teaShelf: {},
     dailyOrderDay: -1,
+    outfit: { hat: DEFAULT_OUTFIT.hat, colors: { ...DEFAULT_OUTFIT.colors } },
+    ownedHats: [...FREE_HATS],
+    ownedDyes: [...FREE_DYES],
   };
 }
 
@@ -424,6 +441,41 @@ export function buyUpgrade(state: CozyProgressState, id: UpgradeId): { next: Coz
       ? [...state.garden, ...Array.from({ length: plots - state.garden.length }, () => null)]
       : state.garden;
   return { next: { ...state, coins: state.coins - price, upgrades, garden }, purchased: true };
+}
+
+/** A hat that needs a milestone first, and which one; null if it can be bought now. */
+export function hatLockedBy(state: CozyProgressState, id: HatId): 'cabin' | 'bloom' | null {
+  const req = (HAT_DATA[id] as { requires?: 'cabin' | 'bloom' }).requires;
+  if (req === 'cabin' && !state.milestoneShown) return 'cabin';
+  if (req === 'bloom' && !state.bloomShown) return 'bloom';
+  return null;
+}
+
+export function buyHat(state: CozyProgressState, id: HatId): { next: CozyProgressState; purchased: boolean } {
+  const price = HAT_DATA[id].price;
+  if (state.ownedHats.includes(id) || hatLockedBy(state, id) || state.coins < price) return { next: state, purchased: false };
+  return {
+    next: { ...state, coins: state.coins - price, ownedHats: [...state.ownedHats, id], outfit: { ...state.outfit, hat: id } },
+    purchased: true,
+  };
+}
+
+export function buyDye(state: CozyProgressState, id: DyeId): { next: CozyProgressState; purchased: boolean } {
+  const price = DYE_DATA[id].price;
+  if (state.ownedDyes.includes(id) || state.coins < price) return { next: state, purchased: false };
+  return { next: { ...state, coins: state.coins - price, ownedDyes: [...state.ownedDyes, id] }, purchased: true };
+}
+
+/** Puts on an owned hat; anything else leaves the state as it is. */
+export function wearHat(state: CozyProgressState, id: HatId): CozyProgressState {
+  if (!state.ownedHats.includes(id) || state.outfit.hat === id) return state;
+  return { ...state, outfit: { ...state.outfit, hat: id } };
+}
+
+/** Dyes one part of the outfit with an owned colour. */
+export function dyePart(state: CozyProgressState, part: OutfitPart, dye: DyeId): CozyProgressState {
+  if (!state.ownedDyes.includes(dye) || state.outfit.colors[part] === dye) return state;
+  return { ...state, outfit: { ...state.outfit, colors: { ...state.outfit.colors, [part]: dye } } };
 }
 
 /** What a tea's herbs would sell for. */
@@ -831,7 +883,7 @@ export function albumProgress(state: CozyProgressState): {
 export const SAVE_KEY = 'kettlehollow-save-v1';
 
 /** Bump when CozyProgressState changes shape, and handle the old shape in migrateSave. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export interface SaveFile {
   version: number;
@@ -931,6 +983,8 @@ function visitorRequest(v: unknown): VisitorRequest | null {
  *   start on the first summer afternoon with an empty garden.
  * - v4: adds upgrades, teaShelf and dailyOrderDay (Phase 4.5). The garden has
  *   as many plots as the upgrades give (4, 6 or 8).
+ * - v5: adds outfit, ownedHats and ownedDyes (the wardrobe). Older saves wear
+ *   the starting clothes.
  */
 export function migrateSave(raw: unknown): CozyProgressState {
   const fresh = createInitialProgress();
@@ -956,6 +1010,10 @@ export function migrateSave(raw: unknown): CozyProgressState {
   }
 
   const upgrades = knownList<UpgradeId>(s.upgrades, UPGRADE_IDS, fresh.upgrades);
+  const ownedHats = knownList<HatId>(s.ownedHats, HAT_IDS, fresh.ownedHats);
+  for (const h of FREE_HATS) if (!ownedHats.includes(h)) ownedHats.unshift(h);
+  const ownedDyes = knownList<DyeId>(s.ownedDyes, DYE_IDS, fresh.ownedDyes);
+  for (const d of FREE_DYES) if (!ownedDyes.includes(d)) ownedDyes.unshift(d);
 
   return {
     coins: num(s.coins, fresh.coins),
@@ -984,7 +1042,23 @@ export function migrateSave(raw: unknown): CozyProgressState {
       typeof s.dailyOrderDay === 'number' && Number.isInteger(s.dailyOrderDay) && s.dailyOrderDay >= -1
         ? s.dailyOrderDay
         : fresh.dailyOrderDay,
+    ownedHats,
+    ownedDyes,
+    outfit: outfitValue(s.outfit, ownedHats, ownedDyes),
   };
+}
+
+function outfitValue(v: unknown, hats: HatId[], dyes: DyeId[]): Outfit {
+  const out: Outfit = { hat: DEFAULT_OUTFIT.hat, colors: { ...DEFAULT_OUTFIT.colors } };
+  if (!isObject(v)) return out;
+  if (typeof v.hat === 'string' && hats.includes(v.hat as HatId)) out.hat = v.hat as HatId;
+  if (isObject(v.colors)) {
+    for (const part of OUTFIT_PARTS) {
+      const c = v.colors[part];
+      if (typeof c === 'string' && dyes.includes(c as DyeId)) out.colors[part] = c as DyeId;
+    }
+  }
+  return out;
 }
 
 export function serializeSave(state: CozyProgressState): string {

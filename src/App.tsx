@@ -40,6 +40,10 @@ import {
   sellHerb,
   sellTea,
   buyUpgrade,
+  buyDye,
+  buyHat,
+  dyePart,
+  wearHat,
   advanceWorld,
   buySeed,
   harvestGarden,
@@ -49,6 +53,8 @@ import {
 import { minutesPerRealSecond, seasonOfDay } from './game/worldTime';
 import { RELAX_TIME_MULTIPLIER } from './data/seasons';
 import { GardenModal } from './components/GardenModal';
+import { WardrobeModal } from './components/WardrobeModal';
+import { DEFAULT_OUTFIT, type DyeId, type HatId, type OutfitPart } from './data/wardrobe';
 import { PhotoModeOverlay } from './components/PhotoModeOverlay';
 import type { PhotoModeState } from './components/GameCanvas';
 import type { StoreTab } from './components/StoreModal';
@@ -95,6 +101,7 @@ export default function App() {
   const [storeOpen, setStoreOpen] = useState(false);
   const [storeTab, setStoreTab] = useState<StoreTab>('buy');
   const [gardenOpen, setGardenOpen] = useState(false);
+  const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [photo, setPhoto] = useState<PhotoModeState>({ active: false, minuteOverride: null, hidePlayer: false });
   const [photoUiHidden, setPhotoUiHidden] = useState(false);
   const [photoFlash, setPhotoFlash] = useState(false);
@@ -174,6 +181,7 @@ export default function App() {
     setStoreOpen(false);
     setJournalOpen(false);
     setGardenOpen(false);
+    setWardrobeOpen(false);
     setPhoto((p) => ({ ...p, active: false, minuteOverride: null }));
     setRelaxSpot(null);
     document.body.dataset.state = 'playing';
@@ -193,6 +201,7 @@ export default function App() {
     setStoreOpen(false);
     setJournalOpen(false);
     setGardenOpen(false);
+    setWardrobeOpen(false);
     setPhoto((p) => ({ ...p, active: false, minuteOverride: null }));
     setRelaxSpot(null);
     setResetSignal((n) => n + 1);
@@ -310,7 +319,7 @@ export default function App() {
         return;
       }
 
-      if (phase === 'playing' && !kettleOpen && !placementSlotModal && !visitorOpen && !gardenOpen) {
+      if (phase === 'playing' && !kettleOpen && !placementSlotModal && !visitorOpen && !gardenOpen && !wardrobeOpen) {
         if (e.code === 'KeyC' && !storeOpen && !journalOpen) {
           enterPhotoMode();
           return;
@@ -378,6 +387,10 @@ export default function App() {
           setGardenOpen(false);
           return;
         }
+        if (wardrobeOpen) {
+          setWardrobeOpen(false);
+          return;
+        }
         if (relaxSpot) {
           setRelaxSpot(null);
           return;
@@ -404,6 +417,7 @@ export default function App() {
     storeOpen,
     journalOpen,
     gardenOpen,
+    wardrobeOpen,
     photo.active,
     relaxSpot,
     startGame,
@@ -451,7 +465,7 @@ export default function App() {
   // The clock: runs once a second while playing with nothing open (faster while resting).
   useEffect(() => {
     if (phase !== 'playing' || photo.active) return;
-    if (kettleOpen || visitorOpen || placementSlotModal || storeOpen || journalOpen || gardenOpen || confirmNewGame || pendingImport) return;
+    if (kettleOpen || visitorOpen || placementSlotModal || storeOpen || journalOpen || gardenOpen || wardrobeOpen || confirmNewGame || pendingImport) return;
     const perSecond = minutesPerRealSecond(preferences.timeFlow) * (relaxSpot ? RELAX_TIME_MULTIPLIER : 1);
     if (perSecond <= 0) return;
     const timer = window.setInterval(() => setProgress((prev) => advanceWorld(prev, perSecond)), 1000);
@@ -465,6 +479,7 @@ export default function App() {
     storeOpen,
     journalOpen,
     gardenOpen,
+    wardrobeOpen,
     confirmNewGame,
     pendingImport,
     preferences.timeFlow,
@@ -677,6 +692,32 @@ export default function App() {
     [showToast],
   );
 
+  const handleBuyHat = useCallback(
+    (hatId: HatId) => {
+      setProgress((prev) => {
+        const res = buyHat(prev, hatId);
+        if (!res.purchased) return prev;
+        audioRef.current?.playCoinChime();
+        showToast(tRef.current.toasts.clothingBought(tRef.current.wardrobe.hats[hatId]));
+        return res.next;
+      });
+    },
+    [showToast],
+  );
+
+  const handleBuyDye = useCallback(
+    (dyeId: DyeId) => {
+      setProgress((prev) => {
+        const res = buyDye(prev, dyeId);
+        if (!res.purchased) return prev;
+        audioRef.current?.playCoinChime();
+        showToast(tRef.current.toasts.clothingBought(tRef.current.wardrobe.dyes[dyeId]));
+        return res.next;
+      });
+    },
+    [showToast],
+  );
+
   const handleClaimTask = useCallback(
     (taskId: JournalTaskId) => {
       setProgress((prev) => {
@@ -756,6 +797,7 @@ export default function App() {
       setStoreOpen(false);
       setJournalOpen(false);
       setGardenOpen(false);
+      setWardrobeOpen(false);
       setRelaxSpot(null);
       setPhoto((p) => ({ ...p, active: false, minuteOverride: null }));
       setResetSignal((n) => n + 1);
@@ -808,6 +850,7 @@ export default function App() {
       onOpenVisitor: () => setVisitorOpen(true),
       onBrambles: () => showToast(tRef.current.toasts.brambles),
       onOpenGarden: () => setGardenOpen(true),
+      onOpenWardrobe: () => setWardrobeOpen(true),
       onHarvestGarden: handleHarvestGarden,
       onPhotoCaptured: handlePhotoCaptured,
       onMouseCaptureChange: handleMouseCaptureChange,
@@ -825,6 +868,7 @@ export default function App() {
     storeOpen ||
     journalOpen ||
     gardenOpen ||
+    wardrobeOpen ||
     phase === 'paused' ||
     phase === 'gameover' ||
     confirmNewGame ||
@@ -974,6 +1018,8 @@ export default function App() {
           onSellTea={handleSellTea}
           onBuyUpgrade={handleBuyUpgrade}
           onBuySeed={handleBuySeed}
+          onBuyHat={handleBuyHat}
+          onBuyDye={handleBuyDye}
           onClose={() => {
             setStoreOpen(false);
             setStoreTab('buy');
@@ -992,6 +1038,22 @@ export default function App() {
             setStoreOpen(true);
           }}
           onClose={() => setGardenOpen(false)}
+        />
+      )}
+
+      {phase === 'playing' && wardrobeOpen && !storeOpen && (
+        <WardrobeModal
+          progress={progress}
+          onWearHat={(hat: HatId) => setProgress((prev) => wearHat(prev, hat))}
+          onDye={(part: OutfitPart, dye: DyeId) => setProgress((prev) => dyePart(prev, part, dye))}
+          onReset={() =>
+            setProgress((prev) => ({ ...prev, outfit: { hat: DEFAULT_OUTFIT.hat, colors: { ...DEFAULT_OUTFIT.colors } } }))
+          }
+          onOpenStore={() => {
+            setStoreTab('clothes');
+            setStoreOpen(true);
+          }}
+          onClose={() => setWardrobeOpen(false)}
         />
       )}
 
@@ -1026,6 +1088,7 @@ export default function App() {
           padConnected={padConnected}
           onReturnTitle={() => {
             setGardenOpen(false);
+            setWardrobeOpen(false);
             setRelaxSpot(null);
             setKettleOpen(false);
             setVisitorOpen(false);

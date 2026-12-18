@@ -56,6 +56,7 @@ import {
   INTERIOR,
   INTERIOR_CAMERA,
   INTERIOR_DOOR,
+  INTERIOR_WARDROBE,
   INTERIOR_SPAWN,
   resolveInteriorCollision,
 } from '../game/interior';
@@ -71,7 +72,7 @@ import {
   shouldCaptureMouse,
 } from '../game/pointerCapture';
 import { createProceduralTextures } from '../game/textures';
-import { applyPlayerPose, createPlayerRig } from '../game/playerRig';
+import { applyPlayerOutfit, applyPlayerPose, createPlayerRig } from '../game/playerRig';
 import { PlayerAnimator, type AnimInput } from '../game/playerAnim';
 import { createArtifactMesh } from '../game/artifactModels';
 import { CozyParticlePool } from '../game/particles';
@@ -100,6 +101,8 @@ export interface CanvasBridgeCallbacks {
   onOpenGarden: () => void;
   /** At the garden bed with grown plants: pick them. */
   onHarvestGarden: () => void;
+  /** At the wardrobe in the cabin. */
+  onOpenWardrobe: () => void;
   /** Photo mode took a picture (null if the browser refused). */
   onPhotoCaptured: (photo: Blob | null) => void;
   /** The mouse was captured for the camera (true) or freed again (false). */
@@ -324,11 +327,16 @@ export function GameCanvas({
     const playerRig = createPlayerRig(textures);
     scene.add(playerRig.root);
     const animator = new PlayerAnimator();
+    let wornOutfit = progressRef.current.outfit;
+    applyPlayerOutfit(playerRig, wornOutfit);
     /** Dev only: forces parts of the character's input (rain, night...) for screenshots. */
     const animOverride: Partial<AnimInput> = {};
     /** The garden screen was opened from the bed: the character tends it while it is open. */
     let tendingGarden = false;
     const tendTarget = new THREE.Vector3();
+    /** At the wardrobe: the camera comes close and the character turns to it. */
+    let dressing = false;
+    const dressCamera = new THREE.Vector3(INTERIOR.x + INTERIOR_CAMERA.x, 0, INTERIOR.z + INTERIOR_CAMERA.z);
     let seenCoins = progressRef.current.coins;
     let seenMilestones = Number(progressRef.current.milestoneShown) + Number(progressRef.current.bloomShown);
     let pendingCheer = false;
@@ -867,6 +875,9 @@ export function GameCanvas({
       } else if (currentPrompt.kind === 'cabin_door') {
         if (currentPrompt.action === 'enter_cabin') enterCabin();
         else leaveCabin();
+      } else if (currentPrompt.kind === 'wardrobe') {
+        dressing = true;
+        callbacksRef.current.onOpenWardrobe();
       } else if (currentPrompt.kind === 'visitor') {
         callbacksRef.current.onOpenVisitor();
       } else if (currentPrompt.kind === 'grove_gate') {
@@ -1342,8 +1353,15 @@ export function GameCanvas({
       player.squashY = THREE.MathUtils.damp(player.squashY, 1, 14, dt);
 
       // ---- The character's pose (face, arms, actions) ---------------------
-      if (!modalOpenRef.current) tendingGarden = false;
+      if (!modalOpenRef.current) {
+        tendingGarden = false;
+        dressing = false;
+      }
       const progressNow = progressRef.current;
+      if (progressNow.outfit !== wornOutfit) {
+        wornOutfit = progressNow.outfit;
+        applyPlayerOutfit(playerRig, wornOutfit);
+      }
       if (progressNow.coins > seenCoins) animator.happy();
       seenCoins = progressNow.coins;
       const milestones = Number(progressNow.milestoneShown) + Number(progressNow.bloomShown);
@@ -1356,7 +1374,8 @@ export function GameCanvas({
         particles.spawnBurst(player.x, player.y + 1.5, player.z, 0xffe597, 16);
       }
       // Sit facing the fire; tend facing the garden bed.
-      const faceTarget = relaxMode === 'campfire' ? world.campfire.position : tendingGarden ? tendTarget : null;
+      const faceTarget =
+        relaxMode === 'campfire' ? world.campfire.position : tendingGarden ? tendTarget : dressing ? dressCamera : null;
       if (faceTarget) {
         const toTarget = Math.atan2(faceTarget.x - player.x, faceTarget.z - player.z);
         let d = toTarget - player.yaw;
@@ -1403,7 +1422,20 @@ export function GameCanvas({
       playerRig.root.position.set(player.x, player.y, player.z);
       playerRig.root.rotation.y = player.yaw;
 
-      if (insideCabin) {
+      if (insideCabin && dressing) {
+        // Close up on the character while changing clothes, from the dollhouse side.
+        // Wide screens: panned right so the character stands left of the panel.
+        // Tall screens (phones): further back and aimed low, so the character
+        // shows above the panel at the bottom.
+        const tall = camera.aspect < 1;
+        const pan = tall ? 0 : 0.55;
+        const back = tall ? 4.2 : 2.5;
+        _camLookTarget.set(player.x + pan, player.y + (tall ? 0.15 : 0.85), player.z);
+        const dx = dressCamera.x - player.x;
+        const dz = dressCamera.z - player.z;
+        const d = Math.hypot(dx, dz) || 1;
+        _desiredCamPos.set(player.x + (dx / d) * back + pan, player.y + (tall ? 1.6 : 1.35), player.z + (dz / d) * back);
+      } else if (insideCabin) {
         // Fixed dollhouse camera in the room's front corner, gently following the player
         _camLookTarget.set(
           INTERIOR.x + (player.x - INTERIOR.x) * 0.35,
@@ -1483,6 +1515,11 @@ export function GameCanvas({
           Math.hypot(player.x - (INTERIOR.x + INTERIOR_DOOR.x), player.z - (INTERIOR.z + INTERIOR_DOOR.z)),
           1.3,
           { id: 'cabin_exit', kind: 'cabin_door', action: 'leave_cabin' },
+        );
+        consider(
+          Math.hypot(player.x - (INTERIOR.x + INTERIOR_WARDROBE.x), player.z - (INTERIOR.z + INTERIOR_WARDROBE.z + 0.55)),
+          1.0,
+          { id: 'wardrobe', kind: 'wardrobe', action: 'open_wardrobe' },
         );
         (Object.keys(world.placementSlotPositions) as PlacementSlotId[]).forEach((slotId) => {
           if (slotArea(slotId) !== 'cabin' || !isSlotAvailable(progressRef.current, slotId)) return;
