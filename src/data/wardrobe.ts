@@ -17,6 +17,13 @@ export const HAT_DATA = {
   sunhat: { price: 140, requires: 'cabin' },
   /** Ring of leaves and little flowers (the flowers take the hat colour). */
   flowercrown: { price: 180, requires: 'bloom' },
+  // v0.6.0
+  /** Soft beret with a little stalk on top (the stalk takes the scarf colour). */
+  beret: { price: 110 },
+  /** Floppy bucket hat with a band and a sprig (the band takes the scarf colour). */
+  bucket: { price: 120, requires: 'cabin' },
+  /** A big spotted mushroom cap. */
+  mushroom: { price: 160, requires: 'cabin' },
 } as const satisfies Record<string, { price: number; requires?: 'cabin' | 'bloom' }>;
 
 export type HatId = keyof typeof HAT_DATA;
@@ -35,6 +42,11 @@ export const DYE_DATA = {
   plum: { hex: '#6e3f5c', price: 60 },
   pine: { hex: '#2f5a48', price: 60 },
   midnight: { hex: '#34405c', price: 70 },
+  // v0.6.0
+  mint: { hex: '#8cc5a6', price: 50 },
+  coral: { hex: '#e07a5f', price: 50 },
+  snow: { hex: '#f4f1ea', price: 60 },
+  charcoal: { hex: '#3e3a38', price: 60 },
 } as const satisfies Record<string, { hex: string; price: number }>;
 
 export type DyeId = keyof typeof DYE_DATA;

@@ -58,6 +58,9 @@ import {
   INTERIOR_DOOR,
   INTERIOR_WARDROBE,
   INTERIOR_SPAWN,
+  BEDROOM_BED_SPOT,
+  BEDROOM_CAMERA,
+  isInBedroom,
   resolveInteriorCollision,
 } from '../game/interior';
 import { createVisitorMesh } from '../game/visitorModels';
@@ -103,6 +106,8 @@ export interface CanvasBridgeCallbacks {
   onHarvestGarden: () => void;
   /** At the wardrobe in the cabin. */
   onOpenWardrobe: () => void;
+  /** At the bed in the bedroom: sleep until morning (night) or nap until evening (day). */
+  onSleep: (action: 'sleep' | 'nap') => void;
   /** Photo mode took a picture (null if the browser refused). */
   onPhotoCaptured: (photo: Blob | null) => void;
   /** The mouse was captured for the camera (true) or freed again (false). */
@@ -878,6 +883,8 @@ export function GameCanvas({
       } else if (currentPrompt.kind === 'wardrobe') {
         dressing = true;
         callbacksRef.current.onOpenWardrobe();
+      } else if (currentPrompt.kind === 'bed') {
+        callbacksRef.current.onSleep(currentPrompt.action === 'nap' ? 'nap' : 'sleep');
       } else if (currentPrompt.kind === 'visitor') {
         callbacksRef.current.onOpenVisitor();
       } else if (currentPrompt.kind === 'grove_gate') {
@@ -1114,6 +1121,15 @@ export function GameCanvas({
       world.stallLevel3.visible = level >= 3;
       world.pond.visible = hasUpgrade(progressRef.current, 'pond');
       world.interior.sideboard.visible = hasUpgrade(progressRef.current, 'cabin_shelf');
+      const bedroomOpen = hasUpgrade(progressRef.current, 'cabin_bedroom');
+      world.interior.bedroom.visible = bedroomOpen;
+      world.interior.bedroomDoor.visible = !bedroomOpen;
+      if (moodInside) {
+        // The hanging lamp's light follows the player into the bedroom.
+        world.cabin.porchLight.position.copy(
+          isInBedroom(player.x - INTERIOR.x) ? world.interior.bedroomLampLocal : world.interior.lampLightLocal,
+        );
+      }
       for (const slotId of UPGRADE_SLOT_IDS) {
         const open = isSlotAvailable(progressRef.current, slotId);
         const plinth = world.upgradeSlotPlinths[slotId];
@@ -1286,7 +1302,10 @@ export function GameCanvas({
             nextX - INTERIOR.x,
             nextZ - INTERIOR.z,
             0.42,
-            hasUpgrade(progressRef.current, 'cabin_shelf'),
+            {
+              sideboard: hasUpgrade(progressRef.current, 'cabin_shelf'),
+              bedroom: hasUpgrade(progressRef.current, 'cabin_bedroom'),
+            },
           );
           resolved = { x: local.x + INTERIOR.x, z: local.z + INTERIOR.z };
         } else {
@@ -1435,6 +1454,14 @@ export function GameCanvas({
         const dz = dressCamera.z - player.z;
         const d = Math.hypot(dx, dz) || 1;
         _desiredCamPos.set(player.x + (dx / d) * back + pan, player.y + (tall ? 1.6 : 1.35), player.z + (dz / d) * back);
+      } else if (insideCabin && isInBedroom(player.x - INTERIOR.x)) {
+        // The bedroom has its own dollhouse camera; it glides over through the door.
+        _camLookTarget.set(
+          INTERIOR.x + BEDROOM_CAMERA.x + (player.x - INTERIOR.x - BEDROOM_CAMERA.x) * 0.35,
+          INTERIOR.y + 0.8,
+          INTERIOR.z + (player.z - INTERIOR.z) * 0.25 - 0.3,
+        );
+        _desiredCamPos.set(INTERIOR.x + BEDROOM_CAMERA.x, INTERIOR.y + BEDROOM_CAMERA.y, INTERIOR.z + BEDROOM_CAMERA.z);
       } else if (insideCabin) {
         // Fixed dollhouse camera in the room's front corner, gently following the player
         _camLookTarget.set(
@@ -1521,6 +1548,16 @@ export function GameCanvas({
           1.0,
           { id: 'wardrobe', kind: 'wardrobe', action: 'open_wardrobe' },
         );
+        if (hasUpgrade(progressRef.current, 'cabin_bedroom')) {
+          const minute = progressRef.current.clock.minute;
+          // Evening and night: sleep until morning. Daytime: nap until evening.
+          const sleepy = minute >= 18 * 60 || minute < 5 * 60;
+          consider(
+            Math.hypot(player.x - (INTERIOR.x + BEDROOM_BED_SPOT.x), player.z - (INTERIOR.z + BEDROOM_BED_SPOT.z)),
+            1.1,
+            { id: 'bed', kind: 'bed', action: sleepy ? 'sleep' : 'nap' },
+          );
+        }
         (Object.keys(world.placementSlotPositions) as PlacementSlotId[]).forEach((slotId) => {
           if (slotArea(slotId) !== 'cabin' || !isSlotAvailable(progressRef.current, slotId)) return;
           const sp = world.placementSlotPositions[slotId];

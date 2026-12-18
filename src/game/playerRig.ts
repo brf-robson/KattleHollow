@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { ProceduralTextureSet } from './textures';
 import type { ArmPose, PlayerPose } from './playerAnim';
 import { DYE_DATA, HAT_IDS, type HatId, type Outfit } from '../data/wardrobe';
+import { buildHats } from './hatModels';
 
 interface ArmRig {
   shoulder: THREE.Group;
@@ -258,76 +259,7 @@ export function createPlayerRig(textures: ProceduralTextureSet): PlayerRig {
   head.add(hair);
 
   // Hats: one group per style, the wardrobe shows one of them.
-  const pointed = new THREE.Group();
-  const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.05, 14), hatMat);
-  hatBrim.position.y = 0.32;
-  hatBrim.castShadow = true;
-  pointed.add(hatBrim);
-  const hatCrown = new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.28, 12), hatMat);
-  hatCrown.position.set(0, 0.46, -0.02);
-  hatCrown.rotation.x = -0.14;
-  hatCrown.castShadow = true;
-  pointed.add(hatCrown);
-  const hatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.205, 0.05, 14), scarfMat);
-  hatBand.position.y = 0.37;
-  pointed.add(hatBand);
-  const hatSprig = new THREE.Mesh(
-    mergeGeometries([placed(tuft, 0.16, 0.42, 0.06, 0.35, 0.9, 0.25, 0.3, -0.5), placed(tuft, 0.18, 0.4, 0.0, 0.3, 0.8, 0.25, -0.2, -0.8)]),
-    leafMat,
-  );
-  pointed.add(hatSprig);
-
-  const beanie = new THREE.Group();
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.228, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), hatMat);
-  dome.position.y = 0.28;
-  dome.scale.y = 1.05;
-  dome.castShadow = true;
-  beanie.add(dome);
-  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.045, 8, 20), hatMat);
-  cuff.rotation.x = Math.PI / 2;
-  cuff.position.y = 0.3;
-  beanie.add(cuff);
-  const pompom = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), scarfMat);
-  pompom.position.y = 0.53;
-  beanie.add(pompom);
-
-  const sunhat = new THREE.Group();
-  const wideBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.43, 0.025, 20), hatMat);
-  wideBrim.position.y = 0.32;
-  wideBrim.castShadow = true;
-  sunhat.add(wideBrim);
-  const sunCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.215, 0.17, 16), hatMat);
-  sunCrown.position.y = 0.41;
-  sunCrown.castShadow = true;
-  sunhat.add(sunCrown);
-  const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(0.212, 0.218, 0.05, 16), scarfMat);
-  ribbon.position.y = 0.36;
-  sunhat.add(ribbon);
-
-  const flowercrown = new THREE.Group();
-  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.218, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), hairMat);
-  hairCap.position.y = 0.2;
-  hairCap.castShadow = true;
-  flowercrown.add(hairCap);
-  const vine = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.024, 6, 20), leafMat);
-  vine.rotation.x = Math.PI / 2;
-  vine.position.y = 0.31;
-  flowercrown.add(vine);
-  const blossom = new THREE.SphereGeometry(0.042, 8, 6);
-  const blossoms: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2 + 0.2;
-    blossoms.push(placed(blossom, Math.sin(a) * 0.205, 0.33, Math.cos(a) * 0.205, 1, 0.7, 1));
-  }
-  flowercrown.add(new THREE.Mesh(mergeGeometries(blossoms), hatMat));
-  const hearts: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2 + 0.2;
-    hearts.push(placed(new THREE.SphereGeometry(0.016, 6, 4), Math.sin(a) * 0.225, 0.345, Math.cos(a) * 0.225));
-  }
-  flowercrown.add(new THREE.Mesh(mergeGeometries(hearts), mat(0xf3d36b, 0.6)));
-
-  const hats: Record<HatId, THREE.Group> = { pointed, beanie, sunhat, flowercrown };
+  const hats = buildHats({ hat: hatMat, scarf: scarfMat, leaf: leafMat, hair: hairMat });
   for (const id of HAT_IDS) {
     hats[id].visible = id === 'pointed';
     head.add(hats[id]);

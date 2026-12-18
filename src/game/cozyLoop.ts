@@ -776,6 +776,35 @@ export function advanceWorld(state: CozyProgressState, minutes: number): CozyPro
   return { ...state, clock: advanceClock(state.clock, minutes), garden: gardenChanged ? garden : state.garden };
 }
 
+/** When sleeping in the bedroom ends: 07:00 the next morning, or 19:00 after a nap (v0.6.0). */
+export const WAKE_MINUTE = 7 * 60;
+export const NAP_WAKE_MINUTE = 19 * 60;
+
+/**
+ * Minutes until the player wakes: `sleep` until 07:00 (the next day when it
+ * is still evening), `nap` until 19:00. Zero when that hour has passed.
+ */
+export function minutesUntilWake(minute: number, kind: 'sleep' | 'nap'): number {
+  const target = kind === 'sleep' ? WAKE_MINUTE : NAP_WAKE_MINUTE;
+  let d = target - minute;
+  if (kind === 'sleep' && d < 0) d += 1440;
+  return Math.max(0, d);
+}
+
+/** Sleeps in the bedroom's bed: time passes (the garden grows) until waking up. */
+export function sleepInBed(state: CozyProgressState, kind: 'sleep' | 'nap'): CozyProgressState {
+  if (!hasUpgrade(state, 'cabin_bedroom')) return state;
+  let left = minutesUntilWake(state.clock.minute, kind);
+  let next = state;
+  // An hour at a time, so rain that starts or stops on the way counts.
+  while (left > 0) {
+    const step = Math.min(60, left);
+    next = advanceWorld(next, step);
+    left -= step;
+  }
+  return next;
+}
+
 /**
  * Seeds are sold for herbs the player has picked at least once. Herbs that
  * never grow wild (seedOnly, like calendula) come with the Market (store level 3).

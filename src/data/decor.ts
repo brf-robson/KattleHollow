@@ -42,14 +42,25 @@ export const DECOR_DATA = {
   bird_house: { startsOwned: false, storePrice: 50, variants: ['#C9573F', '#5E8DB8', '#E8C14A'] },
   tea_cart: { startsOwned: false, storePrice: 80, variants: ['#7FA27A', '#C98D4E', '#D8899A'] },
   garden_bench: { startsOwned: false, storePrice: 65, variants: ['#8A5A3C', '#5E7C5A', '#E9DCC4'] },
+  // v0.6.0: furniture for the living room and the bedroom
+  yarn_basket: { startsOwned: false, storePrice: 30, variants: ['#C96444', '#6F9EC2', '#9A86C4'] },
+  round_rug: { startsOwned: false, storePrice: 40, variants: ['#C98A5B', '#6E9C78', '#9A86C4'] },
+  side_table: { startsOwned: false, storePrice: 45, variants: ['#5E8DB8', '#C26C4B', '#E9DCC4'] },
+  floor_lamp: { startsOwned: false, storePrice: 60, variants: ['#F2DDB0', '#E8A9A0', '#B8D4C8'] },
+  teddy_bear: { startsOwned: false, storePrice: 35, variants: ['#A8774F', '#E8D8C0', '#D98A96'] },
+  dresser: { startsOwned: false, storePrice: 90, variants: ['#9A6A46', '#7FA27A', '#E9DCC4'] },
+  loveseat: { startsOwned: false, storePrice: 110, variants: ['#B5533F', '#4F7A9A', '#7C9A4F'] },
+  grandfather_clock: { startsOwned: false, storePrice: 120, variants: ['#6B4630', '#8A5A3C', '#3F5A4E'] },
 } as const satisfies Record<
   string,
   { startsOwned: boolean; storePrice: number | null; variants: readonly [string, string, string] }
 >;
 
-/** Store decor that only goes on sale after an upgrade (Phase 4.5). */
-export const DECOR_STORE_REQUIRES: Partial<Record<keyof typeof DECOR_DATA, 'stall_awning'>> = {
+/** Store decor that only goes on sale after an upgrade (Phase 4.5; bedroom pieces v0.6.0). */
+export const DECOR_STORE_REQUIRES: Partial<Record<keyof typeof DECOR_DATA, 'stall_awning' | 'cabin_bedroom'>> = {
   bird_house: 'stall_awning',
   tea_cart: 'stall_awning',
   garden_bench: 'stall_awning',
+  teddy_bear: 'cabin_bedroom',
+  dresser: 'cabin_bedroom',
 };

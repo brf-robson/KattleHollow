@@ -27,6 +27,8 @@ export const UPGRADE_DATA = {
   cabin_shelf: { price: 150, requires: { upgrades: ['stall_awning'] } },
   /** A pond on the west bank: lotus grows there, and two decor spots on its shore. */
   pond: { price: 350, requires: { upgrades: ['stall_market'] } },
+  /** A bedroom through a door in the cabin's east wall: a bed to sleep in and five decor spots (v0.6.0). */
+  cabin_bedroom: { price: 300, requires: { upgrades: ['cabin_shelf'] } },
 } as const satisfies Record<
   string,
   {

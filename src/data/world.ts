@@ -9,33 +9,36 @@ export type WorldArea = 'clearing' | 'grove' | 'pond';
 /**
  * Where herbs grow. `id` must be unique; x/z are world coordinates
  * (the cabin is around z = -8, the campfire at x 7.4, z 3.6).
+ * Each clearing herb keeps its first spot near the cabin (out of season only
+ * that one grows); the others are out in the wider meadow, so there is a
+ * reason to walk around the valley (v0.6.0).
  * Grove herbs only appear once the grove is open (after the first milestone).
  */
 export const HERB_SPAWNS: readonly { id: string; herbId: HerbId; x: number; z: number; area: WorldArea }[] = [
   { id: 'cham_1', herbId: 'chamomile', x: 3.4, z: 2.2, area: 'clearing' },
-  { id: 'cham_2', herbId: 'chamomile', x: 4.8, z: -0.6, area: 'clearing' },
-  { id: 'cham_3', herbId: 'chamomile', x: -3.2, z: 5.4, area: 'clearing' },
+  { id: 'cham_2', herbId: 'chamomile', x: 20.0, z: 6.0, area: 'clearing' },
+  { id: 'cham_3', herbId: 'chamomile', x: -6.0, z: 22.0, area: 'clearing' },
   { id: 'rose_1', herbId: 'rosehip', x: 10.1, z: -4.8, area: 'clearing' },
-  { id: 'rose_2', herbId: 'rosehip', x: -8.2, z: -6.1, area: 'clearing' },
-  { id: 'rose_3', herbId: 'rosehip', x: 11.4, z: 6.2, area: 'clearing' },
+  { id: 'rose_2', herbId: 'rosehip', x: 14.0, z: -18.0, area: 'clearing' },
+  { id: 'rose_3', herbId: 'rosehip', x: 26.0, z: 14.0, area: 'clearing' },
   { id: 'mint_1', herbId: 'mint', x: -8.6, z: 2.5, area: 'clearing' },
-  { id: 'mint_2', herbId: 'mint', x: -9.4, z: -1.4, area: 'clearing' },
-  { id: 'mint_3', herbId: 'mint', x: -8.8, z: 7.4, area: 'clearing' },
+  { id: 'mint_2', herbId: 'mint', x: -6.0, z: 16.0, area: 'clearing' },
+  { id: 'mint_3', herbId: 'mint', x: -8.0, z: 26.0, area: 'clearing' },
   { id: 'lav_1', herbId: 'lavender', x: 13.6, z: -0.5, area: 'clearing' },
-  { id: 'lav_2', herbId: 'lavender', x: 1.8, z: 10.6, area: 'clearing' },
-  { id: 'lav_3', herbId: 'lavender', x: -5.4, z: 11.8, area: 'clearing' },
-  // Behind the cabin and by the east boulders
+  { id: 'lav_2', herbId: 'lavender', x: 14.0, z: 20.0, area: 'clearing' },
+  { id: 'lav_3', herbId: 'lavender', x: 2.0, z: 18.0, area: 'clearing' },
+  // Behind the cabin, and out in the meadow
   { id: 'hib_1', herbId: 'hibiscus', x: -2.4, z: -14.0, area: 'clearing' },
-  { id: 'hib_2', herbId: 'hibiscus', x: 2.8, z: -14.6, area: 'clearing' },
-  { id: 'hib_3', herbId: 'hibiscus', x: 15.2, z: 3.4, area: 'clearing' },
-  // South meadow
+  { id: 'hib_2', herbId: 'hibiscus', x: 18.0, z: -12.0, area: 'clearing' },
+  { id: 'hib_3', herbId: 'hibiscus', x: 16.0, z: -32.0, area: 'clearing' },
+  // South meadow, and further out
   { id: 'lem_1', herbId: 'lemongrass', x: 6.4, z: 13.4, area: 'clearing' },
-  { id: 'lem_2', herbId: 'lemongrass', x: -1.2, z: 15.8, area: 'clearing' },
-  { id: 'lem_3', herbId: 'lemongrass', x: 10.6, z: 10.4, area: 'clearing' },
-  // Night jasmine: east of the cabin, the west meadow and the east boulders (opens at dusk)
+  { id: 'lem_2', herbId: 'lemongrass', x: -2.0, z: 30.0, area: 'clearing' },
+  { id: 'lem_3', herbId: 'lemongrass', x: 20.0, z: 20.0, area: 'clearing' },
+  // Night jasmine: east of the cabin and far north (opens at dusk)
   { id: 'jas_1', herbId: 'jasmine', x: 8.6, z: -8.6, area: 'clearing' },
-  { id: 'jas_2', herbId: 'jasmine', x: -5.6, z: 8.8, area: 'clearing' },
-  { id: 'jas_3', herbId: 'jasmine', x: 16.2, z: -3.6, area: 'clearing' },
+  { id: 'jas_2', herbId: 'jasmine', x: 20.0, z: -26.0, area: 'clearing' },
+  { id: 'jas_3', herbId: 'jasmine', x: -4.0, z: -34.0, area: 'clearing' },
   // The grove across the creek
   { id: 'gin_1', herbId: 'ginger', x: -18.0, z: -1.9, area: 'grove' },
   { id: 'gin_2', herbId: 'ginger', x: -22.4, z: 1.6, area: 'grove' },

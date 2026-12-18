@@ -45,6 +45,7 @@ import {
   dyePart,
   wearHat,
   advanceWorld,
+  sleepInBed,
   buySeed,
   harvestGarden,
   plantSeed,
@@ -102,6 +103,9 @@ export default function App() {
   const [storeTab, setStoreTab] = useState<StoreTab>('buy');
   const [gardenOpen, setGardenOpen] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
+  /** The screen fades to dark while the player sleeps in the bedroom (v0.6.0). */
+  const [sleeping, setSleeping] = useState(false);
+  const sleepingRef = useRef(false);
   const [photo, setPhoto] = useState<PhotoModeState>({ active: false, minuteOverride: null, hidePlayer: false });
   const [photoUiHidden, setPhotoUiHidden] = useState(false);
   const [photoFlash, setPhotoFlash] = useState(false);
@@ -851,6 +855,20 @@ export default function App() {
       onBrambles: () => showToast(tRef.current.toasts.brambles),
       onOpenGarden: () => setGardenOpen(true),
       onOpenWardrobe: () => setWardrobeOpen(true),
+      onSleep: (kind: 'sleep' | 'nap') => {
+        if (sleepingRef.current) return;
+        sleepingRef.current = true;
+        setSleeping(true);
+        audioRef.current?.playRelaxSwell();
+        window.setTimeout(() => {
+          setProgress((prev) => sleepInBed(prev, kind));
+          showToast(kind === 'sleep' ? tRef.current.toasts.sleptTillMorning : tRef.current.toasts.nappedTillEvening);
+        }, 900);
+        window.setTimeout(() => {
+          sleepingRef.current = false;
+          setSleeping(false);
+        }, 1900);
+      },
       onHarvestGarden: handleHarvestGarden,
       onPhotoCaptured: handlePhotoCaptured,
       onMouseCaptureChange: handleMouseCaptureChange,
@@ -891,6 +909,11 @@ export default function App() {
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#1f1916]">
       {preferences.showFps && <FpsCounter />}
+      <div
+        aria-hidden="true"
+        data-testid="sleep-fade"
+        className={`pointer-events-none fixed inset-0 z-40 bg-[#0d0a08] transition-opacity duration-700 ${sleeping ? 'opacity-100' : 'opacity-0'}`}
+      />
       <GameCanvas
         phase={phase}
         graphics={graphics}
