@@ -308,6 +308,11 @@ function glowMat(color: THREE.Color, intensity: number): THREE.MeshStandardMater
   return new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: intensity, roughness: 0.35 });
 }
 
+/** Adds each object; three.js logs an error for g.add() with nothing to add (store thumbnails have no halos). */
+function addEach(g: THREE.Object3D, objects: THREE.Object3D[]): void {
+  if (objects.length > 0) g.add(...objects);
+}
+
 function halo(textures: ProceduralTextureSet | undefined, color: THREE.Color, y: number, size: number): THREE.Object3D[] {
   if (!textures) return [];
   const sprite = new THREE.Sprite(
@@ -405,7 +410,7 @@ function createPhase2Artifact(
       stem.rotation.z = 0.08;
       g.add(stem);
       g.add(ball(0.2, glowMat(accent, 1.4), 0.08, 1.06, 0, 14));
-      g.add(...halo(textures, accent, 1.06, 1.4));
+      addEach(g, halo(textures, accent, 1.06, 1.4));
       return g;
     }
     case 'firefly_jar': {
@@ -422,7 +427,7 @@ function createPhase2Artifact(
       for (const [x, y, z] of [[0.04, 0.45, 0.03], [-0.05, 0.53, -0.02], [0.02, 0.6, -0.05], [-0.03, 0.42, 0.05]]) {
         g.add(ball(0.022, bug, x, y, z, 6));
       }
-      g.add(...halo(textures, accent, 0.52, 0.9));
+      addEach(g, halo(textures, accent, 0.52, 0.9));
       return g;
     }
     case 'wind_chime': {
@@ -469,7 +474,7 @@ function createPhase2Artifact(
       g.add(cyl(0.04, 0.04, 0.14, porcelain, 0.05, y + 0.07, 0));
       const flame = glowMat(new THREE.Color(0xffc36d), 2);
       g.add(ball(0.025, flame, 0.05, y + 0.17, 0, 6));
-      g.add(...halo(textures, new THREE.Color(0xffc36d), y + 0.17, 0.5));
+      addEach(g, halo(textures, new THREE.Color(0xffc36d), y + 0.17, 0.5));
       return g;
     }
     case 'flower_wreath': {
@@ -520,7 +525,7 @@ function createPhase2Artifact(
       roof.rotation.y = Math.PI / 4;
       roof.castShadow = true;
       g.add(roof, ball(0.05, stoneMat, 0, 1.18, 0));
-      g.add(...halo(textures, new THREE.Color(0xffc36d), 0.81, 1.1));
+      addEach(g, halo(textures, new THREE.Color(0xffc36d), 0.81, 1.1));
       return g;
     }
     case 'rocking_chair': {
@@ -578,7 +583,7 @@ function createPhase2Artifact(
         g.add(petal);
       }
       g.add(ball(0.05, glowMat(new THREE.Color(0xffe08a), 1.2), 0, 0.37, 0));
-      g.add(...halo(textures, accent, 0.4, 0.9));
+      addEach(g, halo(textures, accent, 0.4, 0.9));
       return g;
     }
     case 'bird_house': {
