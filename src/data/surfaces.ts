@@ -14,7 +14,7 @@ export type Surface = 'grass' | 'wood' | 'stone' | 'water';
 
 /** Where the creek starts (spring and waterfall) and where it fades out, as z. */
 export const CREEK_NORTH_Z = -47;
-export const CREEK_SOUTH_Z = 58;
+export const CREEK_SOUTH_Z = 68;
 /** The water is this far below the banks (the channel is 0.58 m deep at its centre). */
 export const CREEK_WATER_DROP = 0.2;
 /** Half the width of the water; within this the player is wading. */

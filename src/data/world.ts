@@ -62,7 +62,7 @@ export const VISITOR_SPOT = { x: -1.4, z: 5.8 } as const;
 export const BUILD_PLOTS: readonly { id: string; x: number; z: number; radius: number }[] = [
   { id: 'east_meadow', x: 25, z: -4, radius: 8 }, // barn and pen (1.1)
   { id: 'south_hill', x: 8, z: 28, radius: 6 }, // apiary (1.1)
-  { id: 'north_glade', x: 1, z: -27, radius: 6 }, // greenhouse (1.2)
+  { id: 'north_glade', x: 3, z: -27, radius: 6 }, // greenhouse (1.2)
   { id: 'west_bank', x: -24, z: 16, radius: 5.5 }, // pond (Phase 4.5)
   // Kept free for later
   { id: 'north_east', x: 32, z: -16, radius: 5 },

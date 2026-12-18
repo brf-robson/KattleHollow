@@ -174,3 +174,28 @@ test('build lots stay clear of the creek', () => {
     }
   }
 });
+
+test('the creek only flows downhill, from the spring to the woods', () => {
+  let prev = Infinity;
+  for (let z = CREEK_NORTH_Z; z <= CREEK_SOUTH_Z; z += 0.5) {
+    const w = creekWaterY(z);
+    assert.ok(w <= prev + 1e-9, `water climbs at z=${z}`);
+    prev = w;
+  }
+  assert.ok(creekWaterY(CREEK_NORTH_Z) > creekWaterY(0) + 0.5, 'the spring sits higher than the meadow');
+});
+
+test('the land beside the creek is a flat valley', () => {
+  for (let z = CREEK_NORTH_Z; z <= CREEK_SOUTH_Z - 4; z += 2) {
+    const cx = creekCenterX(z);
+    const bank = creekWaterY(z) + 0.2;
+    for (const side of [-1, 1]) {
+      const h = groundHeightAt(cx + side * 5, z);
+      // build lots may level a bank a little, never below the water
+      assert.ok(h > creekWaterY(z), `bank under water at z=${z}`);
+      if (!BUILD_PLOTS.some((p) => Math.hypot(cx + side * 5 - p.x, z - p.z) < p.radius + 2.5)) {
+        assert.ok(Math.abs(h - bank) < 0.05, `bank not level at z=${z}`);
+      }
+    }
+  }
+});

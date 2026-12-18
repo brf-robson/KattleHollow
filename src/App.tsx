@@ -896,6 +896,8 @@ export default function App() {
       {phase === 'playing' && !photo.active && (
         <GameHud
           hidden={hudHidden}
+          collapsed={preferences.hudCollapsed}
+          onToggleCollapsed={() => setPreferences((p) => ({ ...p, hudCollapsed: !p.hudCollapsed }))}
           trackedTask={trackedTask}
           progress={progress}
           filledSpots={filledSpots}

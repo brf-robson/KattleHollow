@@ -361,6 +361,8 @@ export const ptBR: Dictionary = {
   },
 
   hud: {
+    collapse: 'Diminuir o painel',
+    expand: 'Mostrar o painel inteiro',
     tracking: 'Acompanhando',
     teas: (done: number, total: number) => `Chás ${done}/${total}`,
     artifacts: (done: number, total: number) => `Artefatos ${done}/${total}`,

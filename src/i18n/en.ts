@@ -363,6 +363,8 @@ export const en = {
   },
 
   hud: {
+    collapse: 'Make the panel smaller',
+    expand: 'Show the whole panel',
     tracking: 'Tracking',
     teas: (done: number, total: number) => `Teas ${done}/${total}`,
     artifacts: (done: number, total: number) => `Artifacts ${done}/${total}`,

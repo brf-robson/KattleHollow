@@ -40,25 +40,42 @@ export const BRIDGE_X = -11.5 + Math.sin(BRIDGE.z * 0.14) * 1.8;
  * 1 along the creek, easing to 0 past the spring (north) and where it fades
  * into the woods (south). The channel and the water both use it.
  */
+/** Land within this many metres of the creek is level with its banks; it rejoins the hills by VALLEY_EDGE. */
+export const VALLEY_FLAT = 7;
+export const VALLEY_EDGE = 20;
+/** Bank level at the spring, through the meadow and where the creek leaves (see channelBaseY). */
+const CREEK_SPRING_LEVEL = 0.9;
+const CREEK_SOUTH_LEVEL = -0.35;
+/** The creek runs level through the meadow between these z. */
+const CREEK_MEADOW_NORTH_Z = -14;
+const CREEK_MEADOW_SOUTH_Z = 22;
+
 export function creekMask(z: number): number {
   return smoothstep(CREEK_NORTH_Z - 3, CREEK_NORTH_Z, z) * (1 - smoothstep(CREEK_SOUTH_Z - 8, CREEK_SOUTH_Z, z));
 }
 
 /** Height of the creek's water at z: it follows the hills, a little below the banks. */
 export function creekWaterY(z: number): number {
-  // As the channel gets shallow at its ends, the water rises with its bed so
-  // it thins out over the ground instead of sinking under it.
-  const m = creekMask(z);
-  return channelBaseY(z) - CREEK_WATER_DROP * m + (1 - m) * 0.03;
+  return channelBaseY(z) - CREEK_WATER_DROP;
 }
 
 /**
- * The level the creek's channel is cut from at z: the lowest of the hills at
- * its centre and on either bank, so the water never stands above a bank.
+ * The level of the creek's banks at z. It only ever goes down from the
+ * spring in the north to the woods in the south, so the water always flows
+ * downhill (it used to follow the hills up and down). The land beside the
+ * creek is levelled to it, so the creek runs through a flat valley.
  */
-function channelBaseY(z: number): number {
-  const cx = creekCenterX(z);
-  return Math.min(hillsAt(cx - 4.2, z), hillsAt(cx, z), hillsAt(cx + 4.2, z));
+export function channelBaseY(z: number): number {
+  if (z < CREEK_MEADOW_NORTH_Z) {
+    return CREEK_SPRING_LEVEL * (1 - smoothstep(CREEK_NORTH_Z, CREEK_MEADOW_NORTH_Z, z));
+  }
+  if (z <= CREEK_MEADOW_SOUTH_Z) return 0;
+  return CREEK_SOUTH_LEVEL * smoothstep(CREEK_MEADOW_SOUTH_Z, CREEK_SOUTH_Z, z);
+}
+
+/** How strongly the valley floor replaces the hills at z (eases out past both ends). */
+function valleyMask(z: number): number {
+  return smoothstep(CREEK_NORTH_Z - 8, CREEK_NORTH_Z - 2, z) * (1 - smoothstep(CREEK_SOUTH_Z - 2, CREEK_SOUTH_Z + 8, z));
 }
 
 /** Height of the footbridge deck at x (it arches over the creek), or null off the bridge. */
@@ -219,16 +236,13 @@ function rollingGroundHeightAt(x: number, z: number): number {
   const bridgeMask = 1 - smoothstep(1.4, 3.2, Math.abs(z - 1.5));
   const adjustedCreekDip = creekDip * (1 - bridgeMask * 0.65);
 
-  // The hills follow the creek's centre line across the channel, so its
-  // water lies level from bank to bank. Where the hills slope away from the
-  // creek, a low bank (levee) keeps the water in.
+  // A flat valley along the creek: level with its banks for VALLEY_FLAT m on
+  // each side, then easing back into the hills by VALLEY_EDGE m.
   let hills = hillsAt(x, z);
-  const mask = creekMask(z);
-  if (creekDist < 9 && mask > 0) {
-    const base = channelBaseY(z);
-    if (creekDist < 4.2) hills = lerp(base, hills, Math.max(smoothstep(1.6, 4.2, creekDist), 1 - mask));
-    const levee = base + 0.02 - smoothstep(4.5, 9, creekDist) * 3 - (1 - mask) * 3;
-    hills = Math.max(hills, levee);
+  const valley = valleyMask(z);
+  if (valley > 0 && creekDist < VALLEY_EDGE) {
+    const open = Math.max(smoothstep(VALLEY_FLAT, VALLEY_EDGE, creekDist), 1 - valley);
+    hills = lerp(channelBaseY(z), hills, open);
   }
   return hills + adjustedCreekDip;
 }
