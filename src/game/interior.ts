@@ -17,10 +17,19 @@ export const INTERIOR_DOOR = { x: -3.2, z: 1.4 } as const;
 /** Fixed camera, room-local: outside the open south side, like looking into a dollhouse. */
 export const INTERIOR_CAMERA = { x: 0.2, y: 4.3, z: 7.4 } as const;
 
+/** The wardrobe on the back wall, between the corner plant and the firewood (centre of its front). */
+export const INTERIOR_WARDROBE = { x: -2.3, z: -2.35, width: 0.8, depth: 0.45, height: 1.95 } as const;
+
 /** Furniture the player bumps into, room-local. */
 export const INTERIOR_BOXES: BoxCollider[] = [
   { minX: -0.8, maxX: 0.8, minZ: -2.8, maxZ: -2.15 }, // fireplace
   { minX: 3.05, maxX: 3.5, minZ: -0.7, maxZ: 0.7 }, // bookshelf
+  {
+    minX: INTERIOR_WARDROBE.x - INTERIOR_WARDROBE.width / 2,
+    maxX: INTERIOR_WARDROBE.x + INTERIOR_WARDROBE.width / 2,
+    minZ: -2.8,
+    maxZ: INTERIOR_WARDROBE.z,
+  }, // wardrobe
 ];
 export const INTERIOR_CIRCLES: CircleCollider[] = [{ x: -1.5, z: 0.6, radius: 0.48 }]; // table
 /** The sideboard on the west wall, under the picture (upgrade cabin_shelf). */
@@ -232,6 +241,23 @@ export function buildCabinInterior(
   const backdropMat = new THREE.MeshBasicMaterial({ color: 0x1f1916, side: THREE.BackSide, fog: false });
   disposableMats.push(backdropMat);
   add(new THREE.BoxGeometry(halfW * 2 + 6, height + 8, halfD * 2 + 16), backdropMat, 0, height / 2, 3);
+
+  // Wardrobe on the back wall: two doors with knobs, a carved top, little feet
+  {
+    const w = INTERIOR_WARDROBE;
+    const cz = (-halfD + w.z) / 2;
+    const wardrobeMat = mat(new THREE.MeshStandardMaterial({ color: 0x8a5a3a, map: textures.woodAlbedo, roughness: 0.8 }));
+    add(new THREE.BoxGeometry(w.width, w.height - 0.12, w.depth), wardrobeMat, w.x, 0.12 + (w.height - 0.12) / 2, cz);
+    add(new THREE.BoxGeometry(w.width + 0.08, 0.1, w.depth + 0.06), beamMat, w.x, w.height + 0.03, cz);
+    add(new THREE.BoxGeometry(0.02, w.height - 0.4, 0.02), beamMat, w.x, 0.12 + (w.height - 0.12) / 2, w.z + 0.005);
+    for (const side of [-1, 1]) {
+      add(new THREE.BoxGeometry(w.width / 2 - 0.1, w.height - 0.5, 0.02), woodMat, w.x + side * (w.width / 4), 0.12 + (w.height - 0.12) / 2, w.z + 0.01);
+      add(new THREE.SphereGeometry(0.03, 8, 6), beamMat, w.x + side * 0.06, 1.05, w.z + 0.04);
+      add(new THREE.BoxGeometry(0.08, 0.12, 0.08), beamMat, w.x + side * (w.width / 2 - 0.06), 0.06, w.z - 0.06);
+    }
+    // A scarf hanging from the top, in the starting red
+    add(new THREE.BoxGeometry(0.1, 0.5, 0.03), mat(new THREE.MeshStandardMaterial({ color: 0xc96444, roughness: 0.9 })), w.x + w.width / 2 + 0.02, 1.62, w.z - 0.05);
+  }
 
   // Sideboard under the picture (upgrade cabin_shelf): two doors, a top for decor
   const sideboard = new THREE.Group();

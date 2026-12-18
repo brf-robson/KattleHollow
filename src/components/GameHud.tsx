@@ -438,5 +438,7 @@ export function describePromptTarget(prompt: ActivePrompt, t: Dictionary): strin
       return t.prompts.brambles;
     case 'garden':
       return t.prompts.garden;
+    case 'wardrobe':
+      return t.prompts.wardrobe;
   }
 }

@@ -6,6 +6,7 @@ import type { SLOT_DATA } from '../data/slots';
 import type { VISITOR_DATA } from '../data/visitors';
 import type { UPGRADE_DATA } from '../data/upgrades';
 import type { GameClock } from './worldTime';
+import type { DyeId, HatId, Outfit } from '../data/wardrobe';
 
 export type GamePhase = 'title' | 'playing' | 'paused' | 'gameover';
 
@@ -119,6 +120,11 @@ export interface CozyProgressState {
   teaShelf: Partial<Record<TeaId, number>>;
   /** Game day on which the daily order was last filled; -1 if never (v4, store level 3). */
   dailyOrderDay: number;
+  /** What the character wears (v5). */
+  outfit: Outfit;
+  /** Hats and dyes owned, the free ones included (v5). */
+  ownedHats: HatId[];
+  ownedDyes: DyeId[];
 }
 
 /** What the store asks for today (store level 3). */
@@ -140,7 +146,8 @@ export type InteractableKind =
   | 'cabin_door'
   | 'visitor'
   | 'grove_gate'
-  | 'garden';
+  | 'garden'
+  | 'wardrobe';
 
 export type PromptAction =
   | 'gather'
@@ -156,7 +163,8 @@ export type PromptAction =
   | 'greet_visitor'
   | 'inspect'
   | 'tend_garden'
-  | 'harvest_garden';
+  | 'harvest_garden'
+  | 'open_wardrobe';
 
 /** What the player can do right now. Text is looked up from the dictionary when shown. */
 export interface ActivePrompt {

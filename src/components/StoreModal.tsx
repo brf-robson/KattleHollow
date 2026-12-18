@@ -8,6 +8,7 @@ import {
   UPGRADE_IDS,
   dailyOrder,
   dailyOrderPrice,
+  hatLockedBy,
   hasUpgrade,
   isDailyOrderOpen,
   isSeedAvailable,
@@ -21,6 +22,7 @@ import {
 } from '../game/cozyLoop';
 import { TEA_SHELF_MAX, UPGRADE_DATA } from '../data/upgrades';
 import { HERB_DATA } from '../data/herbs';
+import { DYE_DATA, DYE_IDS, HAT_DATA, HAT_IDS, type DyeId, type HatId } from '../data/wardrobe';
 import { HerbIcon } from './GameIcons';
 import { ArtifactThumb } from './ArtifactThumb';
 import { useI18n } from '../i18n';
@@ -33,11 +35,13 @@ interface StoreModalProps {
   onSellTea: (teaId: TeaId, count: number) => void;
   onBuyUpgrade: (upgradeId: UpgradeId) => void;
   onBuySeed: (herbId: HerbId) => void;
+  onBuyHat: (hatId: HatId) => void;
+  onBuyDye: (dyeId: DyeId) => void;
   onClose: () => void;
   initialTab?: StoreTab;
 }
 
-export type StoreTab = 'buy' | 'sell' | 'seeds' | 'upgrades';
+export type StoreTab = 'buy' | 'sell' | 'seeds' | 'upgrades' | 'clothes';
 
 /** Sell 5 at once (button, Shift + click or Shift + Enter). */
 const SELL_MANY = 5;
@@ -49,6 +53,8 @@ export function StoreModal({
   onSellTea,
   onBuyUpgrade,
   onBuySeed,
+  onBuyHat,
+  onBuyDye,
   onClose,
   initialTab = 'buy',
 }: StoreModalProps) {
@@ -108,6 +114,7 @@ export function StoreModal({
               ['sell', t.store.sellTab],
               ['seeds', t.store.seedsTab],
               ['upgrades', t.store.upgradesTab],
+              ['clothes', t.store.clothesTab],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -219,6 +226,42 @@ export function StoreModal({
                 </div>
               );
             })}
+          </div>
+        ) : tab === 'clothes' ? (
+          <div className="max-h-[58vh] space-y-2.5 overflow-y-auto px-4 sm:px-6 py-4">
+            <p className="text-xs text-[#cbb8a3]">{t.store.clothesNote}</p>
+            <h3 className="pt-1 text-xs font-semibold uppercase tracking-wide text-[#d6be9c]">{t.store.hatsHeading}</h3>
+            {HAT_IDS.filter((id) => HAT_DATA[id].price > 0).map((hatId) => {
+              const lock = hatLockedBy(progress, hatId);
+              return (
+                <ClothingRow
+                  key={hatId}
+                  testId={`hat-buy-${hatId}`}
+                  name={t.wardrobe.hats[hatId]}
+                  note={lock ? t.store.needsMilestone(t.milestone[lock].title) : null}
+                  price={HAT_DATA[hatId].price}
+                  owned={progress.ownedHats.includes(hatId)}
+                  locked={lock !== null}
+                  coins={progress.coins}
+                  onBuy={() => onBuyHat(hatId)}
+                />
+              );
+            })}
+            <h3 className="pt-2 text-xs font-semibold uppercase tracking-wide text-[#d6be9c]">{t.store.dyesHeading}</h3>
+            {DYE_IDS.filter((id) => DYE_DATA[id].price > 0).map((dyeId) => (
+              <ClothingRow
+                key={dyeId}
+                testId={`dye-buy-${dyeId}`}
+                swatch={DYE_DATA[dyeId].hex}
+                name={t.wardrobe.dyes[dyeId]}
+                note={null}
+                price={DYE_DATA[dyeId].price}
+                owned={progress.ownedDyes.includes(dyeId)}
+                locked={false}
+                coins={progress.coins}
+                onBuy={() => onBuyDye(dyeId)}
+              />
+            ))}
           </div>
         ) : tab === 'upgrades' ? (
           <div className="max-h-[58vh] space-y-2.5 overflow-y-auto px-4 sm:px-6 py-4">
@@ -405,6 +448,62 @@ function SellRow({
           {t.store.sellOne(price)}
         </button>
       </div>
+    </div>
+  );
+}
+
+/** A hat or dye in the Clothes tab. */
+function ClothingRow({
+  testId,
+  name,
+  note,
+  swatch,
+  price,
+  owned,
+  locked,
+  coins,
+  onBuy,
+}: {
+  testId: string;
+  name: string;
+  note: string | null;
+  swatch?: string;
+  price: number;
+  owned: boolean;
+  locked: boolean;
+  coins: number;
+  onBuy: () => void;
+}) {
+  const { t } = useI18n();
+  const canBuy = !owned && !locked && coins >= price;
+  return (
+    <div
+      className={`flex items-center justify-between gap-4 rounded-lg border border-[#8e6e53]/30 bg-[#1b1410] p-3 ${locked ? 'opacity-70' : ''}`}
+    >
+      <div className="flex min-w-0 items-center gap-2.5">
+        {swatch && (
+          <span className="inline-block h-5 w-5 shrink-0 rounded-full border border-[#fff2df]/30" style={{ backgroundColor: swatch }} />
+        )}
+        <div className="min-w-0">
+          <span className="text-sm font-semibold text-[#fff2df]">{name}</span>
+          {note && <p className="mt-0.5 text-[11px] text-[#e0b48a]">{note}</p>}
+        </div>
+      </div>
+      <button
+        type="button"
+        data-testid={testId}
+        disabled={!canBuy}
+        onClick={onBuy}
+        className={`shrink-0 rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap tabular-nums transition-colors ${
+          owned
+            ? 'cursor-default border border-[#8e6e53]/30 bg-[#241b15] text-[#9ec78d]'
+            : canBuy
+              ? 'bg-[#e6a845] text-[#1a110b] hover:bg-[#f2ba5e]'
+              : 'cursor-not-allowed bg-[#33271f] text-[#7a6857]'
+        }`}
+      >
+        {owned ? t.store.clothingOwned : t.common.buyFor(price)}
+      </button>
     </div>
   );
 }
