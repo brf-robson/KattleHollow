@@ -1,7 +1,10 @@
 import type { HerbId } from '../game/types';
 
-/** Where a herb grows: the starting clearing, or the grove across the creek. */
-export type WorldArea = 'clearing' | 'grove';
+/**
+ * Where a herb grows: the starting clearing, the grove across the creek, or
+ * the pond on the west bank (only once the pond upgrade is bought).
+ */
+export type WorldArea = 'clearing' | 'grove' | 'pond';
 
 /**
  * Where herbs grow. `id` must be unique; x/z are world coordinates
@@ -37,6 +40,10 @@ export const HERB_SPAWNS: readonly { id: string; herbId: HerbId; x: number; z: n
   { id: 'gin_1', herbId: 'ginger', x: -18.0, z: -1.9, area: 'grove' },
   { id: 'gin_2', herbId: 'ginger', x: -22.4, z: 1.6, area: 'grove' },
   { id: 'gin_3', herbId: 'ginger', x: -16.6, z: 3.4, area: 'grove' },
+  // Lotus floats near the edge of the pond (upgrade), within reach from the shore
+  { id: 'lot_1', herbId: 'lotus', x: -26.2, z: 15.4, area: 'pond' },
+  { id: 'lot_2', herbId: 'lotus', x: -22.0, z: 16.9, area: 'pond' },
+  { id: 'lot_3', herbId: 'lotus', x: -24.3, z: 18.2, area: 'pond' },
 ];
 
 /** Seconds before a picked herb grows back. */
@@ -53,10 +60,13 @@ export const VISITOR_SPOT = { x: -1.4, z: 5.8 } as const;
  * characters (Phase 2 widened the world for them). x/z are the centre.
  */
 export const BUILD_PLOTS: readonly { id: string; x: number; z: number; radius: number }[] = [
-  { id: 'east_meadow', x: 25, z: -4, radius: 6 },
-  { id: 'south_hill', x: 8, z: 28, radius: 6 },
-  { id: 'north_glade', x: -2, z: -27, radius: 6 },
-  { id: 'west_bank', x: -24, z: 16, radius: 5.5 },
+  { id: 'east_meadow', x: 25, z: -4, radius: 8 }, // barn and pen (1.1)
+  { id: 'south_hill', x: 8, z: 28, radius: 6 }, // apiary (1.1)
+  { id: 'north_glade', x: -2, z: -27, radius: 6 }, // greenhouse (1.2)
+  { id: 'west_bank', x: -24, z: 16, radius: 5.5 }, // pond (Phase 4.5)
+  // Kept free for later
+  { id: 'north_east', x: 32, z: -16, radius: 5 },
+  { id: 'south_west', x: -4, z: 37, radius: 5 },
 ];
 
 /** Small groups of trees dotted around the wider meadow (centre x/z). */

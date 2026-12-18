@@ -21,6 +21,12 @@ export const UPGRADE_DATA = {
   stall_market: { price: 400, requires: { milestone: 'bloom', upgrades: ['stall_awning'] } },
   /** Two more garden plots (8). */
   garden_eight: { price: 250, requires: { upgrades: ['garden_six', 'stall_market'] } },
+  /** Two new stone plinths in the meadow (decor spots yard_lane and yard_pasture). */
+  meadow_plinths: { price: 80, requires: { milestone: 'cabin' } },
+  /** A sideboard in the cabin with two decor spots on top. */
+  cabin_shelf: { price: 150, requires: { upgrades: ['stall_awning'] } },
+  /** A pond on the west bank: lotus grows there, and two decor spots on its shore. */
+  pond: { price: 350, requires: { upgrades: ['stall_market'] } },
 } as const satisfies Record<
   string,
   {
@@ -45,3 +51,6 @@ export const TEA_STORE_BONUS = 6;
 
 /** The daily order (store level 3) pays this times the usual price, once a day. */
 export const DAILY_ORDER_MULTIPLIER = 1.5;
+
+/** The pond on the west bank lot (centre and water radius). */
+export const POND = { x: -24, z: 16, radius: 3 } as const;

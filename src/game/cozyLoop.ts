@@ -17,9 +17,9 @@ import type {
 } from './types';
 import { HERB_DATA } from '../data/herbs';
 import { TEA_DATA } from '../data/teas';
-import { DECOR_DATA } from '../data/decor';
+import { DECOR_DATA, DECOR_STORE_REQUIRES } from '../data/decor';
 import { TASK_DATA, type TaskGoal } from '../data/tasks';
-import { SLOT_DATA, type SlotArea } from '../data/slots';
+import { SLOT_DATA, slotUpgrade, type SlotArea } from '../data/slots';
 import { VISITOR_BASE_REWARD, VISITOR_DATA, VISITOR_GIFT_AFTER } from '../data/visitors';
 import { MILESTONES } from '../data/milestones';
 import {
@@ -86,9 +86,18 @@ export function slotArea(slotId: PlacementSlotId): SlotArea {
   return SLOT_DATA[slotId].area;
 }
 
-/** Spots the player can reach now: grove spots wait for the grove to open. */
+/**
+ * Spots the player can use now: grove spots wait for the grove to open, and
+ * upgrade spots (Phase 4.5) for their upgrade.
+ */
 export function availableSlots(state: CozyProgressState): PlacementSlotId[] {
-  return SLOT_IDS.filter((id) => slotArea(id) !== 'grove' || isGroveOpen(state));
+  return SLOT_IDS.filter((id) => isSlotAvailable(state, id));
+}
+
+export function isSlotAvailable(state: CozyProgressState, slotId: PlacementSlotId): boolean {
+  if (slotArea(slotId) === 'grove' && !isGroveOpen(state)) return false;
+  const upgrade = slotUpgrade(slotId);
+  return upgrade === null || hasUpgrade(state, upgrade);
 }
 
 /** The grove across the creek opens with the first milestone. */
@@ -291,12 +300,25 @@ export function artifactColor(state: CozyProgressState, artifactId: ArtifactId):
   return item.variants[state.artifactVariants[artifactId] ?? 0] ?? item.variants[0];
 }
 
+/** The upgrade a store decor piece waits for, or null when it is on sale from the start. */
+export function artifactStoreRequirement(artifactId: ArtifactId): UpgradeId | null {
+  return DECOR_STORE_REQUIRES[artifactId] ?? null;
+}
+
+/** Sold at the store and, for Phase 4.5 pieces, the store upgrade is bought. */
+export function isArtifactForSale(state: CozyProgressState, artifactId: ArtifactId): boolean {
+  const item = ARTIFACT_ITEMS[artifactId];
+  if (!item || item.storePrice === null) return false;
+  const needs = artifactStoreRequirement(artifactId);
+  return needs === null || hasUpgrade(state, needs);
+}
+
 export function buyArtifact(
   state: CozyProgressState,
   artifactId: ArtifactId,
 ): { next: CozyProgressState; purchased: boolean } {
   const item = ARTIFACT_ITEMS[artifactId];
-  if (!item || item.storePrice === null) {
+  if (!item || item.storePrice === null || !isArtifactForSale(state, artifactId)) {
     return { next: state, purchased: false };
   }
   if (state.ownedArtifacts.includes(artifactId) || state.coins < item.storePrice) {
@@ -702,8 +724,12 @@ export function advanceWorld(state: CozyProgressState, minutes: number): CozyPro
   return { ...state, clock: advanceClock(state.clock, minutes), garden: gardenChanged ? garden : state.garden };
 }
 
-/** Seeds are sold for herbs the player has picked at least once. */
+/**
+ * Seeds are sold for herbs the player has picked at least once. Herbs that
+ * never grow wild (seedOnly, like calendula) come with the Market (store level 3).
+ */
 export function isSeedAvailable(state: CozyProgressState, herbId: HerbId): boolean {
+  if (HERB_DATA[herbId].seedOnly) return storeLevel(state) >= 3;
   return state.herbCountsById[herbId] > 0;
 }
 

@@ -21,7 +21,15 @@ import {
   teaStorePrice,
   UPGRADE_IDS,
   visitorReward,
+  availableSlots,
+  buyArtifact,
+  buySeed,
+  isArtifactForSale,
+  isSeedAvailable,
+  placeArtifact,
 } from './cozyLoop';
+import { upgradeColliders } from './worldMath';
+import { POND } from '../data/upgrades';
 import { GARDEN_GROW_MINUTES } from '../data/garden';
 import { TEA_SHELF_MAX, UPGRADE_DATA, WATERING_CAN_SPEED } from '../data/upgrades';
 import type { CozyProgressState, UpgradeId } from './types';
@@ -188,4 +196,49 @@ test('every upgrade has a positive price and requires only real upgrades', () =>
     const req = UPGRADE_DATA[id].requires as { upgrades?: readonly string[] };
     for (const u of req.upgrades ?? []) assert.ok(UPGRADE_IDS.includes(u as UpgradeId), `${id} requires unknown ${u}`);
   }
+});
+
+test('upgrade decor spots appear with their upgrade, pond spots also need the grove', () => {
+  const s = createInitialProgress();
+  const base = availableSlots(s);
+  assert.ok(!base.includes('yard_lane') && !base.includes('cabin_sideboard_left') && !base.includes('pond_reeds'));
+  const plinths = availableSlots(withUpgrades(s, 'meadow_plinths'));
+  assert.ok(plinths.includes('yard_lane') && plinths.includes('yard_pasture'));
+  assert.ok(availableSlots(withUpgrades(s, 'cabin_shelf')).includes('cabin_sideboard_right'));
+  assert.ok(!availableSlots(withUpgrades(s, 'pond')).includes('pond_reeds'), 'grove still closed');
+  const open = { ...withUpgrades(s, 'pond'), milestoneShown: true };
+  assert.ok(availableSlots(open).includes('pond_reeds') && availableSlots(open).includes('pond_willow'));
+});
+
+test('decor cannot be placed on a spot that is not there yet', () => {
+  const s = createInitialProgress();
+  assert.equal(placeArtifact(s, 'yard_lane', 'birch_stool'), s);
+  const after = placeArtifact(withUpgrades(s, 'meadow_plinths'), 'yard_lane', 'birch_stool');
+  assert.equal(after.placedArtifacts.yard_lane, 'birch_stool');
+});
+
+test('calendula seeds come with the Market; lotus seeds once picked', () => {
+  const s = rich(createInitialProgress());
+  assert.ok(!isSeedAvailable(s, 'calendula'));
+  assert.ok(!buySeed(s, 'calendula').purchased);
+  const market = withUpgrades(s, 'stall_awning', 'stall_market');
+  assert.ok(isSeedAvailable(market, 'calendula'));
+  assert.equal(buySeed(market, 'calendula').next.seeds.calendula, 1);
+  assert.ok(!isSeedAvailable(market, 'lotus'));
+  assert.ok(isSeedAvailable(gatherHerb(market, 'lotus'), 'lotus'));
+});
+
+test('new store decor waits for the awning', () => {
+  const s = rich(createInitialProgress());
+  assert.ok(!isArtifactForSale(s, 'tea_cart'));
+  assert.ok(!buyArtifact(s, 'tea_cart').purchased);
+  assert.ok(isArtifactForSale(s, 'stone_lantern'), 'older store decor is on sale from the start');
+  const awning = withUpgrades(s, 'stall_awning');
+  assert.ok(buyArtifact(awning, 'tea_cart').purchased);
+});
+
+test('the pond blocks the player only once it is dug', () => {
+  assert.ok(!upgradeColliders([]).some((c) => c.x === POND.x && c.z === POND.z));
+  const c = upgradeColliders(['pond']).find((k) => k.x === POND.x && k.z === POND.z);
+  assert.ok(c && c.radius < POND.radius);
 });

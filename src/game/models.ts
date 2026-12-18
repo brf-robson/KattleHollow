@@ -537,7 +537,11 @@ export function createHerbCluster(herbId: HerbId): THREE.Group {
                 ? 0xd9a35b
                 : herbId === 'jasmine'
                   ? 0xf6f1dc
-                  : 0xd96b52;
+                  : herbId === 'calendula'
+                    ? 0xf29a2e
+                    : herbId === 'lotus'
+                      ? 0xf3a6c4
+                      : 0xd96b52;
 
   const blossomMat = new THREE.MeshStandardMaterial({
     color: blossomColor,
@@ -564,6 +568,37 @@ export function createHerbCluster(herbId: HerbId): THREE.Group {
       blade.rotation.x = Math.sin(a) * 0.32;
       g.add(blade);
     }
+    return g;
+  }
+
+  if (herbId === 'lotus') {
+    // Floating lily pads with a cupped pink flower; the group sits on the water
+    const padMat = new THREE.MeshStandardMaterial({ color: 0x4f8a4a, roughness: 0.6, side: THREE.DoubleSide });
+    const pads: [number, number, number][] = [
+      [0, 0, 0.3],
+      [0.26, 0.14, 0.2],
+      [-0.22, 0.18, 0.18],
+    ];
+    for (const [x, z, r] of pads) {
+      const pad = new THREE.Mesh(new THREE.CircleGeometry(r, 14, 0.4, Math.PI * 2 - 0.5), padMat);
+      pad.rotation.x = -Math.PI / 2;
+      pad.position.set(x, 0.02, z);
+      g.add(pad);
+    }
+    for (let p = 0; p < 8; p++) {
+      const pa = (p / 8) * Math.PI * 2;
+      const petal = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 5), blossomMat);
+      petal.scale.set(0.55, 1, 0.35);
+      petal.position.set(Math.cos(pa) * 0.07, 0.11, Math.sin(pa) * 0.07);
+      petal.rotation.set(Math.sin(pa) * 0.5, -pa, -Math.cos(pa) * 0.5);
+      g.add(petal);
+    }
+    const heart = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.035, 0.04, 0.05, 8),
+      new THREE.MeshStandardMaterial({ color: 0xf6d26b, emissive: 0xf6d26b, emissiveIntensity: 0.3 }),
+    );
+    heart.position.y = 0.12;
+    g.add(heart);
     return g;
   }
 
@@ -654,6 +689,21 @@ export function createHerbCluster(herbId: HerbId): THREE.Group {
       );
       stamen.position.set(ox, h + 0.1, oz);
       g.add(stamen);
+    } else if (herbId === 'calendula') {
+      // A flat orange daisy: a ring of petals round a darker centre
+      for (let p = 0; p < 9; p++) {
+        const pa = (p / 9) * Math.PI * 2;
+        const petal = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.012, 0.03), blossomMat);
+        petal.position.set(ox + Math.cos(pa) * 0.055, h + 0.02, oz + Math.sin(pa) * 0.055);
+        petal.rotation.y = -pa;
+        g.add(petal);
+      }
+      const eye = new THREE.Mesh(
+        new THREE.SphereGeometry(0.03, 6, 5),
+        new THREE.MeshStandardMaterial({ color: 0x9a4a1c, roughness: 0.7 }),
+      );
+      eye.position.set(ox, h + 0.03, oz);
+      g.add(eye);
     } else if (herbId === 'mint') {
       const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09, 0), blossomMat);
       crown.position.set(ox, h + 0.02, oz);

@@ -1,5 +1,6 @@
 import type { BoxCollider, CircleCollider, UpgradeId } from './types';
-import { COPSE_TREES, GROVE } from '../data/world';
+import { BUILD_PLOTS, COPSE_TREES, GROVE } from '../data/world';
+import { POND } from '../data/upgrades';
 import { GARDEN_EXTENSIONS } from '../data/garden';
 
 /**
@@ -83,6 +84,33 @@ export const WORLD_CIRCLE_COLLIDERS: CircleCollider[] = [
  * prop placement, and player grounding so nothing floats or sinks.
  */
 export function groundHeightAt(x: number, z: number): number {
+  let h = rollingGroundHeightAt(x, z);
+  // Build lots are levelled to the height at their centre, blending out over
+  // LOT_BLEND metres, so buildings and the pond sit flat (Phase 4.5).
+  for (let i = 0; i < BUILD_PLOTS.length; i++) {
+    const p = BUILD_PLOTS[i];
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (d >= p.radius + LOT_BLEND) continue;
+    const mask = 1 - smoothstep(p.radius, p.radius + LOT_BLEND, d);
+    h += (lotCentreHeight(i) - h) * mask;
+  }
+  return h;
+}
+
+/** Metres over which a levelled build lot blends back into the hills. */
+export const LOT_BLEND = 2.5;
+
+const lotHeights: number[] = [];
+function lotCentreHeight(i: number): number {
+  if (lotHeights[i] === undefined) lotHeights[i] = rollingGroundHeightAt(BUILD_PLOTS[i].x, BUILD_PLOTS[i].z);
+  return lotHeights[i];
+}
+
+/** How far the pond's water sits above the levelled lot. */
+export const POND_WATER_LIFT = 0.06;
+
+/** The terrain before build lots are levelled. */
+function rollingGroundHeightAt(x: number, z: number): number {
   const distFromCenter = Math.hypot(x, z);
 
   // Keep the wide meadow around the cabin gently level (room to build later).
@@ -117,13 +145,14 @@ export function smoothstep(edge0: number, edge1: number, x: number): number {
 
 /**
  * Obstacles that appear with upgrades (Phase 4.5): the extra garden bed
- * stretches and the stall's tea shelf.
+ * stretches, the stall's tea shelf and the pond (the player stops at its edge).
  */
 export function upgradeColliders(upgrades: readonly UpgradeId[]): CircleCollider[] {
   const out: CircleCollider[] = [];
   const stretches = upgrades.includes('garden_eight') ? 2 : upgrades.includes('garden_six') ? 1 : 0;
   for (const [x, z] of GARDEN_EXTENSIONS.slice(0, stretches)) out.push({ x, z, radius: 0.6 });
   if (upgrades.includes('stall_awning')) out.push({ x: 7.82, z: -3.57, radius: 0.45 });
+  if (upgrades.includes('pond')) out.push({ x: POND.x, z: POND.z, radius: POND.radius - 0.6 });
   return out;
 }
 

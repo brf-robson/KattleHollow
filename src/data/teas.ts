@@ -52,6 +52,19 @@ export const TEA_DATA = {
     cupColor: '#E9DFB4',
     secret: false,
   },
+  // Phase 4.5: from the new herbs
+  sunny_calendula: {
+    ingredients: { calendula: 2, chamomile: 1 },
+    unlocksDecor: 'flower_wheelbarrow',
+    cupColor: '#F0A23A',
+    secret: false,
+  },
+  serene_lotus: {
+    ingredients: { lotus: 2, lavender: 1 },
+    unlocksDecor: 'lotus_lamp',
+    cupColor: '#F0B6CF',
+    secret: false,
+  },
   moonlit_bloom: {
     ingredients: { lavender: 1, hibiscus: 1, lemongrass: 1 },
     unlocksDecor: 'moon_lamp',

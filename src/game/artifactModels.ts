@@ -539,6 +539,86 @@ function createPhase2Artifact(
       g.add(box(0.46, 0.05, 0.38, new THREE.MeshStandardMaterial({ color: 0xcf7254, roughness: 0.95 }), 0, 0.46, 0.02));
       return g;
     }
+    // Phase 4.5
+    case 'flower_wheelbarrow': {
+      // A tilted barrow of the chosen colour, one wheel in front, full of calendula
+      const tub = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.72 });
+      const body = new THREE.Group();
+      body.add(box(0.62, 0.06, 0.44, tub, 0, 0.3, 0));
+      body.add(box(0.62, 0.22, 0.04, tub, 0, 0.4, 0.22), box(0.62, 0.22, 0.04, tub, 0, 0.4, -0.22));
+      body.add(box(0.04, 0.22, 0.44, tub, 0.31, 0.4, 0), box(0.04, 0.22, 0.44, tub, -0.31, 0.4, 0));
+      body.add(box(0.58, 0.08, 0.4, new THREE.MeshStandardMaterial({ color: 0x5a3b26, roughness: 1 }), 0, 0.48, 0));
+      body.rotation.z = 0.08;
+      g.add(body);
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 6, 14), darkWoodMat);
+      wheel.position.set(0.44, 0.15, 0);
+      wheel.castShadow = true;
+      g.add(wheel, box(0.3, 0.035, 0.035, woodMat, 0.32, 0.22, 0));
+      for (const z of [-0.16, 0.16]) {
+        g.add(box(0.5, 0.035, 0.035, woodMat, -0.5, 0.36, z), cyl(0.02, 0.02, 0.28, woodMat, -0.2, 0.14, z, 5));
+      }
+      for (const [x, z] of [[-0.18, -0.1], [0.05, 0.1], [0.18, -0.08], [-0.05, -0.02], [-0.2, 0.12]] as const) {
+        const flower = createHerbCluster('calendula');
+        flower.scale.setScalar(0.6);
+        flower.position.set(x, 0.5, z);
+        g.add(flower);
+      }
+      return g;
+    }
+    case 'lotus_lamp': {
+      // A round stone basin of water with a glowing lotus floating in it
+      g.add(cyl(0.3, 0.24, 0.26, stoneMat, 0, 0.13, 0, 14));
+      g.add(cyl(0.26, 0.26, 0.02, new THREE.MeshStandardMaterial({ color: 0x3e6f7c, roughness: 0.2 }), 0, 0.26, 0, 14));
+      const petals = glowMat(accent, 0.9);
+      for (let p = 0; p < 8; p++) {
+        const pa = (p / 8) * Math.PI * 2;
+        const petal = ball(0.09, petals, Math.cos(pa) * 0.08, 0.36, Math.sin(pa) * 0.08, 7);
+        petal.scale.set(0.55, 1, 0.35);
+        petal.rotation.set(Math.sin(pa) * 0.5, -pa, -Math.cos(pa) * 0.5);
+        g.add(petal);
+      }
+      g.add(ball(0.05, glowMat(new THREE.Color(0xffe08a), 1.2), 0, 0.37, 0));
+      g.add(...halo(textures, accent, 0.4, 0.9));
+      return g;
+    }
+    case 'bird_house': {
+      g.add(cyl(0.035, 0.05, 1.0, darkWoodMat, 0, 0.5, 0, 7));
+      g.add(box(0.3, 0.3, 0.28, new THREE.MeshStandardMaterial({ color: accent, roughness: 0.75 }), 0, 1.13, 0));
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.2, 4), woodMat);
+      roof.position.y = 1.38;
+      roof.rotation.y = Math.PI / 4;
+      roof.castShadow = true;
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.05, 10), new THREE.MeshStandardMaterial({ color: 0x1d140d }));
+      hole.position.set(0, 1.16, 0.141);
+      g.add(roof, hole, box(0.02, 0.02, 0.1, darkWoodMat, 0, 1.07, 0.18));
+      return g;
+    }
+    case 'tea_cart': {
+      const paint = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.7 });
+      g.add(box(0.7, 0.04, 0.4, paint, 0, 0.5, 0), box(0.7, 0.04, 0.4, paint, 0, 0.2, 0));
+      for (const x of [-0.33, 0.33]) for (const z of [-0.18, 0.18]) g.add(cyl(0.018, 0.018, 0.55, darkWoodMat, x, 0.36, z, 5));
+      for (const x of [-0.3, 0.3]) {
+        const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.022, 6, 12), darkWoodMat);
+        wheel.position.set(x, 0.09, 0.21);
+        g.add(wheel);
+      }
+      g.add(cyl(0.012, 0.012, 0.44, darkWoodMat, -0.38, 0.62, 0, 5));
+      const copper = new THREE.MeshStandardMaterial({ color: 0xc8743f, metalness: 0.6, roughness: 0.35 });
+      g.add(ball(0.1, copper, -0.12, 0.6, 0), cyl(0.015, 0.02, 0.12, copper, -0.01, 0.63, 0, 5));
+      const cup = new THREE.MeshStandardMaterial({ color: 0xf2ede4, roughness: 0.4 });
+      g.add(cyl(0.04, 0.03, 0.06, cup, 0.12, 0.55, -0.06, 8), cyl(0.04, 0.03, 0.06, cup, 0.22, 0.55, 0.07, 8));
+      return g;
+    }
+    case 'garden_bench': {
+      const paint = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.75 });
+      for (let i = 0; i < 3; i++) g.add(box(1.1, 0.04, 0.1, paint, 0, 0.42, -0.12 + i * 0.12));
+      for (let i = 0; i < 2; i++) g.add(box(1.1, 0.08, 0.03, paint, 0, 0.62 + i * 0.14, -0.2));
+      for (const x of [-0.48, 0.48]) {
+        g.add(box(0.05, 0.42, 0.05, darkWoodMat, x, 0.21, 0.14), box(0.05, 0.82, 0.05, darkWoodMat, x, 0.41, -0.2));
+        g.add(box(0.05, 0.04, 0.38, darkWoodMat, x, 0.56, -0.02));
+      }
+      return g;
+    }
     default:
       return g;
   }

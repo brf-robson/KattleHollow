@@ -61,6 +61,18 @@ export const ptBR: Dictionary = {
       note: 'Flores brancas como estrelas que só abrem depois do pôr do sol.',
       where: 'a leste da cabana, no prado oeste e nas pedras do leste, depois do pôr do sol',
     },
+    calendula: {
+      name: 'Calêndula',
+      short: 'Calêndula',
+      note: 'Pétalas laranja bem vivas que só nascem de sementes do Mercadinho.',
+      where: 'só no canteiro: sementes no Mercadinho',
+    },
+    lotus: {
+      name: 'Flor-de-lótus',
+      short: 'Lótus',
+      note: 'Uma flor cor-de-rosa que boia no laguinho.',
+      where: 'no laguinho da margem oeste (uma melhoria)',
+    },
   },
 
   teas: {
@@ -99,6 +111,14 @@ export const ptBR: Dictionary = {
     midnight_jasmine: {
       name: 'Jasmim da Meia-Noite',
       description: 'Jasmim que floresce à noite, suavizado com camomila do sol.',
+    },
+    sunny_calendula: {
+      name: 'Calêndula Ensolarada',
+      description: 'Calêndula do canteiro com camomila: uma xícara de fim de tarde.',
+    },
+    serene_lotus: {
+      name: 'Lótus Sereno',
+      description: 'Lótus do laguinho com um toque de lavanda, calmo como água parada.',
     },
   },
 
@@ -196,6 +216,26 @@ export const ptBR: Dictionary = {
       name: 'Lanterna Estrela',
       description: 'Uma estrelinha de vidro num poste. Brilha mais depois que escurece.',
     },
+    flower_wheelbarrow: {
+      name: 'Carrinho de Flores',
+      description: 'Um carrinho de mão antigo transbordando de calêndulas.',
+    },
+    lotus_lamp: {
+      name: 'Luminária de Lótus',
+      description: 'Uma lótus que brilha e se abre um pouco mais à noite.',
+    },
+    bird_house: {
+      name: 'Casinha de Passarinho',
+      description: 'Uma casinha num poste para os passarinhos do vale.',
+    },
+    tea_cart: {
+      name: 'Carrinho de Chá',
+      description: 'Um carrinho com rodinhas, chaleira e xícaras.',
+    },
+    garden_bench: {
+      name: 'Banco de Jardim',
+      description: 'Um banco de madeira para dois, perfeito para ver o pôr do sol.',
+    },
   },
 
   slots: {
@@ -213,6 +253,12 @@ export const ptBR: Dictionary = {
     cabin_rug: 'Tapete da cabana',
     grove_shrine: 'Círculo de pedras do bosque',
     grove_pond: 'Beira do lago do bosque',
+    yard_lane: 'Pedestal da trilha do campo',
+    yard_pasture: 'Pedestal do pasto',
+    cabin_sideboard_left: 'Aparador (esquerda)',
+    cabin_sideboard_right: 'Aparador (direita)',
+    pond_reeds: 'Juncos do laguinho',
+    pond_willow: 'Margem do salgueiro',
   },
 
   visitors: {
@@ -469,6 +515,7 @@ export const ptBR: Dictionary = {
     sellOne: (price: number) => `Vender 1 · +${price}`,
     seedsTab: 'Sementes',
     seedNote: 'Sementes das ervas que você já colheu. Plante no canteiro ao lado da fogueira: elas crescem em qualquer estação.',
+    seedNeedsMarket: 'Estas sementes chegam com o Mercadinho (melhoria da loja).',
     seedLocked: 'Colha esta erva na natureza uma vez para liberar as sementes.',
     seedOwned: (n: number) => `Na bolsa: ${n}`,
     upgradesTab: 'Melhorias',
@@ -715,6 +762,18 @@ export const ptBR: Dictionary = {
     watering_can: {
       name: 'Regador de cobre',
       description: 'As plantas do canteiro crescem 25% mais rápido, com chuva ou sol.',
+    },
+    meadow_plinths: {
+      name: 'Pedestais do campo',
+      description: 'Dois pedestais de pedra novos no campo para enfeites.',
+    },
+    cabin_shelf: {
+      name: 'Aparador da cabana',
+      description: 'Um aparador dentro da cabana com lugar para dois enfeites em cima.',
+    },
+    pond: {
+      name: 'Laguinho',
+      description: 'Cave um laguinho na margem oeste. Nele nasce a flor-de-lótus, e a beira tem dois lugares para enfeites.',
     },
     stall_market: {
       name: 'Mercadinho',

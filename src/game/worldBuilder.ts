@@ -13,10 +13,11 @@ import {
   createTradingStallGroup,
   createWishingWellGroup,
 } from './models';
-import { BRIDGE_Z, creekCenterX, groundHeightAt, westBankX } from './worldMath';
+import { BRIDGE_Z, POND_WATER_LIFT, creekCenterX, groundHeightAt, westBankX } from './worldMath';
 import { batchStaticMeshes } from './staticBatch';
 import { BUILD_PLOTS, COPSE_TREES, GROVE, HERB_SPAWNS, type WorldArea } from '../data/world';
-import { SLOT_DATA } from '../data/slots';
+import { SLOT_DATA, slotUpgrade } from '../data/slots';
+import { POND } from '../data/upgrades';
 import { GARDEN_EXTENSIONS } from '../data/garden';
 import { buildCabinInterior, type InteriorHandles } from './interior';
 import { addSeasonTint, createSeasonTint, type SeasonTint } from './seasonMaterials';
@@ -80,6 +81,10 @@ export interface WorldHandles {
   /** The stall's level 2 and level 3 parts, shown once bought. */
   stallLevel2: THREE.Group;
   stallLevel3: THREE.Group;
+  /** Plinths of decor spots that come with an upgrade (yard and pond); hidden until bought. */
+  upgradeSlotPlinths: Partial<Record<PlacementSlotId, THREE.Mesh>>;
+  /** The pond on the west bank (upgrade pond); hidden until bought. */
+  pond: THREE.Group;
   setSkyRadius: (radius: number) => void;
   grass: THREE.InstancedMesh;
   totalGrassCount: number;
@@ -793,7 +798,8 @@ export function buildCozyWorld(
   disposableMats.push(ringMat);
 
   const herbNodes: HerbNode[] = HERB_SPAWNS.map((spawn, i) => {
-    const gy = groundHeightAt(spawn.x, spawn.z);
+    // Lotus floats on the pond's water, the rest grows on the ground
+    const gy = groundHeightAt(spawn.x, spawn.z) + (spawn.area === 'pond' ? POND_WATER_LIFT : 0);
     const mesh = createHerbCluster(spawn.herbId);
     mesh.position.set(spawn.x, gy, spawn.z);
     scene.add(mesh);
@@ -824,6 +830,7 @@ export function buildCozyWorld(
   scene.add(interior.group);
 
   const placementSlotPositions = {} as Record<PlacementSlotId, THREE.Vector3>;
+  const upgradeSlotPlinths: Partial<Record<PlacementSlotId, THREE.Mesh>> = {};
   for (const slotId of Object.keys(SLOT_DATA) as PlacementSlotId[]) {
     const d = SLOT_DATA[slotId] as { area: string; x?: number; z?: number };
     if (d.area === 'porch') {
@@ -840,8 +847,64 @@ export function buildCozyWorld(
       plinth.receiveShadow = true;
       plinth.castShadow = true;
       scene.add(plinth);
+      if (slotUpgrade(slotId)) {
+        // Shown once its upgrade is bought, so it stays out of the static batch
+        plinth.visible = false;
+        upgradeSlotPlinths[slotId] = plinth;
+      }
     }
   }
+
+  // The pond on the west bank lot (upgrade pond): water, a ring of stones and reeds
+  const westPond = new THREE.Group();
+  westPond.visible = false;
+  {
+    const py = groundHeightAt(POND.x, POND.z);
+    westPond.position.set(POND.x, py, POND.z);
+    const waterGeo = new THREE.CircleGeometry(POND.radius, 36);
+    waterGeo.rotateX(-Math.PI / 2);
+    disposableGeos.push(waterGeo);
+    const water = new THREE.Mesh(waterGeo, pondMat);
+    water.position.y = POND_WATER_LIFT;
+    water.receiveShadow = true;
+    westPond.add(water);
+    const rimGeo = new THREE.DodecahedronGeometry(0.32, 0);
+    disposableGeos.push(rimGeo);
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 22) * Math.PI * 2;
+      const rr = POND.radius + 0.08 + (i % 3) * 0.06;
+      const stone = new THREE.Mesh(rimGeo, i % 4 === 0 ? mossyStoneMat : stoneMat);
+      stone.position.set(Math.cos(a) * rr, 0.04, Math.sin(a) * rr);
+      stone.scale.set(1 + (i % 2) * 0.3, 0.45, 0.8);
+      stone.rotation.y = a;
+      stone.receiveShadow = true;
+      westPond.add(stone);
+    }
+    const reedMat = new THREE.MeshStandardMaterial({ color: 0x6f8f4a, roughness: 0.85 });
+    const cattailMat = new THREE.MeshStandardMaterial({ color: 0x6b4428, roughness: 0.9 });
+    disposableMats.push(reedMat, cattailMat);
+    const reedGeo = new THREE.CylinderGeometry(0.015, 0.025, 1, 4);
+    const cattailGeo = new THREE.CapsuleGeometry(0.035, 0.14, 2, 6);
+    disposableGeos.push(reedGeo, cattailGeo);
+    for (const [ang, count] of [[2.2, 7], [4.0, 5], [5.6, 6]] as const) {
+      for (let k = 0; k < count; k++) {
+        const a = ang + (k - count / 2) * 0.07;
+        const rr = POND.radius - 0.25 + (k % 2) * 0.2;
+        const h = 0.8 + (k % 3) * 0.25;
+        const reed = new THREE.Mesh(reedGeo, reedMat);
+        reed.scale.y = h;
+        reed.position.set(Math.cos(a) * rr, h / 2, Math.sin(a) * rr);
+        reed.rotation.z = ((k % 3) - 1) * 0.08;
+        westPond.add(reed);
+        if (k % 2 === 0) {
+          const tail = new THREE.Mesh(cattailGeo, cattailMat);
+          tail.position.set(reed.position.x, h - 0.05, reed.position.z);
+          westPond.add(tail);
+        }
+      }
+    }
+  }
+  scene.add(westPond);
 
   // 8. The grove across the creek: a ring of standing stones, a pond and glowing mushrooms
   const grovePondGeo = new THREE.CircleGeometry(1.5, 24);
@@ -917,6 +980,9 @@ export function buildCozyWorld(
     const pos = placementSlotPositions[slotId];
     const slotGroup = new THREE.Group();
     slotGroup.position.copy(pos);
+    const look = SLOT_DATA[slotId] as { turn?: number; scale?: number };
+    slotGroup.rotation.y = (look.turn ?? 0) * Math.PI * 2;
+    slotGroup.scale.setScalar(look.scale ?? 1);
     scene.add(slotGroup);
     placementSlots[slotId] = slotGroup;
 
@@ -990,6 +1056,8 @@ export function buildCozyWorld(
     gardenExtensions,
     stallLevel2: tradingStall.level2,
     stallLevel3: tradingStall.level3,
+    upgradeSlotPlinths,
+    pond: westPond,
     setSkyRadius: (radius: number) => skyDome.scale.setScalar(radius),
     grass: grassInst,
     totalGrassCount,

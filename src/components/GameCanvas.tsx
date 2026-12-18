@@ -35,6 +35,9 @@ import {
   isGroveOpen,
   readyPlotCount,
   slotArea,
+  isSlotAvailable,
+  hasUpgrade,
+  SLOT_IDS,
   storeLevel,
 } from '../game/cozyLoop';
 import { createLightingFrame, sampleLighting, applyWeather, SEASON_LOOKS } from '../game/skyCycle';
@@ -42,6 +45,7 @@ import { createPrecipitation, type PrecipKind } from '../game/precipitation';
 import { firefliesOut, isHerbSpawnActive, seasonOfDay, weatherAt } from '../game/worldTime';
 import { createHerbCluster } from '../game/models';
 import { HERB_RESPAWN_SECONDS, VISITOR_SPOT } from '../data/world';
+import { slotUpgrade } from '../data/slots';
 import {
   INTERIOR,
   INTERIOR_CAMERA,
@@ -121,6 +125,8 @@ interface GameCanvasProps {
   photoCaptureSignal: number;
 }
 
+/** Decor spots that come with an upgrade: their plinth and marker show once it is bought. */
+const UPGRADE_SLOT_IDS = SLOT_IDS.filter((id) => slotUpgrade(id) !== null);
 const PLAY_DIST: [number, number] = [4.2, 11.5];
 const PLAY_PITCH: [number, number] = [0.14, 1.05];
 const PHOTO_DIST: [number, number] = [1.6, 22];
@@ -1051,6 +1057,14 @@ export function GameCanvas({
       const level = storeLevel(progressRef.current);
       world.stallLevel2.visible = level >= 2;
       world.stallLevel3.visible = level >= 3;
+      world.pond.visible = hasUpgrade(progressRef.current, 'pond');
+      world.interior.sideboard.visible = hasUpgrade(progressRef.current, 'cabin_shelf');
+      for (const slotId of UPGRADE_SLOT_IDS) {
+        const open = isSlotAvailable(progressRef.current, slotId);
+        const plinth = world.upgradeSlotPlinths[slotId];
+        if (plinth) plinth.visible = open;
+        world.placementMarkers[slotId].visible = open && !progressRef.current.placedArtifacts[slotId];
+      }
       if (visitorGroup) {
         const bob = visitorGroup.getObjectByName('bob');
         if (bob) bob.position.y = Math.abs(Math.sin(elapsedSec * 2.6)) * 0.06;
@@ -1065,7 +1079,9 @@ export function GameCanvas({
       for (let i = 0; i < world.herbNodes.length; i++) {
         const node = world.herbNodes[i];
         const active =
-          (node.area !== 'grove' || groveOpen) && isHerbSpawnActive(node.herbId, node.indexOfHerb, clockNow);
+          (node.area !== 'grove' || groveOpen) &&
+          (node.area !== 'pond' || hasUpgrade(progressRef.current, 'pond')) &&
+          isHerbSpawnActive(node.herbId, node.indexOfHerb, clockNow);
         node.active = active;
         if (node.collected) {
           node.respawnTimer -= dt;
@@ -1198,7 +1214,12 @@ export function GameCanvas({
 
         let resolved: { x: number; z: number };
         if (insideCabin) {
-          const local = resolveInteriorCollision(nextX - INTERIOR.x, nextZ - INTERIOR.z, 0.42);
+          const local = resolveInteriorCollision(
+            nextX - INTERIOR.x,
+            nextZ - INTERIOR.z,
+            0.42,
+            hasUpgrade(progressRef.current, 'cabin_shelf'),
+          );
           resolved = { x: local.x + INTERIOR.x, z: local.z + INTERIOR.z };
         } else {
           const pushed = resolvePlayerCollision(nextX, nextZ, 0.42, [CABIN_BOX], worldColliders());
@@ -1359,7 +1380,7 @@ export function GameCanvas({
           { id: 'cabin_exit', kind: 'cabin_door', action: 'leave_cabin' },
         );
         (Object.keys(world.placementSlotPositions) as PlacementSlotId[]).forEach((slotId) => {
-          if (slotArea(slotId) !== 'cabin') return;
+          if (slotArea(slotId) !== 'cabin' || !isSlotAvailable(progressRef.current, slotId)) return;
           const sp = world.placementSlotPositions[slotId];
           consider(Math.hypot(player.x - sp.x, player.z - sp.z), 1.3, {
             id: slotId,
@@ -1424,7 +1445,7 @@ export function GameCanvas({
         // 4. Decor spots outdoors (grove spots once the grove is open)
         (Object.keys(world.placementSlotPositions) as PlacementSlotId[]).forEach((slotId) => {
           const area = slotArea(slotId);
-          if (area === 'cabin' || (area === 'grove' && !groveOpenNow)) return;
+          if (area === 'cabin' || !isSlotAvailable(progressRef.current, slotId)) return;
           const sp = world.placementSlotPositions[slotId];
           const dSlot = Math.hypot(player.x - sp.x, player.z - sp.z);
           if (dSlot < 1.85 && dSlot < bestDist) {

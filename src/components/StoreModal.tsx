@@ -11,6 +11,8 @@ import {
   hasUpgrade,
   isDailyOrderOpen,
   isSeedAvailable,
+  isArtifactForSale,
+  artifactStoreRequirement,
   missingForUpgrade,
   seedPrice,
   shelfCount,
@@ -18,6 +20,7 @@ import {
   teaStorePrice,
 } from '../game/cozyLoop';
 import { TEA_SHELF_MAX, UPGRADE_DATA } from '../data/upgrades';
+import { HERB_DATA } from '../data/herbs';
 import { HerbIcon } from './GameIcons';
 import { useI18n } from '../i18n';
 import { useModalFocus } from '../hooks/useModalFocus';
@@ -128,6 +131,8 @@ export function StoreModal({
               const price = item.storePrice ?? 0;
               const owned = progress.ownedArtifacts.includes(artifactId);
               const affordable = progress.coins >= price;
+              const forSale = isArtifactForSale(progress, artifactId);
+              const needs = artifactStoreRequirement(artifactId);
 
               return (
                 <div
@@ -142,16 +147,19 @@ export function StoreModal({
                       )}
                     </div>
                     <p className="mt-0.5 text-xs text-[#bfa993]">{t.artifacts[artifactId].description}</p>
+                    {!forSale && !owned && needs && (
+                      <p className="mt-1 text-[11px] text-[#e0b98c]">{t.store.needsUpgrades(t.upgrades[needs].name)}</p>
+                    )}
                   </div>
 
                   <button
                     type="button"
-                    disabled={owned || !affordable}
+                    disabled={owned || !affordable || !forSale}
                     onClick={() => onBuyArtifact(artifactId)}
                     className={`shrink-0 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap tabular-nums ${
                       owned
                         ? 'cursor-default border border-[#8e6e53]/30 bg-[#241b15] text-[#9ec78d]'
-                        : affordable
+                        : affordable && forSale
                           ? 'bg-[#e6a845] text-[#1a110b] hover:bg-[#f2ba5e]'
                           : 'cursor-not-allowed bg-[#33271f] text-[#7a6857]'
                     }`}
@@ -182,7 +190,11 @@ export function StoreModal({
                         {available ? t.herbs[herbId].name : t.album.unknown}
                       </span>
                       <p className="text-xs text-[#bfa993]">
-                        {available ? t.store.seedOwned(progress.seeds[herbId]) : t.store.seedLocked}
+                        {available
+                          ? t.store.seedOwned(progress.seeds[herbId])
+                          : HERB_DATA[herbId].seedOnly
+                            ? t.store.seedNeedsMarket
+                            : t.store.seedLocked}
                       </p>
                     </div>
                   </div>

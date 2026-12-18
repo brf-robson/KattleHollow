@@ -63,6 +63,18 @@ export const en = {
       note: 'Starry white blossoms that only open after dusk.',
       where: 'east of the cabin, in the west meadow and by the east boulders, after dusk',
     },
+    calendula: {
+      name: 'Calendula',
+      short: 'Calendula',
+      note: 'Bright orange petals that only grow from Market seeds.',
+      where: 'only in the garden: seeds at the Little Market',
+    },
+    lotus: {
+      name: 'Lotus Flower',
+      short: 'Lotus',
+      note: 'A pink water flower that floats on the pond.',
+      where: 'on the pond by the west bank (an upgrade)',
+    },
   },
 
   teas: {
@@ -101,6 +113,14 @@ export const en = {
     midnight_jasmine: {
       name: 'Midnight Jasmine',
       description: 'Night-blooming jasmine softened with sunny chamomile.',
+    },
+    sunny_calendula: {
+      name: 'Sunny Calendula',
+      description: 'Garden calendula and chamomile: a cup of late sunshine.',
+    },
+    serene_lotus: {
+      name: 'Serene Lotus',
+      description: 'Pond lotus with a touch of lavender, calm as still water.',
     },
   },
 
@@ -198,6 +218,26 @@ export const en = {
       name: 'Star Lantern',
       description: 'A little glass star on a post. It glows brighter after dark.',
     },
+    flower_wheelbarrow: {
+      name: 'Flower Wheelbarrow',
+      description: 'An old wheelbarrow brimming with calendula.',
+    },
+    lotus_lamp: {
+      name: 'Lotus Lamp',
+      description: 'A glowing lotus that opens a little wider at night.',
+    },
+    bird_house: {
+      name: 'Bird House',
+      description: 'A tiny house on a pole for the valley birds.',
+    },
+    tea_cart: {
+      name: 'Tea Cart',
+      description: 'A little wheeled cart with a kettle and cups.',
+    },
+    garden_bench: {
+      name: 'Garden Bench',
+      description: 'A wooden bench for two, just right for watching the sunset.',
+    },
   },
 
   slots: {
@@ -215,6 +255,12 @@ export const en = {
     cabin_rug: 'Cabin Rug',
     grove_shrine: 'Grove Stone Circle',
     grove_pond: 'Grove Pond Bank',
+    yard_lane: 'Meadow Lane Plinth',
+    yard_pasture: 'Pasture Plinth',
+    cabin_sideboard_left: 'Sideboard (left)',
+    cabin_sideboard_right: 'Sideboard (right)',
+    pond_reeds: 'Pond Reeds',
+    pond_willow: 'Pond Willow Bank',
   },
 
   visitors: {
@@ -471,6 +517,7 @@ export const en = {
     sellOne: (price: number) => `Sell 1 · +${price}`,
     seedsTab: 'Seeds',
     seedNote: 'Seeds of herbs you have picked. Plant them in the garden bed next to the campfire: they grow in any season.',
+    seedNeedsMarket: 'These seeds come with the Little Market (store upgrade).',
     seedLocked: 'Pick this herb in the wild once to unlock its seeds.',
     seedOwned: (n: number) => `In satchel: ${n}`,
     upgradesTab: 'Upgrades',
@@ -726,6 +773,18 @@ export const en = {
     garden_eight: {
       name: 'Second Garden Row',
       description: 'Two more plots (8 in all).',
+    },
+    meadow_plinths: {
+      name: 'Meadow Plinths',
+      description: 'Two new stone plinths in the meadow for decor.',
+    },
+    cabin_shelf: {
+      name: 'Cabin Sideboard',
+      description: 'A sideboard inside the cabin with room for two pieces on top.',
+    },
+    pond: {
+      name: 'Little Pond',
+      description: 'Dig a pond on the west bank. Lotus flowers grow on it, and its shore has two decor spots.',
     },
   },
 };
