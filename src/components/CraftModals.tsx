@@ -26,6 +26,7 @@ import {
 } from '../game/cozyLoop';
 import { EXPERIMENT_HERB_COUNT } from '../data/teas';
 import { VISITOR_DATA, VISITOR_GIFT_AFTER } from '../data/visitors';
+import { ArtifactThumb } from './ArtifactThumb';
 import { HerbIcon } from './GameIcons';
 import { useI18n } from '../i18n';
 import { useModalFocus } from '../hooks/useModalFocus';
@@ -372,12 +373,13 @@ export function ArtifactPlacementModal({
                     : 'border-[#8e6e53]/30 bg-[#1b1410]'
                 }`}
               >
-                <div className="min-w-0">
+                <ArtifactThumb
+                  artifactId={artifactId}
+                  color={artifactColor(progress, artifactId)}
+                  locked={!owned}
+                />
+                <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span
-                      className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: artifactColor(progress, artifactId) }}
-                    />
                     <span className="text-sm font-semibold text-[#fff2df]">{t.artifacts[artifactId].name}</span>
                     {active && (
                       <span className="text-[11px] font-medium text-[#f4c95d]">· {t.placement.placedHere}</span>

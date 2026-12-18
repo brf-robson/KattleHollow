@@ -22,6 +22,7 @@ import {
 import { TEA_SHELF_MAX, UPGRADE_DATA } from '../data/upgrades';
 import { HERB_DATA } from '../data/herbs';
 import { HerbIcon } from './GameIcons';
+import { ArtifactThumb } from './ArtifactThumb';
 import { useI18n } from '../i18n';
 import { useModalFocus } from '../hooks/useModalFocus';
 
@@ -139,7 +140,12 @@ export function StoreModal({
                   key={artifactId}
                   className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-lg border border-[#8e6e53]/30 bg-[#1b1410] p-3.5"
                 >
-                  <div className="min-w-[12rem] flex-1">
+                  <ArtifactThumb
+                    artifactId={artifactId}
+                    color={item.variants[progress.artifactVariants[artifactId] ?? 0]}
+                    locked={!forSale && !owned}
+                  />
+                  <div className="min-w-[10rem] flex-1">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-semibold text-[#fff2df]">{t.artifacts[artifactId].name}</span>
                       {owned && (
