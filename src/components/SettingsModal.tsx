@@ -1,3 +1,4 @@
+import { MENU_CONTROLS, PLAY_CONTROLS } from '../data/controls';
 import { useEffect, useRef, useState } from 'react';
 import { Download, Gamepad2, MonitorDown, Upload } from 'lucide-react';
 import type {
@@ -59,7 +60,7 @@ export function SettingsModal({
   const installed = isStandalone();
   const showInstall = installed || canInstall || isIos();
   const dialogRef = useModalFocus();
-  const [tab, setTab] = useState<'graphics' | 'controls' | 'guide'>('graphics');
+  const [tab, setTab] = useState<'graphics' | 'controls' | 'keys' | 'guide'>('graphics');
 
   const updatePref = <K extends keyof PlayerPreferences>(key: K, value: PlayerPreferences[K]) => {
     onChangePreferences({ ...preferences, [key]: value });
@@ -119,6 +120,19 @@ export function SettingsModal({
               }`}
             >
               {t.settings.audioTab}
+            </button>
+            <button
+              type="button"
+              aria-pressed={tab === 'keys'}
+              data-testid="settings-tab-keys"
+              onClick={() => setTab('keys')}
+              className={`flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors sm:flex-none sm:whitespace-nowrap sm:px-3 ${
+                tab === 'keys'
+                  ? 'bg-[#c97448] text-[#1a110b]'
+                  : 'text-[#d4c2ae] hover:text-[#fff5e6]'
+              }`}
+            >
+              {t.settings.keysTab}
             </button>
             <button
               type="button"
@@ -528,6 +542,8 @@ export function SettingsModal({
                 onChange={(v) => updatePref('showFps', v)}
               />
             </div>
+          ) : tab === 'keys' ? (
+            <ControlsTable />
           ) : (
             <div className="space-y-4">
               <div>
@@ -694,6 +710,45 @@ function SwitchRow({ label, hint, checked, onLabel, offLabel, onChange }: Switch
       >
         {checked ? onLabel : offLabel}
       </button>
+    </div>
+  );
+}
+
+/** Read-only list of every key and controller button (Phase 4.5). */
+function ControlsTable() {
+  const { t } = useI18n();
+  const cell = 'py-1.5 pr-3 align-top';
+  const words = t.settings.keyWords;
+  const keyCap = (raw: string) => {
+    const k = raw.replace(/\b(Mouse|Wheel|Space)\b/g, (w) => words[w as keyof typeof words]);
+    return k ? <span className="rounded border border-[#8e6e53]/40 bg-[#1b1410] px-1.5 py-0.5 font-mono text-[11px] text-[#ffe6be]">{k}</span> : <span className="text-[#7a6857]">—</span>;
+  };
+  const table = (rows: readonly { action: string; keys: string; pad: string }[]) => (
+    <table className="w-full text-left text-xs text-[#e8d9c6]">
+      <thead>
+        <tr className="text-[11px] uppercase tracking-wide text-[#bfa993]">
+          <th className={cell}>{t.settings.keysAction}</th>
+          <th className={cell}>{t.settings.keysKeyboard}</th>
+          <th className={cell}>{t.settings.keysPad}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.action} className="border-t border-[#8e6e53]/20">
+            <td className={cell}>{t.settings.keys[row.action as keyof typeof t.settings.keys]}</td>
+            <td className={cell}>{keyCap(row.keys)}</td>
+            <td className={cell}>{keyCap(row.pad)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+  return (
+    <div className="space-y-4" data-testid="controls-table">
+      <p className="text-xs text-[#cbb8a3]">{t.settings.keysIntro}</p>
+      {table(PLAY_CONTROLS)}
+      <h3 className="text-sm font-semibold text-[#fff2df]">{t.settings.keysInMenu}</h3>
+      {table(MENU_CONTROLS)}
     </div>
   );
 }

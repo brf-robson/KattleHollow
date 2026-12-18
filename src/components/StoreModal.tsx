@@ -358,6 +358,7 @@ function SellRow({
   return (
     <div
       data-testid={testId}
+      data-pad-row
       className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-lg border bg-[#1b1410] p-3.5 ${
         orderBadge ? 'border-[#e6a845]/60' : 'border-[#8e6e53]/30'
       }`}
@@ -380,6 +381,7 @@ function SellRow({
           <button
             type="button"
             data-testid={`${testId}-five`}
+            data-pad-y
             onClick={() => onSell(SELL_MANY)}
             className={`rounded-lg border border-[#e6a845]/45 px-3 py-2 text-xs font-semibold text-[#f4c95d] hover:bg-[#32251d]`}
           >

@@ -8,7 +8,7 @@ import type {
   TeaId,
   VisitorId,
 } from '../game/types';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ARTIFACT_ITEMS,
   HERB_IDS,
@@ -37,13 +37,29 @@ interface KettleModalProps {
   /** Brew from a free mix of herbs; only called when the mix matches a recipe. */
   onBrewMix: (mix: HerbId[]) => void;
   onClose: () => void;
+  /** The last tea brewed: R (or X on a controller) brews it again (Phase 4.5). */
+  lastTea?: TeaId | null;
 }
 
-export function KettleModal({ progress, onBrew, onBrewMix, onClose }: KettleModalProps) {
+export function KettleModal({ progress, onBrew, onBrewMix, onClose, lastTea = null }: KettleModalProps) {
   const { t } = useI18n();
   const dialogRef = useModalFocus();
   const [tab, setTab] = useState<'recipes' | 'experiment'>('recipes');
   const secretsTotal = TEA_RECIPES.filter((r) => r.secret).length;
+  const canRepeat = lastTea !== null && canBrewTea(progress, lastTea);
+
+  useEffect(() => {
+    if (!canRepeat || !lastTea) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyR' || e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select')) return;
+      e.preventDefault();
+      onBrew(lastTea);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canRepeat, lastTea, onBrew]);
 
   const tabButton = (id: 'recipes' | 'experiment', label: string) => (
     <button
@@ -97,6 +113,11 @@ export function KettleModal({ progress, onBrew, onBrewMix, onClose }: KettleModa
           </div>
           <span className="text-[11px] text-[#bfa993]">{t.kettle.secretsFound(secretTeasFound(progress), secretsTotal)}</span>
         </div>
+        {canRepeat && lastTea && (
+          <p className="px-4 sm:px-6 pt-2 text-[11px] text-[#e0c49a]" data-testid="kettle-repeat-hint">
+            {t.kettle.repeatHint(t.teas[lastTea].name)}
+          </p>
+        )}
 
         {tab === 'recipes' ? (
           <div className="max-h-[60vh] space-y-3 overflow-y-auto px-4 sm:px-6 py-4">

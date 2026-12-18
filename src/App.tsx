@@ -44,6 +44,7 @@ import {
   buySeed,
   harvestGarden,
   plantSeed,
+  JOURNAL_TASKS,
 } from './game/cozyLoop';
 import { minutesPerRealSecond, seasonOfDay } from './game/worldTime';
 import { RELAX_TIME_MULTIPLIER } from './data/seasons';
@@ -99,6 +100,11 @@ export default function App() {
   const [photoFlash, setPhotoFlash] = useState(false);
   const [photoCaptureSignal, setPhotoCaptureSignal] = useState(0);
   const [journalOpen, setJournalOpen] = useState(false);
+  const [journalTab, setJournalTab] = useState<'tasks' | 'album'>('tasks');
+  // Phase 4.5 controls: hide the screen info, track a journal task, repeat the last tea
+  const [hudHidden, setHudHidden] = useState(false);
+  const [trackedTask, setTrackedTask] = useState<JournalTaskId | null>(null);
+  const [lastTea, setLastTea] = useState<TeaId | null>(null);
   const [titleSettingsOpen, setTitleSettingsOpen] = useState(false);
   const [relaxSpot, setRelaxSpot] = useState<'campfire' | 'window' | null>(null);
   const [toastText, setToastText] = useState<string | null>(null);
@@ -316,8 +322,34 @@ export default function App() {
         }
         if (e.code === 'KeyJ') {
           setStoreOpen(false);
+          setJournalTab('tasks');
           setJournalOpen((open) => !open);
           return;
+        }
+        if (e.code === 'KeyL') {
+          setStoreOpen(false);
+          setJournalTab('album');
+          setJournalOpen((open) => !open);
+          return;
+        }
+        if (!storeOpen && !journalOpen) {
+          if (e.code === 'KeyH') {
+            setHudHidden((h) => {
+              if (!h) showToast(tRef.current.toasts.hudHidden, 3500);
+              return !h;
+            });
+            return;
+          }
+          if (e.code === 'KeyT') {
+            const open = JOURNAL_TASKS.filter((task) => !progress.claimedTasks.includes(task.id)).map((task) => task.id);
+            const at = trackedTask ? open.indexOf(trackedTask) : -1;
+            const next = open.length === 0 ? null : at + 1 < open.length ? open[at + 1] : null;
+            setTrackedTask(next);
+            setHudHidden(false);
+            const tx = tRef.current;
+            showToast(next ? tx.toasts.tracking(tx.tasks[next].title) : open.length ? tx.toasts.trackingOff : tx.toasts.trackingNone);
+            return;
+          }
         }
       }
 
@@ -377,6 +409,9 @@ export default function App() {
     startGame,
     enterPhotoMode,
     exitPhotoMode,
+    trackedTask,
+    progress.claimedTasks,
+    showToast,
   ]);
 
   /** Sets the milestone flag and opens its screen, if this change reached one. */
@@ -544,6 +579,7 @@ export default function App() {
       setProgress((prev) => {
         const res = brewTea(prev, teaId);
         if (!res.brewed) return prev;
+        setLastTea(teaId);
         audioRef.current?.playBrewTeaChord();
         // Close the kettle so the player sees their character sip the new tea.
         const cupColor = TEA_RECIPES.find((r) => r.id === teaId)?.cupColorCss ?? '#d8a14a';
@@ -859,6 +895,8 @@ export default function App() {
 
       {phase === 'playing' && !photo.active && (
         <GameHud
+          hidden={hudHidden}
+          trackedTask={trackedTask}
           progress={progress}
           filledSpots={filledSpots}
           claimableTasks={claimableTasks}
@@ -903,6 +941,7 @@ export default function App() {
           progress={progress}
           onBrew={handleBrewTea}
           onBrewMix={handleBrewMix}
+          lastTea={lastTea}
           onClose={() => setKettleOpen(false)}
         />
       )}
@@ -957,6 +996,8 @@ export default function App() {
       {/* COZY TASK JOURNAL MODAL */}
       {phase === 'playing' && journalOpen && (
         <JournalModal
+          key={journalTab}
+          initialTab={journalTab}
           progress={progress}
           onClaimTask={handleClaimTask}
           onClose={() => setJournalOpen(false)}

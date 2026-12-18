@@ -164,3 +164,14 @@ test('store decor that waits for an upgrade is sold and names a real upgrade', (
     assert.ok(up! in UPGRADE_DATA, id);
   }
 });
+
+test('every control in the Controls tab has a name in both languages', async () => {
+  const { PLAY_CONTROLS, MENU_CONTROLS } = await import('./controls');
+  const { en } = await import('../i18n/en');
+  const { ptBR } = await import('../i18n/pt-BR');
+  for (const row of [...PLAY_CONTROLS, ...MENU_CONTROLS]) {
+    assert.ok(en.settings.keys[row.action], row.action);
+    assert.ok(ptBR.settings.keys[row.action], row.action);
+    assert.ok(row.keys || row.pad, `${row.action} has no binding`);
+  }
+});

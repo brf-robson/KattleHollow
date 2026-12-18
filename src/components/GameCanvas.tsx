@@ -652,6 +652,8 @@ export function GameCanvas({
     }
 
     let camYaw = 0.38;
+    /** V (R3 on a controller) eases the camera round behind the player. */
+    let recenterYaw: number | null = null;
     let camPitch = 0.33;
     let camDist = 8.4;
     /** Pointers that went down on the canvas: one drags the camera, two pinch-zoom. */
@@ -673,6 +675,9 @@ export function GameCanvas({
       }
       if (e.code === 'Space') {
         player.jumpBufferTimer = 0.12;
+      }
+      if (e.code === 'KeyV' && !modalOpenRef.current && !insideCabin) {
+        recenterYaw = player.yaw + Math.PI;
       }
     };
 
@@ -1177,6 +1182,15 @@ export function GameCanvas({
 
       if (!modalOpenRef.current && !relaxMode) {
         if (keysHeld.has('KeyQ')) camYaw += 1.65 * dt;
+        if (keysHeld.has('KeyR')) camYaw -= 1.65 * dt;
+        if (keysHeld.has('KeyQ') || keysHeld.has('KeyR')) recenterYaw = null;
+        if (recenterYaw !== null) {
+          let diff = recenterYaw - camYaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          camYaw += diff * (1 - Math.exp(-7 * dt));
+          if (Math.abs(diff) < 0.01) recenterYaw = null;
+        }
         applyPadCamera(dt);
       }
 
