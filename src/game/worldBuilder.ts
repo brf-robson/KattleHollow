@@ -23,6 +23,7 @@ import {
   creekWaterY,
   groundHeightAt,
   westBankX,
+  type CameraObstacle,
 } from './worldMath';
 import { BRIDGE, CREEK_NORTH_Z, CREEK_SOUTH_Z, STEPPING_STONE_LIFT } from '../data/surfaces';
 import { batchStaticMeshes } from './staticBatch';
@@ -87,6 +88,8 @@ export interface WorldHandles {
   /** Centre of each plot in the garden bed (world space, on the soil). */
   gardenPlots: THREE.Vector3[];
   gardenBedPos: THREE.Vector3;
+  /** Tree trunks and crowns the camera keeps out of. */
+  cameraObstacles: CameraObstacle[];
   /** Extra garden bed stretches (plots 5–6 and 7–8), shown once bought. */
   gardenExtensions: THREE.Group[];
   /** The stall's level 2 and level 3 parts, shown once bought. */
@@ -1171,7 +1174,20 @@ export function buildCozyWorld(
   });
   disposableGeos.push(...cloudBatch.geometries, ...sceneBatch.geometries);
 
+  // Pine crowns are widest low down; birch crowns are round and sit higher.
+  const cameraObstacles: CameraObstacle[] = [
+    ...treeCoords.map((t) => {
+      const gy = groundHeightAt(t.x, t.z);
+      return { x: t.x, z: t.z, radius: 1.15 * t.scale, base: gy - 0.5, top: gy + 6.6 * t.scale };
+    }),
+    ...birchCoords.map((b) => {
+      const gy = groundHeightAt(b.x, b.z);
+      return { x: b.x, z: b.z, radius: 1.1 * b.scale, base: gy - 0.5, top: gy + 5.2 * b.scale * 1.08 };
+    }),
+  ];
+
   return {
+    cameraObstacles,
     cabin,
     campfire,
     herbNodes,

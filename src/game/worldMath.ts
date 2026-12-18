@@ -445,6 +445,68 @@ export function clampCameraDistanceFromBox(
   return { x: camX, y: camY, z: camZ };
 }
 
+/** Something the camera should not pass through: an upright cylinder (a tree), from its base up to top. */
+export interface CameraObstacle {
+  x: number;
+  z: number;
+  radius: number;
+  base: number;
+  top: number;
+}
+
+/**
+ * Pulls the camera in front of the first obstacle (a tree) between the player
+ * and the camera, so it never ends up inside a trunk or a crown. Obstacles the
+ * player is already standing in are ignored.
+ */
+export function pullCameraInFromObstacles(
+  targetX: number,
+  targetY: number,
+  targetZ: number,
+  camX: number,
+  camY: number,
+  camZ: number,
+  obstacles: readonly CameraObstacle[],
+  minFraction = 0.28,
+): { x: number; y: number; z: number } {
+  const dx = camX - targetX;
+  const dy = camY - targetY;
+  const dz = camZ - targetZ;
+  const a = dx * dx + dz * dz;
+  if (a < 1e-6) return { x: camX, y: camY, z: camZ };
+  const reach = Math.sqrt(a);
+  let hit = 1;
+  for (let i = 0; i < obstacles.length; i++) {
+    const o = obstacles[i];
+    const ox = targetX - o.x;
+    const oz = targetZ - o.z;
+    // Quick reject: too far from the player to lie on the camera line.
+    if (Math.abs(ox) > reach + o.radius || Math.abs(oz) > reach + o.radius) continue;
+    const c = ox * ox + oz * oz - o.radius * o.radius;
+    if (c <= 0) continue;
+    const b = 2 * (ox * dx + oz * dz);
+    const disc = b * b - 4 * a * c;
+    if (disc < 0) continue;
+    const t = (-b - Math.sqrt(disc)) / (2 * a);
+    if (t <= 0 || t >= hit) continue;
+    const y = targetY + dy * t;
+    if (y < o.base || y > o.top) continue;
+    hit = t;
+  }
+  if (hit >= 1) return { x: camX, y: camY, z: camZ };
+  const safeT = Math.max(minFraction, hit - 0.05);
+  return { x: targetX + dx * safeT, y: targetY + dy * safeT, z: targetZ + dz * safeT };
+}
+
+/** Lowest the camera may sit over or beside the footbridge, so it stays above the rails. */
+export function cameraMinYNearBridge(x: number, z: number): number {
+  const pad = 0.6;
+  if (Math.abs(x - BRIDGE_X) > BRIDGE.halfLength + pad || Math.abs(z - BRIDGE.z) > BRIDGE.halfWidth + pad) {
+    return -Infinity;
+  }
+  return BRIDGE.deckY + BRIDGE.arch + 1.0;
+}
+
 /** Distance at which the player can gather a herb. */
 export const HERB_GATHER_RADIUS = 2.2;
 /** Herbs start to glow faintly from this far away, so players can spot them. */

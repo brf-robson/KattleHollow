@@ -17,6 +17,8 @@ import type {
 } from '../game/types';
 import {
   clampCameraDistanceFromBox,
+  cameraMinYNearBridge,
+  pullCameraInFromObstacles,
   floorHeightAt,
   resolvePlayerCollision,
   clampToOpenWorld,
@@ -1372,8 +1374,21 @@ export function GameCanvas({
           rawCamY,
           rawCamZ,
         );
-        const camGround = floorHeightAt(safeCam.x, safeCam.z) + 0.65;
-        _desiredCamPos.set(safeCam.x, Math.max(camGround, safeCam.y), safeCam.z);
+        // Keep the camera out of tree trunks and crowns too (Phase 4.5).
+        const clearCam = pullCameraInFromObstacles(
+          _camLookTarget.x,
+          _camLookTarget.y,
+          _camLookTarget.z,
+          safeCam.x,
+          safeCam.y,
+          safeCam.z,
+          world.cameraObstacles,
+        );
+        const camGround = Math.max(
+          floorHeightAt(clearCam.x, clearCam.z) + 0.65,
+          cameraMinYNearBridge(clearCam.x, clearCam.z),
+        );
+        _desiredCamPos.set(clearCam.x, Math.max(camGround, clearCam.y), clearCam.z);
       }
 
       const dampFactor = 1 - Math.exp(-8.5 * dt);
