@@ -25,6 +25,8 @@ import {
   canServeVisitor,
   shelfCount,
   storeLevel,
+  artifactStoreRequirement,
+  isArtifactForSale,
 } from '../game/cozyLoop';
 import { EXPERIMENT_HERB_COUNT } from '../data/teas';
 import { VISITOR_DATA, VISITOR_GIFT_AFTER } from '../data/visitors';
@@ -168,13 +170,14 @@ function RecipeRow({
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-lg border border-[#8e6e53]/30 bg-[#1b1410] p-3.5">
       <div className="min-w-[12rem] flex-1">
-        <div className="flex items-center gap-2">
+        {/* The name wraps instead of being cut on phones; the badges follow it and wrap as a group. */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: recipe.cupColorCss }} />
-          <span className="truncate text-sm font-semibold text-[#fff2df]">{t.teas[recipe.id].name}</span>
-          {recipe.secret && <span className="text-[11px] font-medium text-[#c9a8f0]">· {t.kettle.secretFound}</span>}
-          {alreadyBrewed && <span className="text-[11px] font-medium text-[#9ec78d]">· {t.kettle.brewed}</span>}
+          <span className="text-sm font-semibold text-[#fff2df]">{t.teas[recipe.id].name}</span>
+          {recipe.secret && <span className="whitespace-nowrap text-[11px] font-medium text-[#c9a8f0]">· {t.kettle.secretFound}</span>}
+          {alreadyBrewed && <span className="whitespace-nowrap text-[11px] font-medium text-[#9ec78d]">· {t.kettle.brewed}</span>}
           {storeLevel(progress) >= 2 && shelfCount(progress, recipe.id) > 0 && (
-            <span className="text-[11px] font-medium text-[#d6be9c]">
+            <span className="whitespace-nowrap text-[11px] font-medium text-[#d6be9c]">
               · {t.kettle.onShelf(shelfCount(progress, recipe.id))}
             </span>
           )}
@@ -433,7 +436,9 @@ export function ArtifactPlacementModal({
                     {owned
                       ? t.artifacts[artifactId].description
                       : item.storePrice !== null
-                        ? t.placement.availableInStore(item.storePrice)
+                        ? isArtifactForSale(progress, artifactId)
+                          ? t.placement.availableInStore(item.storePrice)
+                          : t.store.needsUpgrades(t.upgrades[artifactStoreRequirement(artifactId)!].name)
                         : unlockText(artifactId, t)}
                   </div>
                   {owned && (
@@ -459,7 +464,8 @@ export function ArtifactPlacementModal({
                   )}
                 </div>
 
-                {!owned && item.storePrice !== null ? (
+                {/* Store pieces waiting for an upgrade stay locked here too, as in the store. */}
+                {!owned && item.storePrice !== null && isArtifactForSale(progress, artifactId) ? (
                   <button
                     type="button"
                     onClick={() => {

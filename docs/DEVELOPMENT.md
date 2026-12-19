@@ -15,6 +15,14 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
+## Supported browsers
+
+The build targets Safari 15, Chrome 87, Edge 88 and Firefox 78 (`build.target`
+in `vite.config.ts`): iPhone 6s / SE (1st gen) on iOS 15 and newer, and Chrome
+on Android 8.1 and newer. The 3D scene needs WebGL 2; on devices without it
+(iOS 14 and older) `index.html` shows a short message in English or Portuguese
+instead of a blank page.
+
 ## Offline app (PWA)
 
 The production build ships a web app manifest and a service worker
@@ -32,7 +40,7 @@ only registered in production builds, never in `npm run dev`.
 | `npm run dev` | Dev server on port 3000 |
 | `npm run build` | Production build into `dist/` |
 | `npm run preview` | Serve the production build |
-| `npm test` | Game-rule and translation tests (`node:test` via `tsx`) |
+| `npm test` | Game-rule and translation tests (`node:test` via `tsx`), including the alpha checks: a robot player reaches "Hollow in Bloom" and buys every upgrade, and every herb and decor spot can be reached on foot (`src/game/alpha*.test.ts`) |
 | `npm run lint` | Type check (`tsc --noEmit`) |
 | `npm run test:e2e` | Browser tests: plays the production build in Chromium on desktop and phone sizes ([tests/e2e/README.md](../tests/e2e/README.md)) |
 | `npm run test:e2e:docker` | Refresh the saved pictures of the visual test after an intended change (Docker, same image as CI) |
