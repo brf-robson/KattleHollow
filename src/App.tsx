@@ -82,6 +82,21 @@ import { JournalModal } from './components/JournalModal';
 import { FpsCounter } from './components/FpsCounter';
 import { useGamepad, type PadContext } from './hooks/useGamepad';
 import { onOfflineReady } from './game/pwa';
+import { DevMenu } from './components/DevMenu';
+import {
+  INFINITE_COINS,
+  devTuning,
+  initDevMode,
+  loadDevSettings,
+  saveDevSettings,
+  turnDevModeOff,
+  type DevSettings,
+} from './game/devMode';
+
+function devToastText(lang: string, kind: 'on' | 'off'): string {
+  if (lang === 'pt-BR') return kind === 'on' ? 'Modo dev ligado: toque em DEV ou aperte F9' : 'Modo dev desligado';
+  return kind === 'on' ? 'Dev mode on: tap DEV or press F9' : 'Dev mode off';
+}
 
 export default function App() {
   const initialAutostart = useMemo(() => {
@@ -116,6 +131,11 @@ export default function App() {
     };
   }, []);
   const [activePrompt, setActivePrompt] = useState<ActivePrompt | null>(null);
+  // Secret dev mode (#dev=passphrase in the address, see game/devMode.ts).
+  const [devInit] = useState(initDevMode);
+  const [devActive, setDevActive] = useState(devInit.active);
+  const [devOpen, setDevOpen] = useState(false);
+  const [devSettings, setDevSettings] = useState<DevSettings>(loadDevSettings);
   const [kettleOpen, setKettleOpen] = useState(false);
   const [placementSlotModal, setPlacementSlotModal] = useState<PlacementSlotId | null>(null);
   const [storeOpen, setStoreOpen] = useState(false);
@@ -152,9 +172,11 @@ export default function App() {
 
   // Handlers read text through a ref so that switching language does not
   // recreate the callbacks handed to the 3D canvas.
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const tRef = useRef(t);
   tRef.current = t;
+  const langRef = useRef(lang);
+  langRef.current = lang;
 
   const audioRef = useRef<CozyAudioEngine | null>(null);
   if (!audioRef.current) {
@@ -309,7 +331,12 @@ export default function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (confirmNewGame || pendingImport) return;
+      if (confirmNewGame || pendingImport || devOpen) return;
+      if (e.code === 'F9' && devActive && phase === 'playing' && !photo.active) {
+        e.preventDefault();
+        setDevOpen(true);
+        return;
+      }
       if (phase === 'title') {
         if (titleSettingsOpen) {
           if (e.code === 'Escape') setTitleSettingsOpen(false);
@@ -431,6 +458,8 @@ export default function App() {
   }, [
     confirmNewGame,
     pendingImport,
+    devOpen,
+    devActive,
     toggleMute,
     phase,
     titleSettingsOpen,
@@ -488,7 +517,7 @@ export default function App() {
   // The clock: runs once a second while playing with nothing open (faster while resting).
   useEffect(() => {
     if (phase !== 'playing' || photo.active) return;
-    if (kettleOpen || visitorOpen || placementSlotModal || storeOpen || journalOpen || gardenOpen || wardrobeOpen || confirmNewGame || pendingImport) return;
+    if (kettleOpen || visitorOpen || placementSlotModal || storeOpen || journalOpen || gardenOpen || wardrobeOpen || devOpen || confirmNewGame || pendingImport) return;
     const perSecond = minutesPerRealSecond(preferences.timeFlow) * (relaxSpot ? RELAX_TIME_MULTIPLIER : 1);
     if (perSecond <= 0) return;
     const timer = window.setInterval(() => setProgress((prev) => advanceWorld(prev, perSecond)), 1000);
@@ -503,6 +532,7 @@ export default function App() {
     journalOpen,
     gardenOpen,
     wardrobeOpen,
+    devOpen,
     confirmNewGame,
     pendingImport,
     preferences.timeFlow,
@@ -862,6 +892,31 @@ export default function App() {
     };
   }, [showToast]);
 
+  // Dev mode: say so when the link turned it on or off, and apply the menu's live settings.
+  useEffect(() => {
+    if (devInit.result === 'on' || devInit.result === 'off') showToast(devToastText(langRef.current, devInit.result), 5000);
+  }, [devInit, showToast]);
+  useEffect(() => {
+    saveDevSettings(devSettings);
+    devTuning.speed = devActive ? devSettings.speed : 1;
+    devTuning.weather = devActive ? devSettings.weather : null;
+  }, [devActive, devSettings]);
+  useEffect(() => {
+    if (devActive && devSettings.infiniteCoins && progress.coins < INFINITE_COINS) {
+      setProgress((prev) => ({ ...prev, coins: INFINITE_COINS }));
+    }
+  }, [devActive, devSettings.infiniteCoins, progress.coins]);
+  const summonVisitor = useCallback(() => {
+    setProgress((prev) => {
+      const request = pickVisitor({ ...prev, visitor: null }, Math.random, lastVisitorRef.current);
+      if (!request) return prev;
+      lastVisitorRef.current = request.id;
+      visitorsSeenRef.current += 1;
+      showToast(tRef.current.toasts.visitorArrived(tRef.current.visitors[request.id].name));
+      return { ...prev, visitor: request };
+    });
+  }, [showToast]);
+
   const canvasCallbacks = useMemo(
     () => ({
       onPromptChange: setActivePrompt,
@@ -916,6 +971,7 @@ export default function App() {
     journalOpen ||
     gardenOpen ||
     wardrobeOpen ||
+    devOpen ||
     phase === 'paused' ||
     phase === 'gameover' ||
     confirmNewGame ||
@@ -1119,6 +1175,40 @@ export default function App() {
           progress={progress}
           onClaimTask={handleClaimTask}
           onClose={() => setJournalOpen(false)}
+        />
+      )}
+
+      {devActive && phase === 'playing' && !photo.active && !modalOpen && !hudHidden && (
+        <button
+          type="button"
+          data-testid="dev-menu-button"
+          onClick={() => setDevOpen(true)}
+          title="Mod menu (F9)"
+          className="fixed top-1/2 left-1 z-30 -translate-y-1/2 rounded-md border border-[#7fd1a8]/50 bg-[#1b211d]/80 px-1.5 py-1 text-[10px] font-bold tracking-wider text-[#a8e6c4] shadow pointer-events-auto hover:bg-[#26302a]"
+        >
+          DEV
+        </button>
+      )}
+
+      {devActive && phase === 'playing' && devOpen && (
+        <DevMenu
+          progress={progress}
+          onChange={(update) => setProgress(update)}
+          settings={devSettings}
+          onChangeSettings={setDevSettings}
+          onSummonVisitor={summonVisitor}
+          onResetSave={() => {
+            setDevOpen(false);
+            requestNewGame();
+          }}
+          onTurnOff={() => {
+            turnDevModeOff();
+            setDevOpen(false);
+            setDevActive(false);
+            showToast(devToastText(langRef.current, 'off'), 4500);
+          }}
+          onToast={(text) => showToast(text, 2200)}
+          onClose={() => setDevOpen(false)}
         />
       )}
 

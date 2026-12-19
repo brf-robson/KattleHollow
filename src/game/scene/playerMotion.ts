@@ -12,6 +12,7 @@ import type { CircleCollider } from '../types';
 import { INTERIOR, resolveInteriorCollision } from '../interior';
 import { hasUpgrade, isGroveOpen } from '../cozyLoop';
 import { WADE_SPEED } from '../../data/surfaces';
+import { devTuning } from '../devTuning';
 import { touchMove, touchMoveSpeed } from '../touchInput';
 import { padAnalog } from '../gamepadInput';
 import { cameraGroundAxes, wrapAngle } from './cameraRig';
@@ -87,6 +88,7 @@ export function stepPlayer(player: PlayerMotionState, stepCycle: { distance: num
   const underfoot = surfaceAt(player.x, player.z, s.insideCabin);
   const result: PlayerStepResult = { horizSpeed: 0, underfoot, footstep: false, hopped: false };
   if (underfoot === 'water' && player.grounded) moveSpeed *= WADE_SPEED;
+  moveSpeed *= devTuning.speed;
 
   const len = Math.hypot(inputX, inputZ);
   if (len > 0.01) {

@@ -11,6 +11,7 @@ import type {
 } from '../game/types';
 import {
   floorHeightAt,
+  creekCenterX,
   DRINK_DURATION,
   upgradeColliders,
   WORLD_CIRCLE_COLLIDERS,
@@ -43,6 +44,9 @@ import { createAmbientScene } from '../game/scene/ambient';
 import { createRenderPipeline, type EffectiveGraphics } from '../game/scene/renderPipeline';
 import { createGardenPlants, createPlacedDecor, createVisitorSpot } from '../game/scene/sceneProps';
 import { installE2EHook } from '../game/e2eHook';
+import { devSceneHooks, type TeleportSpot } from '../game/devMode';
+import { POND } from '../data/upgrades';
+import { BRIDGE, CREEK_NORTH_Z } from '../data/surfaces';
 
 /*
  * The 3D scene. This component owns the WebGL renderer and the frame loop;
@@ -448,6 +452,63 @@ export function GameCanvas({
       yaw: player.yaw,
       insideCabin,
     }));
+
+    // Secret dev mode (mod menu): teleport and herbs back. Only the menu calls these.
+    const devSpot = (spot: TeleportSpot): { x: number; z: number; lookX: number; lookZ: number } => {
+      // Stand a little way from a place, on the side of the clearing, facing it.
+      const near = (px: number, pz: number, gap: number) => {
+        const dx = 0.4 - px;
+        const dz = 2.4 - pz;
+        const len = Math.hypot(dx, dz) || 1;
+        return { x: px + (dx / len) * gap, z: pz + (dz / len) * gap, lookX: px, lookZ: pz };
+      };
+      const springZ = CREEK_NORTH_Z + 4;
+      switch (spot) {
+        case 'campfire':
+          return near(7.4, 3.6, 2.4);
+        case 'store':
+          return near(world.storeStallPos.x, world.storeStallPos.z, 3);
+        case 'garden':
+          return near(world.gardenBedPos.x, world.gardenBedPos.z, 2.6);
+        case 'grove':
+          return { x: world.groveGatePos.x - 6, z: world.groveGatePos.z, lookX: world.groveGatePos.x - 12, lookZ: world.groveGatePos.z };
+        case 'pond':
+          return near(POND.x, POND.z, POND.radius + 1.6);
+        case 'spring':
+          return { x: creekCenterX(springZ) + 3, z: springZ, lookX: creekCenterX(springZ), lookZ: springZ };
+        case 'bridge':
+          return { x: creekCenterX(BRIDGE.z) + 3.4, z: BRIDGE.z, lookX: creekCenterX(BRIDGE.z), lookZ: BRIDGE.z };
+        case 'cabin':
+        default:
+          return { x: world.cabinDoorPos.x, z: world.cabinDoorPos.z + 2.2, lookX: world.cabinDoorPos.x, lookZ: world.cabinDoorPos.z };
+      }
+    };
+    devSceneHooks.teleport = (spot) => {
+      if (spot === 'cabin') {
+        if (!insideCabin) enterCabin();
+        return;
+      }
+      if (insideCabin) {
+        insideCabin = false;
+        cam.restore(savedCam);
+      }
+      const p = devSpot(spot);
+      player.x = p.x;
+      player.z = p.z;
+      player.y = floorHeightAt(p.x, p.z);
+      player.vy = 0;
+      player.grounded = true;
+      player.yaw = Math.atan2(p.lookX - p.x, p.lookZ - p.z);
+      cam.yaw = player.yaw + Math.PI;
+      snapCamera = true;
+    };
+    devSceneHooks.respawnHerbs = () => {
+      for (const node of world.herbNodes) {
+        node.collected = false;
+        node.respawnTimer = 0;
+        node.mesh.visible = true;
+      }
+    };
 
     // Dev-only helpers for checking scenes from a script (stripped from builds).
     if (import.meta.env.DEV) {
@@ -961,6 +1022,8 @@ export function GameCanvas({
 
     return () => {
       removeE2EHook();
+      delete devSceneHooks.teleport;
+      delete devSceneHooks.respawnHerbs;
       disposed = true;
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
