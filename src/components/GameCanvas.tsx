@@ -84,6 +84,7 @@ import { buildCozyWorld } from '../game/worldBuilder';
 import { FpsMeter, perfStats } from '../game/perfStats';
 import { resolveGraphicsConfig, tierOf } from '../game/graphics';
 import { AutoQualityController, type QualityTier } from '../game/autoQuality';
+import { FrameLimiter, autoQualityOptionsFor, frameCapFor, playFpsCap } from '../game/frameBudget';
 import type { CozyAudioEngine } from '../game/audio';
 import { pinchZoom, resetTouchMove, touchMove, touchMoveSpeed } from '../game/touchInput';
 import { PAD_LOOK_PITCH_SPEED, PAD_LOOK_YAW_SPEED, padAnalog, resetPadAnalog } from '../game/gamepadInput';
@@ -106,6 +107,8 @@ export interface CanvasBridgeCallbacks {
   onBrambles: () => void;
   /** Automatic quality picked a new tier. */
   onAutoQualityChange: (tier: QualityTier) => void;
+  /** The browser took the graphics away (out of memory on a weak phone). */
+  onGraphicsLost: () => void;
   /** At the garden bed with nothing ready: open it. */
   onOpenGarden: () => void;
   /** At the garden bed with grown plants: pick them. */
@@ -132,6 +135,8 @@ interface GameCanvasProps {
   phase: GamePhase;
   preferences: PlayerPreferences;
   graphics: GraphicsSettings;
+  /** Battery saver is on: lower frame cap and render resolution. */
+  batterySaver: boolean;
   progress: CozyProgressState;
   modalOpen: boolean;
   relaxSpot: 'campfire' | 'window' | null;
@@ -177,6 +182,7 @@ export function GameCanvas({
   phase,
   preferences,
   graphics,
+  batterySaver,
   progress,
   modalOpen,
   relaxSpot,
@@ -204,6 +210,8 @@ export function GameCanvas({
 
   phaseRef.current = phase;
   graphicsRef.current = graphics;
+  const batterySaverRef = useRef<boolean>(batterySaver);
+  batterySaverRef.current = batterySaver;
   progressRef.current = progress;
   modalOpenRef.current = modalOpen;
   relaxSpotRef.current = relaxSpot;
@@ -246,7 +254,7 @@ export function GameCanvas({
   // Apply graphics settings live without tearing down WebGL context
   useEffect(() => {
     applyGraphicsRef.current?.();
-  }, [graphics]);
+  }, [graphics, batterySaver]);
 
   // Reset player position on New Afternoon / Restart
   useEffect(() => {
@@ -276,8 +284,17 @@ export function GameCanvas({
     const isSoftwareGl = detectSoftwareWebGL();
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
-      powerPreference: 'high-performance',
+      // Phones on battery saver ask for the frugal GPU mode.
+      powerPreference: batterySaverRef.current ? 'default' : 'high-performance',
     });
+    // Weak phones can drop the WebGL context when memory runs out. Ask the
+    // browser to give it back (three.js rebuilds on restore) and come back
+    // on the lightest look instead of a frozen screen.
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      callbacksRef.current.onGraphicsLost();
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
@@ -622,23 +639,31 @@ export function GameCanvas({
       graphicsRef.current,
       isSoftwareGl,
       window.devicePixelRatio || 1,
+      batterySaverRef.current,
     );
 
     let autoQuality: AutoQualityController | null = null;
+    let autoQualityCap = 0;
+    const frameLimiter = new FrameLimiter();
 
     const applyGraphics = () => {
       const settings = graphicsRef.current;
+      const autoCap = playFpsCap(batterySaverRef.current);
       if (settings.presetName !== 'auto' || isSoftwareGl) {
         autoQuality = null;
-      } else if (!autoQuality || autoQuality.tier !== tierOf(settings)) {
-        autoQuality = new AutoQualityController(tierOf(settings));
+      } else if (!autoQuality || autoQuality.tier !== tierOf(settings) || autoQualityCap !== autoCap) {
+        autoQuality = new AutoQualityController(tierOf(settings), autoQualityOptionsFor(autoCap));
       }
+      autoQualityCap = autoCap;
+      // A new cap changes the frame rate: measure again from scratch.
+      fpsMeter.reset();
       const w = container.clientWidth || window.innerWidth;
       const h = container.clientHeight || window.innerHeight;
       activeEffConfig = resolveGraphicsConfig(
         graphicsRef.current,
         isSoftwareGl,
         window.devicePixelRatio || 1,
+        batterySaverRef.current,
       );
 
       renderer.setPixelRatio(activeEffConfig.pixelRatio);
@@ -1807,6 +1832,24 @@ export function GameCanvas({
     function tick(now: number = performance.now()) {
       if (disposed) return;
 
+      // Skip this display refresh when drawing it would go over the frame cap
+      // (cooler phones, longer battery). Software WebGL paces itself below.
+      if (
+        !isSoftwareGl &&
+        !captureRequested &&
+        !frameLimiter.shouldDraw(
+          now,
+          frameCapFor({
+            saver: batterySaverRef.current,
+            phase: phaseRef.current,
+            modalOpen: modalOpenRef.current,
+          }),
+        )
+      ) {
+        frameId = requestAnimationFrame(tick);
+        return;
+      }
+
       const rawDt = (now - lastTime) / 1000;
       lastTime = now;
       const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
@@ -1862,7 +1905,7 @@ export function GameCanvas({
         perfStats.geometries = renderer.info.memory.geometries;
         perfStats.textures = renderer.info.memory.textures;
         // Only judge the frame rate during play in a visible tab.
-        if (autoQuality && activePhase === 'playing' && !document.hidden) {
+        if (autoQuality && activePhase === 'playing' && !modalOpenRef.current && !document.hidden) {
           const next = autoQuality.sample(fpsMeter.fps, fpsMeter.windowSec);
           if (next) callbacksRef.current.onAutoQualityChange(next);
         }
@@ -1890,6 +1933,7 @@ export function GameCanvas({
       window.removeEventListener('blur', clearHeldInputs);
       document.removeEventListener('visibilitychange', clearHeldInputs);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);

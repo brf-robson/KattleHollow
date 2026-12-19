@@ -12,7 +12,8 @@ import type {
   UpgradeId,
   VisitorId,
 } from './game/types';
-import { autoGraphics, loadGraphics, saveGraphics } from './game/graphics';
+import { QUALITY_PRESETS, autoGraphics, loadGraphics, saveGraphics } from './game/graphics';
+import { batterySaverActive } from './game/frameBudget';
 import { escapeFreesMouse, isMouseCaptured, releaseMouse } from './game/pointerCapture';
 import type { QualityTier } from './game/autoQuality';
 import {
@@ -880,6 +881,11 @@ export default function App() {
       // Ignore a late change if the player picked a fixed preset meanwhile.
       onAutoQualityChange: (tier: QualityTier) =>
         setGraphics((current) => (current.presetName === 'auto' ? autoGraphics(tier) : current)),
+      onGraphicsLost: () => {
+        // The phone ran out of graphics memory: come back on the lightest look.
+        setGraphics((current) => (current.presetName === 'auto' ? autoGraphics('low') : QUALITY_PRESETS.low));
+        showToast(tRef.current.toasts.graphicsLost, 6000);
+      },
     }),
     [handleGatherHerb, handleToggleRelax, showToast, handleHarvestGarden, handlePhotoCaptured, handleMouseCaptureChange],
   );
@@ -900,6 +906,7 @@ export default function App() {
   const claimableTasks = getClaimableTaskCount(progress);
   const hasProgress = !isFreshProgress(progress);
   const touchMode = shouldShowTouchControls(preferences.touchControls, touchDetected);
+  const batterySaver = batterySaverActive(preferences.batterySaver, touchDetected);
   const cameraHint: 'capture' | 'release' | null =
     !preferences.mouseCapture || touchMode || padInUse || modalOpen || photo.active || phase !== 'playing'
       ? null
@@ -922,6 +929,7 @@ export default function App() {
       <GameCanvas
         phase={phase}
         graphics={graphics}
+        batterySaver={batterySaver}
         preferences={preferences}
         progress={progress}
         modalOpen={modalOpen}

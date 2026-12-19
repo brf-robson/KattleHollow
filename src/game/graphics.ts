@@ -1,5 +1,6 @@
 import type { EffectiveGraphicsConfig, GraphicsSettings } from './types';
 import { initialAutoTier, type QualityTier } from './autoQuality';
+import { SAVER_MAX_PIXEL_RATIO } from './frameBudget';
 
 /** Device pixel ratio used at 100% render scale is capped at this. */
 export const MAX_BASE_PIXEL_RATIO = 1.5;
@@ -35,6 +36,8 @@ export function resolveGraphicsConfig(
   settings: GraphicsSettings,
   isSoftwareGl: boolean,
   devicePixelRatio: number,
+  /** Battery saver caps the render resolution (fewer pixels, cooler phone). */
+  batterySaver = false,
 ): EffectiveGraphicsConfig {
   const shadowSizeMap = {
     off: 0,
@@ -78,7 +81,10 @@ export function resolveGraphicsConfig(
     // Soft corner shading and outlines cost a second scene pass: only with
     // high shadows and effects on (the High preset, or a custom match).
     extraEffectsEnabled: settings.postProcessing && settings.shadowQuality === 'high',
-    pixelRatio: Math.max(0.65, Math.min(2.0, baseDpr * settings.renderScale)),
+    pixelRatio: Math.max(
+      0.65,
+      Math.min(batterySaver ? SAVER_MAX_PIXEL_RATIO : 2.0, baseDpr * settings.renderScale),
+    ),
     instancedFoliageRatio: distCfg.foliageRatio,
     grassRatio: distCfg.grassRatio,
   };

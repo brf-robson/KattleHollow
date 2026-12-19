@@ -1,5 +1,6 @@
 import type { TouchControlsMode } from './touchInput';
 import type { TimeFlow } from './worldTime';
+import type { BatterySaverMode } from './frameBudget';
 
 /** Player preferences that are not part of the game save: audio and camera. */
 export interface PlayerPreferences {
@@ -29,6 +30,8 @@ export interface PlayerPreferences {
   touchControls: TouchControlsMode;
   /** How fast the in-game clock runs. */
   timeFlow: TimeFlow;
+  /** Fewer frames and pixels so phones stay cool: auto turns it on for touch screens. */
+  batterySaver: BatterySaverMode;
 }
 
 export const DEFAULT_PREFERENCES: PlayerPreferences = {
@@ -46,6 +49,7 @@ export const DEFAULT_PREFERENCES: PlayerPreferences = {
   showFps: false,
   touchControls: 'auto',
   timeFlow: 'normal',
+  batterySaver: 'auto',
 };
 
 export const SENSITIVITY_MIN = 0.25;
@@ -80,6 +84,10 @@ export function sanitizePreferences(raw: unknown): PlayerPreferences {
         ? r.touchControls
         : d.touchControls,
     timeFlow: r.timeFlow === 'normal' || r.timeFlow === 'slow' || r.timeFlow === 'still' ? r.timeFlow : d.timeFlow,
+    batterySaver:
+      r.batterySaver === 'on' || r.batterySaver === 'off' || r.batterySaver === 'auto'
+        ? r.batterySaver
+        : d.batterySaver,
   };
 }
 
