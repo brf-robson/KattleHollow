@@ -40,6 +40,12 @@ export default defineConfig(() => {
       },
     ],
     build: {
+      // Oldest browsers the game supports (alpha, 2026-12): Safari 15 on iPhone
+      // 6s / SE (1st gen) and newer, Chrome on Android 8.1 and up. Without this,
+      // three.js ships class static blocks that Safari before 16.4 can't read,
+      // and the page stays blank on older iPhones. Devices without WebGL 2
+      // (iOS 14 and older) get a short message from index.html instead.
+      target: ['safari15', 'chrome87', 'edge88', 'firefox78'],
       // The three chunk is ~600 KB by itself; warn only above that.
       chunkSizeWarningLimit: 700,
       rolldownOptions: {

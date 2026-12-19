@@ -46,18 +46,64 @@ function focusEl(el: HTMLElement): void {
   el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
-/** Moves focus to the nearest control in a direction inside the open dialog (or the page). */
+const canScroll = (el: Element): el is HTMLElement => {
+  if (!(el instanceof HTMLElement) || el.scrollHeight <= el.clientHeight + 1) return false;
+  const oy = getComputedStyle(el).overflowY;
+  return oy === 'auto' || oy === 'scroll';
+};
+
+/**
+ * The list that scrolls in the open dialog: the one around the focused
+ * control, otherwise the first one in the dialog that has more to show.
+ */
+export function scrollAreaOf(scope: ParentNode): HTMLElement | null {
+  for (let el = document.activeElement; el && scope.contains(el); el = el.parentElement) {
+    if (canScroll(el)) return el;
+  }
+  if (canScroll(scope as Element)) return scope as HTMLElement;
+  return Array.from(scope.querySelectorAll('*')).find(canScroll) ?? null;
+}
+
+/** Pixels one d-pad press scrolls when there is no control further that way. */
+const NAV_SCROLL_STEP = 120;
+/** Pixels per second the right stick scrolls a list at full tilt. */
+const STICK_SCROLL_SPEED = 900;
+
+/**
+ * Moves focus to the nearest control in a direction inside the open dialog (or
+ * the page). When there is none that way (rows with no button, like journal
+ * tasks still in progress, or the album), up and down scroll the list instead.
+ */
 function moveFocus(scope: ParentNode, dir: NavDirection): void {
   const items = visibleFocusables(scope);
-  if (items.length === 0) return;
   const active = document.activeElement as HTMLElement | null;
-  if (!active || !items.includes(active)) {
+  if (items.length > 0 && (!active || !items.includes(active))) {
     focusEl(items[0]);
     return;
   }
   const others = items.filter((el) => el !== active);
-  const idx = pickInDirection(active.getBoundingClientRect(), others.map((el) => el.getBoundingClientRect()), dir);
-  if (idx >= 0) focusEl(others[idx]);
+  const idx = active
+    ? pickInDirection(active.getBoundingClientRect(), others.map((el) => el.getBoundingClientRect()), dir)
+    : -1;
+  if (idx >= 0) {
+    const area = scrollAreaOf(scope);
+    const next = others[idx];
+    // A control far below the fold: scroll a step towards it, not a jump past the rows between.
+    if (area && area.contains(next) && (dir === 'up' || dir === 'down')) {
+      const box = area.getBoundingClientRect();
+      const r = next.getBoundingClientRect();
+      const beyond = dir === 'down' ? r.bottom - box.bottom : box.top - r.top;
+      if (beyond > NAV_SCROLL_STEP * 1.5) {
+        area.scrollBy({ top: dir === 'down' ? NAV_SCROLL_STEP : -NAV_SCROLL_STEP });
+        return;
+      }
+    }
+    focusEl(next);
+    return;
+  }
+  if (dir === 'up' || dir === 'down') {
+    scrollAreaOf(scope)?.scrollBy({ top: dir === 'down' ? NAV_SCROLL_STEP : -NAV_SCROLL_STEP });
+  }
 }
 
 function adjustRange(el: HTMLInputElement, dir: 'left' | 'right'): void {
@@ -143,6 +189,10 @@ export function useGamepad(actions: GamepadActions): boolean {
         if (hopHeld) {
           sendKey('Space', 'keyup');
           hopHeld = false;
+        }
+        // The right stick scrolls the dialog's list, like a mouse wheel.
+        if (Math.abs(ry) > 0.25) {
+          scrollAreaOf(menuScope)?.scrollBy({ top: ry * STICK_SCROLL_SPEED * dt });
         }
         const dir = navDirection(buttons, lx, ly);
         const rep = navRepeat(dir, prevDir, navTimer, dt);

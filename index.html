@@ -25,6 +25,30 @@
   </head>
   <body data-state="title">
     <div id="root"></div>
+    <script>
+      // Old phones (iOS 14 and older, very old Android) have no WebGL 2, which the
+      // 3D scene needs: say so instead of showing a blank page. Plain ES5 on purpose.
+      (function () {
+        var ok = false;
+        try {
+          ok = !!document.createElement('canvas').getContext('webgl2');
+        } catch (e) {}
+        if (ok) return;
+        window.__kattlehollowUnsupported = true;
+        var pt = /^pt/i.test(navigator.language || '');
+        try {
+          var saved = localStorage.getItem('kattlehollow-language');
+          if (saved) pt = saved === 'pt-BR';
+        } catch (e) {}
+        var root = document.getElementById('root');
+        root.setAttribute('data-unsupported', 'true');
+        root.style.cssText =
+          'min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#1f1916;color:#fff2df;font-family:system-ui,sans-serif;text-align:center;line-height:1.5';
+        root.innerHTML = pt
+          ? '<div><h1 style="font-size:22px;margin:0 0 12px">KattleHollow</h1><p style="margin:0;max-width:420px">Este aparelho ou navegador n\u00e3o tem WebGL 2, que o jogo precisa para desenhar o vale em 3D. Tente um celular com iOS 15 ou Android 8 em diante, ou um computador com Chrome, Edge, Firefox ou Safari atualizado.</p></div>'
+          : '<div><h1 style="font-size:22px;margin:0 0 12px">KattleHollow</h1><p style="margin:0;max-width:420px">This device or browser has no WebGL 2, which the game needs to draw the 3D valley. Try a phone with iOS 15 or Android 8 or newer, or a computer with an up-to-date Chrome, Edge, Firefox or Safari.</p></div>';
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
