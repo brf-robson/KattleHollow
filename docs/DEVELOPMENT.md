@@ -66,6 +66,20 @@ src/
     worldMath.ts       Collision, camera, graphics presets
 ```
 
+## Secret dev mode (mod menu)
+
+Open the game with `#dev=<passphrase>` at the end of the address (for example
+`/play/#dev=...`). The right passphrase turns dev mode on for that device: a
+small **DEV** button on the left edge (or **F9**) opens the mod menu with coins,
+herbs, seeds, unlock everything, garden, time of day, season, weather, teleport,
+walking speed, a visitor on demand, and save reset. `#dev=off`, or the button in
+the menu's Save tab, turns it off.
+
+The passphrase is not in the repository: `src/game/devMode.ts` keeps only a slow
+SHA-256 of it (`DEV_KEY_HASH`). To change it, run
+`npm run dev-hash -- "a new long phrase"` and paste the printed line over the old one.
+The `#dev=` part is taken out of the address bar as soon as the game reads it.
+
 ## Saves
 
 Progress is saved in the browser's `localStorage` under the key

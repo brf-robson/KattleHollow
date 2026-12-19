@@ -12,6 +12,7 @@ import {
 } from '../data/seasons';
 import { HERB_DATA } from '../data/herbs';
 import type { HerbId } from './types';
+import { devTuning } from './devTuning';
 
 export const MINUTES_PER_DAY = 1440;
 
@@ -82,6 +83,7 @@ function hash01(n: number): number {
 
 /** The weather for a half day (morning half and afternoon half). */
 export function weatherAt(clock: GameClock): Weather {
+  if (devTuning.weather) return devTuning.weather;
   const half = clock.day * 2 + (clock.minute >= MINUTES_PER_DAY / 2 ? 1 : 0);
   if (half < CLEAR_START_HALF_DAYS) return 'clear';
   const weights = WEATHER_WEIGHTS[seasonOfDay(clock.day)];
