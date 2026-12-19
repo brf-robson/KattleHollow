@@ -36,6 +36,12 @@ export class FpsMeter {
 
   constructor(private readonly windowMs = 500) {}
 
+  /** Start a fresh window (after the frame cap changes). */
+  reset(): void {
+    this.windowStart = -1;
+    this.frames = 0;
+  }
+
   frame(now: number): boolean {
     if (this.windowStart < 0) {
       this.windowStart = now;

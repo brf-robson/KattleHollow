@@ -216,6 +216,34 @@ export function SettingsModal({
                 )}
               </div>
 
+              {/* Battery saver */}
+              <div className="space-y-1.5 border-b border-[#8e6e53]/20 pb-4" role="group" aria-labelledby="battery-saver-label">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span id="battery-saver-label" className="text-sm font-medium text-[#e7d6c3]">
+                    {t.settings.batterySaver}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(['auto', 'on', 'off'] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        data-testid={`battery-saver-${mode}`}
+                        aria-pressed={preferences.batterySaver === mode}
+                        onClick={() => updatePref('batterySaver', mode)}
+                        className={`rounded-lg border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                          preferences.batterySaver === mode
+                            ? 'border-[#e6a845] bg-[#e6a845]/20 text-[#ffdf9e]'
+                            : 'border-[#8e6e53]/35 bg-[#1b1410] text-[#cbb8a3] hover:border-[#c97448]'
+                        }`}
+                      >
+                        {t.settings.batterySaverOptions[mode]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <p className="text-xs text-[#b7a38f]">{t.settings.batterySaverHint}</p>
+              </div>
+
               {/* Shadow Quality */}
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <div className="min-w-[10rem] flex-1">

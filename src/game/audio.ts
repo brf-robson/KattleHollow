@@ -88,6 +88,13 @@ export class CozyAudioEngine {
       this.musicBus = this.ctx.createGain();
       this.musicBus.gain.value = this.volumes.music * this.mood.level * 0.5;
       this.musicBus.connect(this.masterGain);
+      // Nobody hears the woods from another app or tab: stop the synth
+      // there so the phone's processor can rest.
+      document.addEventListener('visibilitychange', () => {
+        if (!this.ctx) return;
+        if (document.hidden) void this.ctx.suspend();
+        else void this.ctx.resume();
+      });
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
