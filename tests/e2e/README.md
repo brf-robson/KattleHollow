@@ -19,12 +19,16 @@ phone on its side.
 npx playwright install chromium   # once
 npm run test:e2e                  # builds the game, serves it and runs everything
 npx playwright test --project=phone layout   # one screen, one file
-npm run test:e2e:update           # after an intended change to the look
+npm run test:e2e:docker           # refresh the saved pictures (Docker)
 ```
 
-The visual comparison only runs on Linux, where the saved pictures were made
-(and where CI runs); on Windows and Mac it is skipped. If CI fails on it after
-a change you meant, refresh the pictures on Linux or ask Claude to.
+The visual comparison only runs on Linux; on Windows and Mac it is skipped.
+The saved pictures are made inside the official Playwright Docker image
+(`mcr.microsoft.com/playwright:v1.63.0-noble`), the same one CI runs in, because
+text wraps a little differently with other system fonts. After an intended
+change to the look, refresh them with `npm run test:e2e:docker` (needs Docker,
+on Linux or WSL), or ask Claude to. When you upgrade `@playwright/test`, change
+the image tag in that script and in `.github/workflows/ci.yml` too.
 
 The tests open the game with `?e2e=1`, which adds a read-only
 `window.__kattlehollowE2E.snapshot()` (player position, inside the cabin or

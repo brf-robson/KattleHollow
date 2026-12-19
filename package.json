@@ -12,6 +12,7 @@
     "test": "tsx --test \"src/**/*.test.ts\"",
     "test:e2e": "playwright test",
     "test:e2e:update": "playwright test --update-snapshots",
+    "test:e2e:docker": "docker run --rm --ipc=host -v \"$PWD\":/work -w /work mcr.microsoft.com/playwright:v1.63.0-noble npx playwright test --update-snapshots visual",
     "build:site": "KATTLEHOLLOW_BASE=./ vite build --outDir site-dist/play --emptyOutDir && cp -r site/. site-dist/ && cp public/favicon.ico public/icon.svg public/apple-touch-icon.png site-dist/"
   },
   "dependencies": {

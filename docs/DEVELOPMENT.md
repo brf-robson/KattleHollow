@@ -35,7 +35,7 @@ only registered in production builds, never in `npm run dev`.
 | `npm test` | Game-rule and translation tests (`node:test` via `tsx`) |
 | `npm run lint` | Type check (`tsc --noEmit`) |
 | `npm run test:e2e` | Browser tests: plays the production build in Chromium on desktop and phone sizes ([tests/e2e/README.md](../tests/e2e/README.md)) |
-| `npm run test:e2e:update` | Refresh the saved pictures of the visual test after an intended change |
+| `npm run test:e2e:docker` | Refresh the saved pictures of the visual test after an intended change (Docker, same image as CI) |
 
 CI runs lint, tests, build and the browser tests on every push.
 
