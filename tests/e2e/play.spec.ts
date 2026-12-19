@@ -14,12 +14,21 @@ test('walks and hops around the meadow', async ({ page }) => {
   await startGame(page);
 
   const start = await playerState(page);
+  // Hold W until the player has walked a metre. On a slow machine the game
+  // runs in slow motion (each frame's step is capped), so wait on distance, not time.
   await page.keyboard.down('KeyW');
-  await page.waitForTimeout(1200);
+  await expect
+    .poll(
+      async () => {
+        const now = await playerState(page);
+        return Math.hypot(now.x - start.x, now.z - start.z);
+      },
+      { message: 'player did not move with W', timeout: 20_000 },
+    )
+    .toBeGreaterThan(1);
   await page.keyboard.up('KeyW');
+  await page.waitForTimeout(300); // come to a stop before the hop
   const walked = await playerState(page);
-  const distance = Math.hypot(walked.x - start.x, walked.z - start.z);
-  expect(distance, 'player did not move with W').toBeGreaterThan(0.5);
 
   await page.keyboard.down('Space');
   let highest = walked.y;

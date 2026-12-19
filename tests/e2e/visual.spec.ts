@@ -27,6 +27,12 @@ test('store looks the same', async ({ page }) => {
   await press(page, page.getByTestId('open-store-btn'));
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  await page.waitForTimeout(500);
-  await expect(dialog).toHaveScreenshot('store.png');
+  // Wait until every picture in the list has been drawn (slow without a GPU)...
+  const thumbs = dialog.locator('[data-testid^="thumb-"]');
+  await expect(thumbs.first()).toBeVisible();
+  await expect
+    .poll(() => thumbs.evaluateAll((els) => els.every((el) => el.querySelector('img')?.complete)))
+    .toBe(true);
+  // ...then mask them: 3D drawn on the CPU differs a little between machines.
+  await expect(dialog).toHaveScreenshot('store.png', { mask: [thumbs] });
 });
