@@ -16,7 +16,8 @@ export default defineConfig({
     toHaveScreenshot: { maxDiffPixelRatio: 0.02, animations: 'disabled', caret: 'hide' },
   },
   fullyParallel: true,
-  workers: process.env.CI ? 2 : undefined,
+  // Each test runs WebGL on the CPU: more than two at once overloads a normal PC.
+  workers: 2,
   retries: process.env.CI ? 1 : 0,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
