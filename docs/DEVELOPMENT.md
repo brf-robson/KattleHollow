@@ -34,8 +34,10 @@ only registered in production builds, never in `npm run dev`.
 | `npm run preview` | Serve the production build |
 | `npm test` | Game-rule and translation tests (`node:test` via `tsx`) |
 | `npm run lint` | Type check (`tsc --noEmit`) |
+| `npm run test:e2e` | Browser tests: plays the production build in Chromium on desktop and phone sizes ([tests/e2e/README.md](../tests/e2e/README.md)) |
+| `npm run test:e2e:docker` | Refresh the saved pictures of the visual test after an intended change (Docker, same image as CI) |
 
-CI runs lint, tests and build on every push.
+CI runs lint, tests, build and the browser tests on every push.
 
 ## Project layout
 
