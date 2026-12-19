@@ -42,6 +42,7 @@ import { createWorldLook } from '../game/scene/worldLook';
 import { createAmbientScene } from '../game/scene/ambient';
 import { createRenderPipeline, type EffectiveGraphics } from '../game/scene/renderPipeline';
 import { createGardenPlants, createPlacedDecor, createVisitorSpot } from '../game/scene/sceneProps';
+import { installE2EHook } from '../game/e2eHook';
 
 /*
  * The 3D scene. This component owns the WebGL renderer and the frame loop;
@@ -438,6 +439,15 @@ export function GameCanvas({
       snapCamera = true;
       audioRef.current.playPlaceDecor();
     };
+
+    // Read-only state for the browser tests (only with ?e2e=1).
+    const removeE2EHook = installE2EHook(() => ({
+      x: player.x,
+      y: player.y,
+      z: player.z,
+      yaw: player.yaw,
+      insideCabin,
+    }));
 
     // Dev-only helpers for checking scenes from a script (stripped from builds).
     if (import.meta.env.DEV) {
@@ -950,6 +960,7 @@ export function GameCanvas({
     }
 
     return () => {
+      removeE2EHook();
       disposed = true;
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
