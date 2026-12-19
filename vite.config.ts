@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
-import {serviceWorkerPlugin} from './tools/serviceWorker';
+import {serviceWorkerPlugin} from './tools/serviceWorker.ts';
 
 export default defineConfig(() => {
   return {
