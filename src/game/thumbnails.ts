@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { disposeObject } from './dispose';
 import type { ArtifactId } from './types';
 import { createArtifactMesh } from './artifactModels';
 import { buildHats } from './hatModels';
@@ -197,12 +198,6 @@ function draw(mesh: THREE.Object3D): string {
   renderer!.render(scene!, camera!);
   const url = renderer!.domElement.toDataURL('image/png');
   scene!.remove(mesh);
-  mesh.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (m.geometry) m.geometry.dispose();
-    const mat = m.material as THREE.Material | THREE.Material[] | undefined;
-    if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
-    else mat?.dispose();
-  });
+  disposeObject(mesh);
   return url;
 }

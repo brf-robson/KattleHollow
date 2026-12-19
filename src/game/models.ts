@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { HerbId } from './types';
 import type { ProceduralTextureSet } from './textures';
+import { markShared } from './dispose';
 
 export interface CabinResult {
   group: THREE.Group;
@@ -387,11 +388,57 @@ export function createCabinGroup(textures: ProceduralTextureSet): CabinResult {
 /**
  * 4-part composite herb cluster grounded at bottom-center.
  */
-export function createHerbCluster(herbId: HerbId): THREE.Group {
+/** Leaf colours of a plant still growing in the garden: small buds, then fuller ones. */
+const BUD_COLOURS = [0x7fae5e, 0x6f9c52] as const;
+
+interface HerbMatParams {
+  color: number;
+  emissiveIntensity?: number;
+  roughness?: number;
+  metalness?: number;
+  side?: THREE.Side;
+}
+
+const herbMatCache = new Map<string, THREE.MeshStandardMaterial>();
+
+/**
+ * Herb materials are shared by every cluster that looks the same (the wild
+ * herbs, garden plants and decor that shows herbs). A plant still growing
+ * (`bud` 0 or 1) shows green buds where the grown one glows with colour.
+ */
+function herbMat(params: HerbMatParams, bud?: 0 | 1): THREE.MeshStandardMaterial {
+  const glows = (params.emissiveIntensity ?? 0) > 0;
+  const budding = glows && bud !== undefined;
+  const color = budding ? BUD_COLOURS[bud] : params.color;
+  const emissive = glows && !budding ? params.color : 0x000000;
+  const emissiveIntensity = glows && !budding ? params.emissiveIntensity! : 0;
+  const roughness = params.roughness ?? 1;
+  const metalness = params.metalness ?? 0;
+  const side = params.side ?? THREE.FrontSide;
+  const key = `${color}|${emissive}|${emissiveIntensity}|${roughness}|${metalness}|${side}`;
+  let mat = herbMatCache.get(key);
+  if (!mat) {
+    mat = markShared(new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity, roughness, metalness, side }));
+    herbMatCache.set(key, mat);
+  }
+  return mat;
+}
+
+/** How many herb materials exist (for tests). */
+export function herbMaterialCount(): number {
+  return herbMatCache.size;
+}
+
+/**
+ * A clump of one herb. `bud` 0 or 1 draws a plant still growing in the
+ * garden (green buds instead of blossoms). Its materials are shared: free
+ * it with `disposeObject`, which keeps them.
+ */
+export function createHerbCluster(herbId: HerbId, bud?: 0 | 1): THREE.Group {
   const g = new THREE.Group();
 
-  const stemMat = new THREE.MeshStandardMaterial({ color: 0x4b7444, roughness: 0.88, metalness: 0 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x628c52, roughness: 0.82, metalness: 0 });
+  const stemMat = herbMat({ color: 0x4b7444, roughness: 0.88, metalness: 0 }, bud);
+  const leafMat = herbMat({ color: 0x628c52, roughness: 0.82, metalness: 0 }, bud);
 
   const blossomColor =
     herbId === 'chamomile'
@@ -414,22 +461,11 @@ export function createHerbCluster(herbId: HerbId): THREE.Group {
                       ? 0xf3a6c4
                       : 0xd96b52;
 
-  const blossomMat = new THREE.MeshStandardMaterial({
-    color: blossomColor,
-    emissive: blossomColor,
-    emissiveIntensity: herbId === 'jasmine' ? 0.55 : 0.18,
-    roughness: 0.55,
-    metalness: 0,
-  });
+  const blossomMat = herbMat({ color: blossomColor, emissiveIntensity: herbId === 'jasmine' ? 0.55 : 0.18, roughness: 0.55, metalness: 0 }, bud);
 
   if (herbId === 'lemongrass') {
     // Tall arching citrus blades
-    const bladeMat = new THREE.MeshStandardMaterial({
-      color: blossomColor,
-      emissive: blossomColor,
-      emissiveIntensity: 0.12,
-      roughness: 0.7,
-    });
+    const bladeMat = herbMat({ color: blossomColor, emissiveIntensity: 0.12, roughness: 0.7 }, bud);
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * Math.PI * 2;
       const h = 0.62 + (i % 3) * 0.12;
@@ -444,7 +480,7 @@ export function createHerbCluster(herbId: HerbId): THREE.Group {
 
   if (herbId === 'lotus') {
     // Floating lily pads with a cupped pink flower; the group sits on the water
-    const padMat = new THREE.MeshStandardMaterial({ color: 0x4f8a4a, roughness: 0.6, side: THREE.DoubleSide });
+    const padMat = herbMat({ color: 0x4f8a4a, roughness: 0.6, side: THREE.DoubleSide }, bud);
     const pads: [number, number, number][] = [
       [0, 0, 0.3],
       [0.26, 0.14, 0.2],
@@ -466,7 +502,7 @@ export function createHerbCluster(herbId: HerbId): THREE.Group {
     }
     const heart = new THREE.Mesh(
       new THREE.CylinderGeometry(0.035, 0.04, 0.05, 8),
-      new THREE.MeshStandardMaterial({ color: 0xf6d26b, emissive: 0xf6d26b, emissiveIntensity: 0.3 }),
+      herbMat({ color: 0xf6d26b, emissiveIntensity: 0.3 }, bud),
     );
     heart.position.y = 0.12;
     g.add(heart);
@@ -475,12 +511,7 @@ export function createHerbCluster(herbId: HerbId): THREE.Group {
 
   if (herbId === 'ginger') {
     // Knobbly root on the soil under broad lance leaves
-    const rootMat = new THREE.MeshStandardMaterial({
-      color: blossomColor,
-      emissive: blossomColor,
-      emissiveIntensity: 0.15,
-      roughness: 0.8,
-    });
+    const rootMat = herbMat({ color: blossomColor, emissiveIntensity: 0.15, roughness: 0.8 }, bud);
     const knobs: [number, number, number, number][] = [
       [0, 0.06, 0, 0.11],
       [0.13, 0.05, 0.04, 0.08],
@@ -556,7 +587,7 @@ export function createHerbCluster(herbId: HerbId): THREE.Group {
       }
       const stamen = new THREE.Mesh(
         new THREE.CylinderGeometry(0.012, 0.012, 0.12, 5),
-        new THREE.MeshStandardMaterial({ color: 0xf6d26b, emissive: 0xf6d26b, emissiveIntensity: 0.3 }),
+        herbMat({ color: 0xf6d26b, emissiveIntensity: 0.3 }, bud),
       );
       stamen.position.set(ox, h + 0.1, oz);
       g.add(stamen);
@@ -571,7 +602,7 @@ export function createHerbCluster(herbId: HerbId): THREE.Group {
       }
       const eye = new THREE.Mesh(
         new THREE.SphereGeometry(0.03, 6, 5),
-        new THREE.MeshStandardMaterial({ color: 0x9a4a1c, roughness: 0.7 }),
+        herbMat({ color: 0x9a4a1c, roughness: 0.7 }, bud),
       );
       eye.position.set(ox, h + 0.03, oz);
       g.add(eye);

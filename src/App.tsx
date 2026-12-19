@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createSaveScheduler, type SaveScheduler } from './game/saveScheduler';
 import type {
   ActivePrompt,
   ArtifactId,
@@ -96,7 +97,24 @@ export default function App() {
   const touchDetectedRef = useRef(touchDetected);
   touchDetectedRef.current = touchDetected;
   const [progress, setProgress] = useState<CozyProgressState>(loadProgress);
-  useEffect(() => saveProgress(progress), [progress]);
+  // The clock changes progress every second: write the save at most every few
+  // seconds, and right away when the tab is hidden or closed.
+  const saverRef = useRef<SaveScheduler<CozyProgressState> | null>(null);
+  saverRef.current ??= createSaveScheduler(saveProgress);
+  useEffect(() => saverRef.current!.schedule(progress), [progress]);
+  useEffect(() => {
+    const flush = () => saverRef.current!.flush();
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+      flush();
+    };
+  }, []);
   const [activePrompt, setActivePrompt] = useState<ActivePrompt | null>(null);
   const [kettleOpen, setKettleOpen] = useState(false);
   const [placementSlotModal, setPlacementSlotModal] = useState<PlacementSlotId | null>(null);
